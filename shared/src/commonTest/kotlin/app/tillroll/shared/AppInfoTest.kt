@@ -7,6 +7,6 @@ import kotlin.test.assertEquals
 class AppInfoTest {
     @Test
     fun nameIsTillroll() {
-        assertEquals("NotTillroll", AppInfo.NAME)
+        assertEquals("Tillroll", AppInfo.NAME)
     }
 }
