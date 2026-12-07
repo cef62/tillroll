@@ -1,0 +1,52 @@
+# Project context
+
+The current truth about Tillroll, kept under 2 pages. Update the parts your change affects.
+
+## What it is
+
+A private, local-first Android app for receipts and spending. Key features: automatic capture of Google Pay payments
+from Google Wallet notifications (ADR 0005), on-device receipt scanning (ADR 0004), categories and monthly limits,
+export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS and a desktop/web dashboard are later.
+
+## Status
+
+Phase 0 (Foundations). The delivery plan (phases, steps and their gate criteria) is kept by the owner outside the
+repository; each PR restates its step's gate criteria in the "Gate evidence" table, so the repository stays
+self-contained.
+
+## Modules
+
+| Module | What lives there |
+|---|---|
+| `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests |
+| `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations |
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Quality gate (before every finishing commit) | `scripts/gate.sh` → must end with `GATE OK` |
+| Unit tests only | `./gradlew :shared:testAndroidHostTest` |
+| Format Kotlin | `./gradlew ktlintFormat` |
+| Debug APK | `./gradlew :androidApp:assembleDebug` → `androidApp/build/outputs/apk/debug/` |
+| Docs and retro shape | `scripts/check-docs.sh` |
+
+CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
+`.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
+
+## Conventions
+
+- Versions only in `gradle/libs.versions.toml`. GitHub Actions pinned by commit SHA with the version in a comment.
+- Package root `app.tillroll`. Application id `app.tillroll`. minSdk 26, compile and target SDK 36.
+- Money as integer cents, never floating point (to be enforced in step 2.0a).
+- Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
+  `.opencode/`). Process: `CONTRIBUTING.md`.
+
+## Environment quirks
+
+- Cloud agent sandboxes may not reach `dl.google.com`: AGP and the Android SDK do not download there, so Android builds
+  are verified in CI only. Maven Central and the Gradle plugin portal work.
+
+## Device quirks
+
+None recorded yet. Spikes 1A and 1B will add Google Wallet notification formats and OCR behaviour here.
