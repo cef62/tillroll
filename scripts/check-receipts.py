@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Checks the 0C receipt set: every image has a CSV row, every row is complete, and the checksum list matches.
+
+The photos stay outside git (the repo is public). Usage:
+  scripts/check-receipts.py <dir>            check <dir>/receipts.csv against the images in <dir>
+  scripts/check-receipts.py <dir> --write    also (re)write test-fixtures/receipts.sha256
+"""
+import csv, hashlib, re, sys
+from datetime import date
+from pathlib import Path
+
+IMAGES = {".jpg", ".jpeg", ".png", ".heic", ".webp"}
+PAYMENTS = {"cash", "card", "google_pay", "other"}
+KINDS = {"supermarket", "pharmacy", "restaurant", "fuel", "other"}
+SUMS = Path(__file__).resolve().parent.parent / "test-fixtures" / "receipts.sha256"
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print(__doc__)
+        return 2
+    root = Path(sys.argv[1]).expanduser()
+    errors = []
+    images = {p.name for p in root.iterdir() if p.suffix.lower() in IMAGES}
+    with open(root / "receipts.csv", newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    seen = set()
+    for n, r in enumerate(rows, start=2):  # line 1 is the header
+        name = (r.get("file") or "").strip()
+        where = f"receipts.csv:{n} ({name or 'no file'})"
+        if name in seen:
+            errors.append(f"{where}: duplicate row")
+        seen.add(name)
+        if name not in images:
+            errors.append(f"{where}: no such image")
+        if not re.fullmatch(r"\d+\.\d{2}", (r.get("total") or "").strip()):
+            errors.append(f"{where}: total must look like 12.34")
+        try:
+            date.fromisoformat((r.get("date") or "").strip())
+        except ValueError:
+            errors.append(f"{where}: date must be YYYY-MM-DD")
+        if not (r.get("shop") or "").strip():
+            errors.append(f"{where}: shop is empty")
+        if (r.get("payment") or "").strip() not in PAYMENTS:
+            errors.append(f"{where}: payment must be one of {sorted(PAYMENTS)}")
+        if (r.get("kind") or "").strip() not in KINDS:
+            errors.append(f"{where}: kind must be one of {sorted(KINDS)}")
+    for name in sorted(images - seen):
+        errors.append(f"{name}: image has no CSV row")
+    if len(rows) < 30:
+        errors.append(f"only {len(rows)} receipts, need 30 or more")
+
+    files = sorted(images | {"receipts.csv"})
+    sums = "".join(f"{hashlib.sha256((root / f).read_bytes()).hexdigest()}  {f}\n" for f in files)
+    if "--write" in sys.argv:
+        SUMS.write_text(sums)
+        print(f"wrote {SUMS}")
+    elif not SUMS.exists() or SUMS.read_text() != sums:
+        errors.append(f"{SUMS.name} missing or out of date: rerun with --write and commit it")
+
+    for e in errors:
+        print(e)
+    if errors:
+        return 1
+    print(f"receipts OK ({len(rows)} receipts)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
