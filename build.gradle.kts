@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.ktlint) apply false
 }
 
-subprojects {
+// allprojects so the root build scripts are linted too.
+allprojects {
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
 }

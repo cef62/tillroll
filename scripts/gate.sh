@@ -5,6 +5,6 @@ cd "$(dirname "$0")/.."
 
 ./gradlew --no-daemon check assembleDebug
 # Docs checks arrive with the knowledge system (step 0B); skip until the script exists.
-if [ -x scripts/check-docs.sh ]; then scripts/check-docs.sh; fi
+if [ -e scripts/check-docs.sh ]; then bash scripts/check-docs.sh; fi
 
 echo "GATE OK"

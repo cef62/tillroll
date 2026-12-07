@@ -25,10 +25,17 @@ modules fit together, and the plan named detekt as a linter.
   line predates Kotlin 2.4 and detekt 2 is still alpha. Revisit when detekt 2 is stable.
 - One quality gate, `scripts/gate.sh`, runs locally and in CI and ends with `GATE OK`.
 - GitHub Actions pinned by commit SHA with the version in a comment; Dependabot keeps Gradle and Actions current.
-- Versions live in `gradle/libs.versions.toml`.
+- Versions live in `gradle/libs.versions.toml`. Gradle 9.7.0: the newest version both AGP 9.5 (needs 9.6 or later)
+  and Kotlin 2.4.21 (tested up to 9.7.0) support. AGP 9.5.3 is above the AGP range JetBrains tested for Kotlin 2.4.21
+  (up to 9.3.1); CI is the check, and a Kotlin bump should close the gap.
 - Versioning with Changesets and release workflows are left to step 3A, when there is something to release.
 
 ## Consequences
+
+- Debug APKs from CI are signed with a fresh debug key per run, so installing a newer CI build over an older one
+  fails and needs an uninstall (data is lost). Fixed release signing comes in step 3A.
+- The wrapper has no `distributionSha256Sum` yet: the sandbox could not download the checksum. Add it from a machine
+  that can (`./gradlew wrapper --gradle-version 9.7.0 --gradle-distribution-sha256-sum <sum>`).
 
 - The Android build is verified in CI only: the cloud agent sandbox cannot reach `dl.google.com`, where AGP and the
   Android SDK live (see learning 2026-12-07-0A-scaffold).
