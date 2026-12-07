@@ -1,0 +1,46 @@
+// AGP 9: Kotlin is built in, so no org.jetbrains.kotlin.android plugin. KMP and the application plugin
+// cannot share a module, hence this separate app module on top of :shared.
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose.compiler)
+}
+
+android {
+    namespace = "app.tillroll.android"
+    compileSdk {
+        version =
+            release(
+                libs.versions.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel =
+                    libs.versions.compileSdkMinor
+                        .get()
+                        .toInt()
+            }
+    }
+
+    defaultConfig {
+        applicationId = "app.tillroll"
+        minSdk =
+            libs.versions.minSdk
+                .get()
+                .toInt()
+        targetSdk =
+            libs.versions.targetSdk
+                .get()
+                .toInt()
+        versionCode = 1
+        versionName = "0.0.1"
+    }
+
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(project(":shared"))
+    implementation(libs.androidx.activity.compose)
+}
