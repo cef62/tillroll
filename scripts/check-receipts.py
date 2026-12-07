@@ -10,6 +10,7 @@ from datetime import date
 from pathlib import Path
 
 IMAGES = {".jpg", ".jpeg", ".png", ".heic", ".webp"}
+CURRENCIES = {"EUR", "USD"}
 PAYMENTS = {"cash", "card", "google_pay", "other"}
 KINDS = {"supermarket", "pharmacy", "restaurant", "fuel", "other"}
 SUMS = Path(__file__).resolve().parent.parent / "test-fixtures" / "receipts.sha256"
@@ -34,11 +35,13 @@ def main() -> int:
         if name not in images:
             errors.append(f"{where}: no such image")
         if not re.fullmatch(r"\d+\.\d{2}", (r.get("total") or "").strip()):
-            errors.append(f"{where}: total must look like 12.34")
+            errors.append(f"{where}: total must look like 12.34 (amount paid, tax and tip included)")
         try:
             date.fromisoformat((r.get("date") or "").strip())
         except ValueError:
             errors.append(f"{where}: date must be YYYY-MM-DD")
+        if (r.get("currency") or "").strip() not in CURRENCIES:
+            errors.append(f"{where}: currency must be one of {sorted(CURRENCIES)}")
         if not (r.get("shop") or "").strip():
             errors.append(f"{where}: shop is empty")
         if (r.get("payment") or "").strip() not in PAYMENTS:
