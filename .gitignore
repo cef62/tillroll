@@ -1,0 +1,23 @@
+# Gradle and build output
+.gradle/
+build/
+.kotlin/
+local.properties
+captures/
+*.apk
+*.aab
+
+# IDEs and OS
+.idea/
+*.iml
+.DS_Store
+
+# Agents
+.claude/settings.local.json
+.claude/worktrees/
+.superpowers/
+
+# Secrets
+*.jks
+*.keystore
+key.properties
