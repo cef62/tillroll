@@ -18,8 +18,8 @@ dupes=$(ls docs/adr | grep -oE '^[0-9]{4}' | sort | uniq -d)
 
 for f in docs/context/learnings/*.md; do
   [ -e "$f" ] || continue
-  [[ $(basename "$f") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-.+\.md$ ]] || { echo "$f: name must be YYYY-MM-DD-<step>-<topic>.md"; fail=1; }
-  for h in '- Expected:' '- Happened:' '- Root cause:' '- Rule from now on:'; do
+  [[ $(basename "$f") =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9A-Z]+-[a-z0-9-]+\.md$ ]] || { echo "$f: name must be YYYY-MM-DD-<step>-<topic>.md"; fail=1; }
+  for h in '- Expected:' '- Happened:' '- Root cause:' '- Rule from now on:' '- Estimate vs actual:'; do
     grep -qF -- "$h" "$f" || { echo "$f: missing '$h'"; fail=1; }
   done
 done
