@@ -4,8 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 fail=0
 
-for f in docs/adr/[0-9][0-9][0-9][0-9]-*.md; do
+for f in docs/adr/*.md; do
+  [ -e "$f" ] || continue
   [ "$f" = docs/adr/0000-template.md ] && continue
+  [[ $(basename "$f") =~ ^[0-9]{4}-[a-z0-9-]+\.md$ ]] || { echo "$f: name must be NNNN-lowercase-title.md"; fail=1; continue; }
   grep -qE '^- Status: (proposed|accepted|superseded by [0-9]{4})$' "$f" || { echo "$f: missing or invalid '- Status:' line"; fail=1; }
   grep -qE '^- Date: [0-9]{4}-[0-9]{2}-[0-9]{2}$' "$f" || { echo "$f: missing or invalid '- Date:' line"; fail=1; }
 done

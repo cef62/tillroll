@@ -10,8 +10,9 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 
 ## Status
 
-Phase 0 (Foundations). Delivery plan, with every step's gate criteria:
-<https://claude.ai/artifact/ATZyq6uEmoBWznca5bwtYv> (owner's planning doc).
+Phase 0 (Foundations). The delivery plan (phases, steps and their gate criteria) is kept by the owner outside the
+repository; each PR restates its step's gate criteria in the "Gate evidence" table, so the repository stays
+self-contained.
 
 ## Modules
 

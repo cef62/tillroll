@@ -21,7 +21,8 @@ jobs:
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
-          if ! printf '%s\n' "$BODY" | grep -qE '^## Retro[[:space:]]*$'; then
+          # Here-string, not a pipe: with pipefail, grep -q exiting early can kill printf and fail a valid body.
+          if ! grep -qE '^## Retro[[:space:]]*$' <<<"$BODY"; then
             echo "::error::PR body needs a '## Retro' section (see .github/pull_request_template.md)"
             exit 1
           fi
