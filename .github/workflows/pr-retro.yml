@@ -1,0 +1,27 @@
+name: PR retro
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  retro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Docs and retro shape
+        run: scripts/check-docs.sh
+
+      # The body goes through an env var, never into the script text: PR bodies are untrusted input.
+      - name: PR body has a Retro section
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if ! printf '%s\n' "$BODY" | grep -qE '^## Retro[[:space:]]*$'; then
+            echo "::error::PR body needs a '## Retro' section (see .github/pull_request_template.md)"
+            exit 1
+          fi
