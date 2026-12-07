@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-07
 - Step: G0
+- Supersedes: 0004, receipt scope only (Italian and US instead of Italian); the ML Kit choice stands
 
 ## Context
 
