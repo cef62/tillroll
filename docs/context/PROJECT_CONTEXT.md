@@ -29,6 +29,8 @@ self-contained.
 | Unit tests only | `./gradlew :shared:testAndroidHostTest` |
 | Format Kotlin | `./gradlew ktlintFormat` |
 | Debug APK | `./gradlew :androidApp:assembleDebug` → `androidApp/build/outputs/apk/debug/` |
+| Install on a phone (USB debugging on) | `./gradlew :androidApp:installDebug` |
+| Install the latest green CI APK (no local build; needs `gh` and `adb`) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
 | Docs and retro shape | `scripts/check-docs.sh` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
@@ -49,4 +51,9 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
 
 ## Device quirks
 
-None recorded yet. Spikes 1A and 1B will add Google Wallet notification formats and OCR behaviour here.
+- The owner's Pixel runs Android Advanced Protection, which blocks installing APK files on the phone. Install over
+  `adb` instead (commands above). Each CI build has its own debug key: if the install fails with
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, run `adb uninstall app.tillroll` first (app data is lost). Fixed signing comes
+  in step 3A.
+- Open question for spike 1A: whether Advanced Protection lets an `adb`-installed app get notification access.
+  Spike 1B will add OCR behaviour here.
