@@ -28,6 +28,8 @@ modules fit together, and the plan named detekt as a linter.
 - Versions live in `gradle/libs.versions.toml`. Gradle 9.7.0: the newest version both AGP 9.5 (needs 9.6 or later)
   and Kotlin 2.4.21 (tested up to 9.7.0) support. AGP 9.5.3 is above the AGP range JetBrains tested for Kotlin 2.4.21
   (up to 9.3.1); CI is the check, and a Kotlin bump should close the gap.
+- compileSdk 37.1 (a minor SDK release, set with `compileSdk { version = release(37) { minorApiLevel = 1 } }`),
+  because Compose 1.13 and androidx.core 1.19 refuse anything lower. targetSdk stays 36 until we test 37 behaviour.
 - Versioning with Changesets and release workflows are left to step 3A, when there is something to release.
 
 ## Consequences

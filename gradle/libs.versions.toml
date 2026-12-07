@@ -6,7 +6,9 @@ kotlin = "2.4.21"
 composeMultiplatform = "1.13.0"
 androidxActivity = "1.13.0"
 ktlintGradle = "14.2.0"
-compileSdk = "36"
+# Compose 1.13 / core 1.19 need compileSdk 37.1+ (minor SDK release). targetSdk stays 36 for now.
+compileSdk = "37"
+compileSdkMinor = "1"
 targetSdk = "36"
 minSdk = "26"
 
