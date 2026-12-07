@@ -30,7 +30,7 @@ self-contained.
 | Format Kotlin | `./gradlew ktlintFormat` |
 | Debug APK | `./gradlew :androidApp:assembleDebug` → `androidApp/build/outputs/apk/debug/` |
 | Install on a phone (USB debugging on) | `./gradlew :androidApp:installDebug` |
-| Install the latest CI APK | `gh run download -R cef62/tillroll -n tillroll-debug-apk -D /tmp/apk && adb install -r /tmp/apk/*.apk` |
+| Install the latest green CI APK (no Android SDK needed) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
 | Docs and retro shape | `scripts/check-docs.sh` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
@@ -52,7 +52,7 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
 ## Device quirks
 
 - The owner's Pixel runs Android Advanced Protection, which blocks installing APK files on the phone. Install over
-  `adb` instead (commands above). Each CI build has its own debug key: if `adb install -r` fails with
+  `adb` instead (commands above). Each CI build has its own debug key: if the install fails with
   `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, run `adb uninstall app.tillroll` first (app data is lost). Fixed signing comes
   in step 3A.
 - Open question for spike 1A: whether Advanced Protection lets an `adb`-installed app get notification access.
