@@ -12,8 +12,8 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 
 Phase 1 (Spikes): 1A Google Pay listener, 1B scan pipeline, 1C storage and security run in parallel. 0A and 0B
 are done; the 0C receipt set is still open (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
-kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table, so the repository stays
-self-contained.
+kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
+so the repository stays self-contained.
 
 ## Modules
 

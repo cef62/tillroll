@@ -7,8 +7,8 @@
 ## Context
 
 Gate G0 needs 0A, 0B and 0C passed. 0A and 0B are merged and the owner installed the debug build. 0C (30 or more real
-receipts with ground truth) is the owner's and is still being collected. The owner asked to start Phase 1 meanwhile. The plan
-says a gate passes with an exception only on the owner's word, recorded as an ADR.
+receipts with ground truth) is the owner's and is still being collected. The owner asked to start Phase 1 meanwhile.
+The plan says a gate passes with an exception only on the owner's word, recorded as an ADR.
 
 ## Options considered
 
