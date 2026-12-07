@@ -52,6 +52,10 @@ def main() -> int:
         errors.append(f"{name}: image has no CSV row")
     if len(rows) < 30:
         errors.append(f"only {len(rows)} receipts, need 30 or more")
+    for cur in sorted(CURRENCIES):
+        count = sum((r.get("currency") or "").strip() == cur for r in rows)
+        if count < 15:
+            errors.append(f"only {count} {cur} receipts, need 15 or more (ADR 0013)")
 
     files = sorted(images | {"receipts.csv"})
     sums = "".join(f"{hashlib.sha256((root / f).read_bytes()).hexdigest()}  {f}\n" for f in files)
