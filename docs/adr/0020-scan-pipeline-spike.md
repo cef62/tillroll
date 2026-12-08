@@ -1,6 +1,6 @@
 # 0020. Scan pipeline: ML Kit document scanner, bundled text recognition, OCR JSON and parser v0
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-08
 - Step: 1B
 
