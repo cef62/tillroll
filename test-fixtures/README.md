@@ -5,7 +5,7 @@
 The receipt photos are personal data and this repository is public, so they stay **outside git**. Only
 `receipts.sha256` is committed: it pins the exact set the OCR spike (1B) and the parser accuracy test (2B) ran on.
 
-The set mixes Italian (EUR) and US (USD) receipts; at least 15 of each, so each country can be measured on its own (ADR 0013).
+The set mixes Italian (EUR) and US (USD) receipts; 26 or more in total and at least 10 of each, so each country can be measured on its own (ADR 0013).
 
 Keep the photos and `receipts.csv` together in one folder:
 

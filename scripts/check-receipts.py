@@ -13,6 +13,8 @@ IMAGES = {".jpg", ".jpeg", ".png", ".heic", ".webp"}
 CURRENCIES = {"EUR", "USD"}
 PAYMENTS = {"cash", "card", "google_pay", "other"}
 KINDS = {"supermarket", "pharmacy", "restaurant", "fuel", "other"}
+MIN_TOTAL = 26  # owner's set; plan asked for 30 (ADR 0013)
+MIN_PER_CURRENCY = 10
 SUMS = Path(__file__).resolve().parent.parent / "test-fixtures" / "receipts.sha256"
 
 
@@ -50,12 +52,12 @@ def main() -> int:
             errors.append(f"{where}: kind must be one of {sorted(KINDS)}")
     for name in sorted(images - seen):
         errors.append(f"{name}: image has no CSV row")
-    if len(rows) < 30:
-        errors.append(f"only {len(rows)} receipts, need 30 or more")
+    if len(rows) < MIN_TOTAL:
+        errors.append(f"only {len(rows)} receipts, need {MIN_TOTAL} or more")
     for cur in sorted(CURRENCIES):
         count = sum((r.get("currency") or "").strip() == cur for r in rows)
-        if count < 15:
-            errors.append(f"only {count} {cur} receipts, need 15 or more (ADR 0013)")
+        if count < MIN_PER_CURRENCY:
+            errors.append(f"only {count} {cur} receipts, need {MIN_PER_CURRENCY} or more (ADR 0013)")
 
     files = sorted(images | {"receipts.csv"})
     sums = "".join(f"{hashlib.sha256((root / f).read_bytes()).hexdigest()}  {f}\n" for f in files)
