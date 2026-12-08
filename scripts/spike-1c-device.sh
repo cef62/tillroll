@@ -25,7 +25,8 @@ fi
 # A previous aborted run may have left a copy signed with another CI debug key.
 adb uninstall app.tillroll.spike.storage.test >/dev/null 2>&1 || true
 adb install -r -t "$apk"
-runner=$(adb shell pm list instrumentation | tr -d '\r' | grep -o 'app\.tillroll\.spike\.storage[^ ]*/[^ ]*' | head -1)
+runner=$(adb shell pm list instrumentation | tr -d '\r' | grep -o 'app\.tillroll\.spike\.storage[^ ]*/[^ ]*' | head -1 || true)
+[ -n "$runner" ] || { echo "spike test runner not found after install"; exit 1; }
 pkg=${runner%%/*}
 echo "runner: $runner"
 
@@ -67,6 +68,7 @@ adb shell am force-stop "$pkg"
 run -e class app.tillroll.spike.storage.RestartPhases#verify -e phase verify
 adb logcat -d -s Spike1C:I | grep Spike1C # the reboot clears the log
 adb reboot
+limit 120 adb wait-for-disconnect || sleep 15 # so the next checks do not read the old boot
 wait_boot
 run -e class app.tillroll.spike.storage.RestartPhases#verify -e phase verify -e expectReboot true
 adb logcat -d -s Spike1C:I | grep Spike1C
