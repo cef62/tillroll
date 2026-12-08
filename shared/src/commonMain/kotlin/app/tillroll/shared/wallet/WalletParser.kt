@@ -26,7 +26,12 @@ object WalletParser {
     private val currencies = mapOf("€" to "EUR", "EUR" to "EUR", "$" to "USD", "US$" to "USD", "USD" to "USD")
 
     // Locale formatters put no-break spaces (U+00A0, U+202F) between digits and around the symbol; `\s` misses them.
-    private fun normalise(s: String?) = s.orEmpty().replace(' ', ' ').replace(' ', ' ').trim()
+    private fun normalise(s: String?) =
+        s
+            .orEmpty()
+            .replace('\u00A0', ' ')
+            .replace('\u202F', ' ')
+            .trim()
 
     fun parse(
         title: String?,
@@ -67,6 +72,10 @@ object WalletParser {
         val sep = s.indexOfLast { it == '.' || it == ',' }
         val decimals = if (sep >= 0 && s.length - sep - 1 in 1..2) s.length - sep - 1 else 0
         val value = s.filter(Char::isDigit).toLongOrNull() ?: return null
-        return if (decimals == 2) value else if (decimals == 1) value * 10 else value * 100
+        return when (decimals) {
+            2 -> value
+            1 -> value * 10
+            else -> value * 100
+        }
     }
 }
