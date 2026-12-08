@@ -13,8 +13,16 @@ fun syntheticReceipts(
     val rnd = Random(seed)
     val shops =
         listOf(
-            "Esselunga", "Caffè Città", "Trader Joe's", "Bar \"Da Gino\"", "Whole Foods Market #1042",
-            "Farmacia Sant'Ambrogio", "7-Eleven", "Pasticceria ☕ 🍰", "Walgreens\\Main St", "Ñandú & Co.",
+            "Esselunga",
+            "Caffè Città",
+            "Trader Joe's",
+            "Bar \"Da Gino\"",
+            "Whole Foods Market #1042",
+            "Farmacia Sant'Ambrogio",
+            "7-Eleven",
+            "Pasticceria ☕ 🍰",
+            "Walgreens\\Main St",
+            "Ñandú & Co.",
         )
     val notes = listOf(null, "", "pranzo\ncon clienti", "tip 20%", "line1\r\nline2\ttab", "{\"json\":true}")
     return List(count) { i ->
@@ -22,8 +30,12 @@ fun syntheticReceipts(
         val month = 1 + rnd.nextInt(12)
         val day =
             when (i % 50) {
-                0 -> if (year == 2024) 29 else 28 // leap day in 2024
-                1 -> daysIn(year, month) // last day of the month
+                0 -> if (year == 2024) 29 else 28
+
+                // leap day in 2024
+                1 -> daysIn(year, month)
+
+                // last day of the month
                 else -> 1 + rnd.nextInt(daysIn(year, month))
             }
         val usd = rnd.nextBoolean()
@@ -36,8 +48,12 @@ fun syntheticReceipts(
                 totalMinor =
                     when (i % 97) {
                         0 -> 0L
+
                         1 -> 999_999_999L
-                        2 -> -1250L // refund
+
+                        2 -> -1250L
+
+                        // refund
                         else -> rnd.nextLong(1, 500_00)
                     },
                 currency = if (usd) "USD" else "EUR",

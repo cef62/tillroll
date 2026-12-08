@@ -23,7 +23,16 @@ class MapTree : ExportTree {
 class ExportTest {
     private val set = syntheticReceipts(500)
 
-    private fun exported(): MapTree = MapTree().also { tree -> export(set.map { it.receipt }, { r -> set.first { it.receipt == r }.image }, tree) }
+    private fun exported(): MapTree =
+        MapTree().also { tree ->
+            export(set.map { it.receipt }, { r ->
+                set
+                    .first {
+                        it.receipt ==
+                            r
+                    }.image
+            }, tree)
+        }
 
     @Test
     fun fiveHundredReceiptsRoundTripWithZeroDifferences() {
@@ -54,7 +63,11 @@ class ExportTest {
         val tree = exported()
         val first = set.first { it.image != null }
         val path = "${folderOf(first.receipt)}/${first.receipt.id}"
-        tree.files["$path.jpg"] = tree.files.getValue("$path.jpg").copyOf().also { it[0] = (it[0] + 1).toByte() }
+        tree.files["$path.jpg"] =
+            tree.files
+                .getValue("$path.jpg")
+                .copyOf()
+                .also { it[0] = (it[0] + 1).toByte() }
         assertEquals(listOf("image differs ${first.receipt.id}"), diff(set, import(tree)))
 
         val one = import(exported()).drop(1)

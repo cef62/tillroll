@@ -83,8 +83,17 @@ class SqlDelightStore(
             receipts.forEach {
                 db.receiptQueries.insert(
                     app.tillroll.spike.storage.sqldelight.Receipt(
-                        it.id, it.date, it.shop, it.totalMinor, it.currency, it.kind, it.payment, it.category,
-                        it.note, if (it.hasImage) 1L else 0L, it.createdAtMillis,
+                        it.id,
+                        it.date,
+                        it.shop,
+                        it.totalMinor,
+                        it.currency,
+                        it.kind,
+                        it.payment,
+                        it.category,
+                        it.note,
+                        if (it.hasImage) 1L else 0L,
+                        it.createdAtMillis,
                     ),
                 )
             }
@@ -93,8 +102,17 @@ class SqlDelightStore(
     override suspend fun all() =
         db.receiptQueries.all().executeAsList().map {
             Receipt(
-                it.id, it.date, it.shop, it.totalMinor, it.currency, it.kind, it.payment, it.category, it.note,
-                it.hasImage != 0L, it.createdAtMillis,
+                it.id,
+                it.date,
+                it.shop,
+                it.totalMinor,
+                it.currency,
+                it.kind,
+                it.payment,
+                it.category,
+                it.note,
+                it.hasImage != 0L,
+                it.createdAtMillis,
             )
         }
 

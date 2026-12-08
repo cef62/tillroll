@@ -40,7 +40,8 @@ fun vault(
 ) = ImageVault(File(context.noBackupFilesDir, name).apply { mkdirs() }, key.imageKey)
 
 /** Reads a store and its images back as [Imported], for [diff]. */
-suspend fun ReceiptStore.snapshot(vault: ImageVault) = all().map { Imported(it, if (it.hasImage) vault.get(it.id) else null) }
+suspend fun ReceiptStore.snapshot(vault: ImageVault) =
+    all().map { Imported(it, if (it.hasImage) vault.get(it.id) else null) }
 
 @RunWith(AndroidJUnit4::class)
 class StorageDeviceTest {
@@ -56,7 +57,10 @@ class StorageDeviceTest {
                 store.close()
                 val file = dbFile(context, "spike-${store.name}.db")
                 val header = file.readBytes().copyOf(16)
-                assertFalse(header.contentEquals("SQLite format 3\u0000".encodeToByteArray()), "${store.name} is plaintext")
+                assertFalse(
+                    header.contentEquals("SQLite format 3\u0000".encodeToByteArray()),
+                    "${store.name} is plaintext",
+                )
                 // Neither stock SQLite nor SQLCipher with another key can read it. Work on a copy with no-op error
                 // handlers: the framework's default handler deletes a file it cannot read as "corrupt".
                 val copy = File(context.cacheDir, "copy.db").also { file.copyTo(it, overwrite = true) }
@@ -76,7 +80,10 @@ class StorageDeviceTest {
                 val (rows, read) = measureTimedValue { again.all() }
                 again.close()
                 assertEquals(set.map { it.receipt }.sortedBy { it.id }, rows)
-                Log.i(TAG, "${store.name}: insert 500 in $insert, reopen+read 500 in $read, file ${file.length()} bytes")
+                Log.i(
+                    TAG,
+                    "${store.name}: insert 500 in $insert, reopen+read 500 in $read, file ${file.length()} bytes",
+                )
             }
             Log.i(TAG, "wrapping key in StrongBox: ${key.strongBox}")
         }
@@ -103,7 +110,16 @@ class StorageDeviceTest {
             val key = DataKey.loadOrCreate(context)
             val room = open("room3", key)
             val sqlDelight = open("sqldelight", key)
-            val source = vault(key, "images-a").also { v -> set.forEach { if (it.image != null) v.put(it.receipt.id, it.image) } }
+            val source =
+                vault(key, "images-a").also { v ->
+                    set.forEach {
+                        if (it.image !=
+                            null
+                        ) {
+                            v.put(it.receipt.id, it.image)
+                        }
+                    }
+                }
             room.insertAll(set.map { it.receipt })
 
             val dir = File(context.cacheDir, "export").apply { deleteRecursively() }.apply { mkdirs() }
