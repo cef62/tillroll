@@ -33,11 +33,10 @@ AGP 9.5 and Kotlin 2.4.21, ran the same device tests on both, and measured them 
 Option 1, Room 3 on `SQLCipherDriver`.
 
 - Both options met every functional check (PR #11). SQLDelight was faster. On the API 35 emulator, with the median
-  of five rounds in alternating order, inserting 500 receipts in one transaction took Room 83 to 163 ms and
+  of five rounds in alternating order, creating a database and inserting 500 receipts in one transaction took Room 83 to 163 ms and
   SQLDelight 24 to 42 ms (two CI runs; Room 3 to 4 times slower). Reopening and reading 500 took 17 to 48 ms and 10
   to 31 ms. Cold reads in a new process (100 to 1,600 ms, mostly process start and class loading) were noisy and
-  favoured neither. At this app's scale (a few receipts a day; a 5,000-receipt import is a couple of seconds at
-  most on either) the gap does not matter to a user.
+  favoured neither. At this app's scale (a few receipts a day; inserting 5,000 rows takes under 2 s on either) the gap does not matter to a user.
 - The choice rests on direction: Room 3 and SQLCipher both target the `androidx.sqlite` driver API, which is where
   Google is taking Android SQLite; SQLDelight's Android path stays on SupportSQLite, which Room has left.
 - Room 3 gives `Flow` queries, schema export and migration tests out of the box. KSP in the KMP library module works
@@ -72,5 +71,7 @@ Option 1, Room 3 on `SQLCipherDriver`.
   `YYYY/MM/*.json` (the root holds `categories.json` and `settings.json`); report bad files one by one instead of
   aborting; parse dates as real dates. The spike only proves the round trip through `DocumentFile.fromFile`, not a
   real documents provider, so 2E tests export on the owner's phone with the system folder picker.
+- The spike stores totals up to `Long.MAX_VALUE`; JavaScript and `jq` round such numbers. The 2.0a JSON schema
+  must bound amounts (for example to ±2^53) or write them as strings, so the dashboard can read every export.
 - The emulator has no StrongBox; the StrongBox path is proven only when the owner runs the device script on the Pixel.
 - `spikes/storage` and its emulator workflow stay until step 2.0a has the real database, then are deleted.

@@ -2,7 +2,7 @@
 
 - Expected: compare Room and SQLDelight on SQLCipher on paper, build one, about a day.
 - Happened: both libraries built on AGP 9 + Kotlin 2.4.21 on the first CI run, so the spike measured both with the
-  same device tests. Three things surprised:
+  same device tests. Four things surprised:
   - SQLCipher 4.21 now ships an `androidx.sqlite` driver, so Room 3 (driver API only) works with it directly. The
     older guides that wrap SupportSQLite are out of date.
   - Android's own `SQLiteDatabase` deletes a database file it reads as corrupt by default; an encrypted file opened
