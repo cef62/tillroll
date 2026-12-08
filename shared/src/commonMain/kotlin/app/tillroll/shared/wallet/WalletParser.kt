@@ -15,7 +15,7 @@ data class WalletPayment(
 object WalletParser {
     // Symbol or code before or after the number. US$ before $ so the longer token wins.
     private const val CUR = """(€|EUR|US\$|USD|\$)"""
-    private const val NUM = """(\d{1,3}(?:[.,  ]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)"""
+    private const val NUM = """(\d{1,3}(?:[.,\u00A0 ]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)"""
     private val before = Regex("""(?<![\p{L}\d])-?$CUR\s?$NUM(?!\d)""")
     private val after = Regex("""(?<![\d.,])-?$NUM\s?$CUR(?![\p{L}])""")
 
@@ -41,11 +41,16 @@ object WalletParser {
     }
 
     // The text after an amount in the title ("€12.34 at Shop") is the merchant; drop the leading preposition.
-    private fun merchant(s: String) = s.removePrefix("at ").removePrefix("presso ").trim().ifEmpty { null }
+    private fun merchant(s: String) =
+        s
+            .removePrefix("at ")
+            .removePrefix("presso ")
+            .trim()
+            .ifEmpty { null }
 
     /** "1.234,56" or "1,234.56" or "12" → minor units. A separator followed by exactly 2 final digits is decimal. */
     internal fun toMinor(raw: String): Long? {
-        val s = raw.replace(' ', ' ').replace(" ", "")
+        val s = raw.replace('\u00A0', ' ').replace(" ", "")
         val decimal = s.length >= 3 && s[s.length - 3] in ".,"
         val digits = s.filter(Char::isDigit)
         val value = digits.toLongOrNull() ?: return null

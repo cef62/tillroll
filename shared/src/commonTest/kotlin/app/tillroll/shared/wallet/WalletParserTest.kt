@@ -16,7 +16,7 @@ class WalletParserTest {
             Triple("Gas Station 42", "US$1,234.56 with Amex", WalletPayment(123456, "USD", "Gas Station 42")),
             Triple("Taxi", "Paid 30 USD", WalletPayment(3000, "USD", "Taxi")),
             Triple("€7.20", "at Museum Shop", WalletPayment(720, "EUR", "Museum Shop")),
-            Triple("Caffè", "1 234,00 €", WalletPayment(123400, "EUR", "Caffè")),
+            Triple("Caffè", "1\u00A0234,00 €", WalletPayment(123400, "EUR", "Caffè")),
         )
 
     @Test
