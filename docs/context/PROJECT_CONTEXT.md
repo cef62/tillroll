@@ -10,9 +10,10 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 
 ## Status
 
-Phase 0 (Foundations). The delivery plan (phases, steps and their gate criteria) is kept by the owner outside the
-repository; each PR restates its step's gate criteria in the "Gate evidence" table, so the repository stays
-self-contained.
+Phase 1 (Spikes): 1A Google Pay listener, 1B scan pipeline, 1C storage and security run in parallel. 0A and 0B
+are done; the 0C receipt set is still open (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
+kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
+so the repository stays self-contained.
 
 ## Modules
 
@@ -32,6 +33,7 @@ self-contained.
 | Debug APK | `./gradlew :androidApp:assembleDebug` → `androidApp/build/outputs/apk/debug/` |
 | Install on a phone (USB debugging on) | `./gradlew :androidApp:installDebug` |
 | Install the latest green CI APK (no local build; needs `gh` and `adb`) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
+| Check and pin the receipt set (0C) | `scripts/check-receipts.py <folder> [--write]`, see `test-fixtures/README.md` |
 | Docs and retro shape | `scripts/check-docs.sh` |
 | Spike 1C device proof (emulator or phone; reboots it) | `./gradlew :spikes:storage:assembleAndroidDeviceTest && scripts/spike-1c-device.sh` |
 
@@ -43,7 +45,8 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
 
 - Versions only in `gradle/libs.versions.toml`. GitHub Actions pinned by commit SHA with the version in a comment.
 - Package root `app.tillroll`. Application id `app.tillroll`. minSdk 26, compile and target SDK 36.
-- Money as integer minor units plus an ISO 4217 currency, never floating point (ADR 0013; enforced in step 2.0a).
+- Money as integer minor units plus an ISO 4217 currency (`EUR`, `USD`), never floating point (ADR 0013, enforced
+  in step 2.0a). Receipts and payments come from Italy and the US.
 - Storage (ADR 0040): Room 3 on SQLCipher's `androidx.sqlite` driver; a Keystore key wraps the data key; images are
   AES-GCM files. Never open the database file with the framework SQLite: it deletes files it reads as corrupt.
 - Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
