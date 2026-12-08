@@ -96,7 +96,7 @@ object ReceiptParser {
         listOf(
             Label(Regex("""\b(GRAND\s+TOTAL|TOTAL\s+DUE|AMOUNT\s+DUE|BALANCE\s+DUE)\b"""), 3),
             Label(Regex("""(?<!SUB[\s-]?)\bTOTAL\b"""), 2),
-            Label(Regex("""\b(AMOUNT|PURCHASE)\b"""), 1),
+            Label(Regex("""\b(AMOUNT|PURCHASE|PAYMENT)\b"""), 1),
         )
 
     // Lines that carry a total-like word but not the amount paid.
@@ -115,7 +115,7 @@ object ReceiptParser {
         var best: Pair<Int, Long>? = null
         var bestReason = ""
         lines.forEachIndexed { i, line ->
-            val text = line.text.uppercase()
+            val text = canon(line.text)
             val label = labels.firstOrNull { it.regex.containsMatchIn(text) } ?: return@forEachIndexed
             // "TOTAL TAX", "TOTALE IVA": the label word with a qualifier that makes it not the total.
             if (notTotal.containsMatchIn(text.replace(label.regex, " "))) return@forEachIndexed
@@ -138,6 +138,52 @@ object ReceiptParser {
                 }.flatMap { amounts(if (country == Country.IT) dottedTime.replace(it.text, " ") else it.text) }
                 .maxOrNull()
         return if (fallback != null) Found(fallback, "no label, largest amount") else Found(null, "no amount")
+    }
+
+    // OCR misreads label letters ("Iotal", "TAPORTO PAGATO"). A word this close to a label word counts as it:
+    // one wrong letter for words up to 6 letters, two for longer ones ("ACCOUNT" stays, "AMOUNT" is too short).
+    private val labelWords =
+        listOf(
+            "TOTAL",
+            "TOTALE",
+            "SUBTOTAL",
+            "SUBTOTALE",
+            "IMPORTO",
+            "PAGATO",
+            "COMPLESSIVO",
+            "PAGAMENTO",
+            "ELETTRONICO",
+            "AMOUNT",
+            "BALANCE",
+            "PAYMENT",
+        )
+    private val word = Regex("""[A-Z0-9]{4,}""")
+
+    internal fun canon(text: String): String =
+        word.replace(text.uppercase()) { m ->
+            val w = m.value
+            if (w in labelWords || w.count(Char::isLetter) < 3) return@replace w
+            labelWords
+                .map { it to distance(w, it) }
+                .filter { (k, d) -> d <= if (k.length <= 6) 1 else 2 }
+                .minByOrNull { it.second }
+                ?.first ?: w
+        }
+
+    private fun distance(
+        a: String,
+        b: String,
+    ): Int {
+        var prev = IntArray(b.length + 1) { it }
+        for (i in a.indices) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i + 1
+            for (j in b.indices) {
+                cur[j + 1] = minOf(prev[j + 1] + 1, cur[j] + 1, prev[j] + if (a[i] == b[j]) 0 else 1)
+            }
+            prev = cur
+        }
+        return prev[b.length]
     }
 
     /** Amount on the label's own line, else on the nearest row to its right, else on the next line. */
@@ -163,14 +209,17 @@ object ReceiptParser {
 
     // ---- date ----
 
-    private val numericDate = Regex("""(?<![\d/.-])(\d{1,2})\s?[./-]\s?(\d{1,2})\s?[./-]\s?(\d{4}|\d{2})(?![\d/.-])""")
+    // OCR doubles or drops a separator: "26.11--2026", "0212.2026".
+    private val numericDate =
+        Regex("""(?<![\d/.-])(\d{1,2})\s?[./-]{1,2}\s?(\d{1,2})\s?[./-]{1,2}\s?(\d{4}|\d{2})(?![\d/.-])""")
+    private val gluedDate = Regex("""(?<![\d/.-])(\d{2})(\d{2})[./-](20\d{2})(?![\d/.-])""")
     private val isoDate = Regex("""(?<!\d)(20\d{2})-(\d{2})-(\d{2})(?!\d)""")
     private val itMonths = listOf("GEN", "FEB", "MAR", "APR", "MAG", "GIU", "LUG", "AGO", "SET", "OTT", "NOV", "DIC")
     private val usMonths = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
     private val itNamed = Regex("""(?<!\d)(\d{1,2})\s*(${itMonths.joinToString("|")})[A-Z]*\.?\s*(\d{4})(?!\d)""")
     private val usNamed = Regex("""\b(${usMonths.joinToString("|")})[A-Z]*\.?\s*(\d{1,2}),?\s*(\d{4})(?!\d)""")
 
-    private val time = Regex("""(?<!\d)\d{1,2}:\d{2}(?!\d)""")
+    private val time = Regex("""(?<!\d)\d{1,2}:\s?\d{2}(?!\d)""")
 
     // Italian receipts also print the time as 15.32, next to the date or after "ORE". Only in Italy: there amounts
     // use a comma, while on a US receipt "12/01/2026 5.00" is a balance.
@@ -197,9 +246,16 @@ object ReceiptParser {
                         it to "iso $tag"
                 }
             }
-            numericDate.findAll(text).forEach { m ->
+            (numericDate.findAll(text) + gluedDate.findAll(text)).forEach { m ->
                 val (a, b, y) = m.destructured
-                val year = y.toInt().let { if (it < 100) 2000 + it else it }
+                val year =
+                    when {
+                        // Receipts are recent: "93" is not 2093.
+                        y.length == 2 -> if (y.toInt() < 50) 2000 + y.toInt() else return@forEach
+                        // OCR reads 0 as 8 or 6 in the year ("2826"): keep the century.
+                        y[0] == '2' && y[1] != '0' -> 2000 + y.takeLast(2).toInt()
+                        else -> y.toInt()
+                    }
                 val (day, month) = if (country == Country.IT) a.toInt() to b.toInt() else b.toInt() to a.toInt()
                 val date = valid(year, month, day)
                 when {
@@ -246,7 +302,7 @@ object ReceiptParser {
     private val notShop =
         Regex(
             """\b(TEL|PHONE|FAX|P\.?\s?IVA|PARTITA|C\.?F|CODICE|DOCUMENTO|COMMERCIALE|SCONTRINO|FISCALE|RICEVUTA|""" +
-                """RECEIPT|WELCOME|BENVENUT[IO]|GRAZIE|THANK|STORE|CASSA|CASSIERE|OPERATORE|CASHIER|WWW|HTTPS?)\b|@|#\s*\d""",
+                """RECEIPT|WELCOME|BENVENUT[IO]|GRAZIE|THANK|STORE|CASSA|CASSIERE|OPERATORE|CASHIER|WWW|HTTPS?)\b|\S@\S|#\s*\d""",
         )
 
     // Address words reject a line only next to a number: "MAIN STREET PHARMACY" is a shop, "88 Elm St" is not.
@@ -257,18 +313,33 @@ object ReceiptParser {
 
     internal fun findShop(lines: List<OcrLine>): Found<String> {
         // The shop name is printed first; look only at the top lines so a footer never wins.
-        lines.take(6).forEachIndexed { i, line ->
-            val text = line.text.trim()
-            val letters = text.count(Char::isLetter)
-            val digits = text.count(Char::isDigit)
-            if (letters >= 3 &&
-                digits * 2 < letters &&
-                !notShop.containsMatchIn(text.uppercase()) &&
-                !(digits > 0 && address.containsMatchIn(text.uppercase()))
-            ) {
-                return Found(text, "top line ${i + 1}")
-            }
-        }
-        return Found(null, "no clean top line")
+        val top = lines.take(6)
+        val i = top.indexOfFirst(::cleanShopLine)
+        if (i < 0) return Found(null, "no clean top line")
+        val line = top[i]
+        val next = top.getOrNull(i + 1)
+        // A logo split over two lines ("THE" / "LINQ", "just fun" / "socks"): join a short name with the clean line
+        // right under it.
+        val joined =
+            next != null &&
+                line.text.count(Char::isLetter) <= 12 &&
+                cleanShopLine(next) &&
+                next.text.none(Char::isDigit) &&
+                next.top < line.bottom + (line.bottom - line.top)
+        val text = if (joined) "${line.text.trim()} ${next.text.trim()}" else line.text.trim()
+        // OCR reads O as 0 inside words ("S.ZEN0").
+        val fixed = Regex("""(?<=[A-Za-z])0|0(?=[A-Za-z])""").replace(text, "O")
+        return Found(fixed, if (joined) "top lines ${i + 1}-${i + 2}" else "top line ${i + 1}")
+    }
+
+    private fun cleanShopLine(line: OcrLine): Boolean {
+        val text = line.text.trim()
+        val upper = text.uppercase()
+        val letters = text.count(Char::isLetter)
+        val digits = text.count(Char::isDigit)
+        return letters >= 3 &&
+            digits * 2 < letters &&
+            !notShop.containsMatchIn(upper) &&
+            !(digits > 0 && address.containsMatchIn(upper))
     }
 }

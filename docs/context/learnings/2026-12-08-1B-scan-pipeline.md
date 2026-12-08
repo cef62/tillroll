@@ -19,4 +19,17 @@
   0020). Round 2 passed with 6 Minor findings, all fixed: the round-1 fixes for dotted times
   and expiry words were too broad or too narrow. Rule: a fix to a heuristic gets a test for what it must still not
   match, not only for the case that failed.
+- First run on the 26 real receipts (12 IT, 14 US), photos taken with the phone camera, no scanner:
+  - v0: IT total 10/12, date 7/12, shop 9/12; US total 11/14, date 12/14, shop 8/14. Slowest scan to result 2.7 s.
+  - Failures by cause: OCR misread label words (`Iotal`, `TAPORTO PAGATO`) so no label matched and the largest
+    amount won (3); damaged dates (doubled or dropped separator, `2826` for 2026, `17: 46`) (4); logo names split over
+    two lines or `0` for `O` (4); a US total labelled `Payment` (1); OCR misread digits in a total or date (2); a
+    non-receipt document (insurance policy) and a hotel folio with currency conversion (3); suspected mistakes in the
+    ground truth (3, asked the owner).
+  - After generic OCR-robustness rules (ADR 0020): IT total 11/12, date 9/12, shop 10/12; US total 12/14, date
+    12/14, shop 11/14. IT date is the only metric under the gate.
+  - Raw 12 MP photos take about 2 s, almost all decoding; the scanner's cropped JPEG took 0.33 to 0.40 s.
+- Root cause (accuracy): v0 matched label words exactly, but OCR on raw photos misreads single letters in them.
+- Rule from now on: test parser rules against OCR misreads, not only clean text; measure on the input the app will
+  really get (scanner output), and keep receipts and other documents apart in the set.
 - Estimate vs actual: no estimate in the plan; about 3 hours of agent work to the PR. The gate run waits on 0C.

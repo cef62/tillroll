@@ -180,4 +180,41 @@ class ReceiptParserTest {
                 .toString(),
         )
     }
+
+    // OCR-robustness rules from the first run on real receipts (invented text, same kinds of misreads).
+
+    @Test
+    fun misreadLabelWordsStillCount() {
+        assertEquals("TOTAL 51.80", ReceiptParser.canon("Iotal 51.80"))
+        assertEquals("IMPORTO PAGATO", ReceiptParser.canon("TAPORTO PAGATO"))
+        assertEquals("ACCOUNT", ReceiptParser.canon("ACCOUNT"))
+        assertEquals(5180L, total("Subtotel $41.00", "Tax $3.42", "Iip $7.38", "Iotal $51.80"))
+        assertEquals(1067L, total("Subtotal $9.85", "Tax $0.82", "Payment $10.67", "Change Due $0.00"))
+    }
+
+    @Test
+    fun damagedDatesAreRead() {
+        fun date(vararg l: String) =
+            ReceiptParser
+                .parse(ocr(*l), Country.IT)
+                .date.value
+                .toString()
+        assertEquals("2026-11-26", date("26.11--2026 18:03 DOC N. 1"))
+        assertEquals("2026-12-02", date("0212.2026 20:11 DOC.N.1"))
+        assertEquals("2026-10-19", date("19-10-2826 17:25"))
+        assertEquals("2026-11-23", date("23/11/26 17: 46"))
+        assertEquals("null", date("Gazzetta del 1/7/93"))
+    }
+
+    @Test
+    fun shopFromSplitLogoAndMisreadLetters() {
+        fun shop(vararg l: Pair<String, Int>) =
+            ReceiptParser
+                .parse(OcrReceipt(lines = l.map { (t, top) -> OcrLine(t, 100, top, 400, top + 60) }))
+                .shop.value
+        assertEquals("THE LINQ", shop("THE" to 100, "LINQ" to 150, "3535 S Las Vegas Blvd" to 300))
+        assertEquals("Starbucks @ Mall", shop("Starbucks @" to 100, "Mall" to 170, "Store # 1" to 250))
+        assertEquals("FARMACIA S.ZENO SNC", shop("FARMACIA S.ZEN0 SNC" to 100, "DI ROSSI MARIO & C." to 160))
+        assertNull(shop("info@shop.example" to 100))
+    }
 }

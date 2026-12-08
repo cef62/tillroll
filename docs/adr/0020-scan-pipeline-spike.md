@@ -39,6 +39,10 @@ scan to result under 3 s. The 0C receipt set is not ready (ADR 0012), and it is 
   month/day in the US, swapped when only the other order is valid, a date next to a time (`15:32`; in Italy also
   `15.32` beside the date or after `ORE`) preferred, expiry lines skipped; shop as the first clean line among the top six. A shop matches when the parsed
   name, without case, accents or punctuation, contains the true one, or is inside it and covers 3/4 of it.
+- OCR robustness (from the first run on real receipts): a label word one or two letters off a known one counts as
+  it (`Iotal`, `TAPORTO PAGATO`); dates with a doubled or dropped separator are read, a year like `2826` keeps its
+  century, two-digit years of 50 or more are ignored; a short logo line is joined with the clean line under it, and
+  `0` between letters in a shop name reads as `O`.
 - Real receipt data is ignored by git (`*.ocr.json`, `receipts.csv`, images under `test-fixtures/`), except the
   synthetic fixtures.
 - The spike screen lives in `androidApp/src/debug` with its own launcher icon, so release builds carry none of it.
