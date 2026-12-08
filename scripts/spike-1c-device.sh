@@ -3,14 +3,23 @@
 # back after a force-stop (new process) and again after a reboot. Works on the CI emulator and on a phone over adb.
 #
 #   ./gradlew :spikes:storage:assembleAndroidDeviceTest && scripts/spike-1c-device.sh
+#   scripts/spike-1c-device.sh          # no local build: downloads the APK from the last green CI run (needs gh)
 #
 # On a phone with a screen lock, unlock it after the reboot: app storage stays locked until the first unlock.
 # The script uninstalls the spike test app at the end, which deletes its data and its Keystore key.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-apk=${1:-$(find spikes/storage/build/outputs/apk -name '*.apk' | head -1)}
-[ -f "$apk" ] || { echo "no device test APK; build it with ./gradlew :spikes:storage:assembleAndroidDeviceTest"; exit 1; }
+apk=${1:-$(find spikes/storage/build/outputs/apk -name '*.apk' 2>/dev/null | head -1)}
+if [ ! -f "$apk" ]; then
+  command -v gh >/dev/null || { echo "no local APK: build it, or install gh to download it from CI"; exit 1; }
+  run=$(gh run list -R cef62/tillroll -w "Spike 1C device" -s success -L 1 --json databaseId -q '.[0].databaseId')
+  [ -n "$run" ] || { echo "no green Spike 1C device run to download from"; exit 1; }
+  dl=$(mktemp -d)
+  trap 'rm -rf "$dl"' EXIT
+  gh run download -R cef62/tillroll "$run" -n spike-1c-device-apk -D "$dl"
+  apk=$(find "$dl" -name '*.apk' | head -1)
+fi
 adb install -r -t "$apk"
 runner=$(adb shell pm list instrumentation | tr -d '\r' | grep -o 'app\.tillroll\.spike\.storage[^ ]*/[^ ]*' | head -1)
 pkg=${runner%%/*}
