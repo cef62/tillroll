@@ -38,7 +38,7 @@ def main() -> int:
             errors.append(f"{where}: no such image")
         total = (r.get("total") or "").strip()
         if not re.fullmatch(r"\d+(\.\d{1,2})?", total):
-            errors.append(f"{where}: total is {total!r}, must look like 12.34, 12.3 or 12 (no currency sign or separator)")
+            errors.append(f"{where}: total is {total!r}, must look like 12.34, 12.3 or 12 (no sign or separator)")
         day = (r.get("date") or "").strip()
         try:
             if day:  # empty = no date printed on the receipt; the parser must then report none
