@@ -46,6 +46,7 @@ class RestartPhases {
             assumeTrue(args.getString("phase") == "verify")
             val (key, unwrap) = measureTimedValue { DataKey.loadOrCreate(context) }
             val v = vault(key)
+            loadSqlCipher() // so the first candidate is not charged for loading the native library
             for (store in candidates(key)) {
                 val (rows, read) = measureTimedValue { store.use { it.snapshot(v) } }
                 assertEquals(emptyList(), diff(syntheticReceipts(500), rows), store.name)

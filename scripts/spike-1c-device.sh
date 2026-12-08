@@ -44,6 +44,7 @@ run -e class app.tillroll.spike.storage.StorageDeviceTest
 run -e class app.tillroll.spike.storage.RestartPhases#write -e phase write
 adb shell am force-stop "$pkg"
 run -e class app.tillroll.spike.storage.RestartPhases#verify -e phase verify
+adb logcat -d -s Spike1C:I | grep Spike1C # the reboot clears the log
 adb reboot
 wait_boot
 run -e class app.tillroll.spike.storage.RestartPhases#verify -e phase verify -e expectReboot true
