@@ -149,4 +149,35 @@ class ReceiptParserTest {
             )
         assertEquals("2026-12-08", p.date.value.toString())
     }
+
+    // Regressions from adversarial review round 2 (PR #10).
+
+    @Test
+    fun dottedTimesAnywhereInItalyButNotInTheUs() {
+        assertEquals(120L, total("CAFFE 1,20", "08-12-2026 ORE 15.32"))
+        assertEquals(120L, total("CAFFE 1,20", "15.32 08-12-2026"))
+        val us =
+            ReceiptParser.parse(
+                ocr("TOTAL 45.00", "12/08/2026", "REWARDS BALANCE AS OF 12/01/2026 5.00"),
+                Country.US,
+            )
+        assertEquals("2026-12-08", us.date.value.toString())
+    }
+
+    @Test
+    fun expressIsNotAnExpiryWord() {
+        val amex =
+            ReceiptParser.parse(
+                ocr("AMERICAN EXPRESS 12/08/2026 19:42", "RETURNS ACCEPTED 12/15/2026"),
+                Country.US,
+            )
+        assertEquals("2026-12-08", amex.date.value.toString())
+        assertEquals(
+            "2026-12-08",
+            ReceiptParser
+                .parse(ocr("CARREFOUR EXPRESS 08/12/2026 15:32"), Country.IT)
+                .date.value
+                .toString(),
+        )
+    }
 }

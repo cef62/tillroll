@@ -36,10 +36,11 @@ scan to result under 3 s. The 0C receipt set is not ready (ADR 0012), and it is 
   qualifier lines (subtotal, VAT or tax, savings, tip suggestions, cash and change) excluded, amount on the same line,
   nearest row or next line; `IMPORTO PAGATO` beats `TOTALE COMPLESSIVO` (cash rounding); the larger amount wins a
   tie (post-tip total); date as day/month in Italy and
-  month/day in the US, swapped when only the other order is valid, a date next to a time (`15:32` or `15.32`)
-  preferred, expiry lines skipped; shop as the first clean line among the top six. A shop matches when the parsed
+  month/day in the US, swapped when only the other order is valid, a date next to a time (`15:32`; in Italy also
+  `15.32` beside the date or after `ORE`) preferred, expiry lines skipped; shop as the first clean line among the top six. A shop matches when the parsed
   name, without case, accents or punctuation, contains the true one, or is inside it and covers 3/4 of it.
-- Real receipt data is ignored by git (`*.ocr.json`, `receipts.csv`), except the synthetic fixtures.
+- Real receipt data is ignored by git (`*.ocr.json`, `receipts.csv`, images under `test-fixtures/`), except the
+  synthetic fixtures.
 - The spike screen lives in `androidApp/src/debug` with its own launcher icon, so release builds carry none of it.
 
 ## Consequences

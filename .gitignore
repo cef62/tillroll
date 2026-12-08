@@ -24,6 +24,11 @@ key.properties
 
 # Receipt data is personal and the repo is public (ADR 0020): only the invented fixtures may be committed.
 *.ocr.json
-receipts.csv
+[Rr]eceipts.[Cc][Ss][Vv]*
+test-fixtures/**/*.[Jj][Pp][Gg]
+test-fixtures/**/*.[Jj][Pp][Ee][Gg]
+test-fixtures/**/*.[Pp][Nn][Gg]
+test-fixtures/**/*.[Hh][Ee][Ii][Cc]
+test-fixtures/**/*.[Ww][Ee][Bb][Pp]
 !test-fixtures/ocr-synthetic/*.ocr.json
 !test-fixtures/ocr-synthetic/receipts.csv

@@ -61,9 +61,10 @@ class ScanSpikeActivity : ComponentActivity() {
             // Two photos can share a display name (Camera and WhatsApp both have IMG_0001.jpg): number repeats.
             val seen = mutableSetOf<String>()
             val named =
-                uris.mapIndexed { i, uri ->
+                uris.map { uri ->
                     val name = displayName(uri)
-                    uri to if (seen.add(name)) name else "$i-$name"
+                    val candidates = sequenceOf(name) + generateSequence(1) { it + 1 }.map { "$it-$name" }
+                    uri to candidates.first(seen::add)
                 }
             process(named, keepImage = false)
         }

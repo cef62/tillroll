@@ -135,7 +135,7 @@ object ReceiptParser {
             lines
                 .filterNot {
                     cashLine.containsMatchIn(it.text.uppercase())
-                }.flatMap { amounts(dateTime.replace(it.text, " ")) }
+                }.flatMap { amounts(if (country == Country.IT) dottedTime.replace(it.text, " ") else it.text) }
                 .maxOrNull()
         return if (fallback != null) Found(fallback, "no label, largest amount") else Found(null, "no amount")
     }
@@ -170,10 +170,16 @@ object ReceiptParser {
     private val itNamed = Regex("""(?<!\d)(\d{1,2})\s*(${itMonths.joinToString("|")})[A-Z]*\.?\s*(\d{4})(?!\d)""")
     private val usNamed = Regex("""\b(${usMonths.joinToString("|")})[A-Z]*\.?\s*(\d{1,2}),?\s*(\d{4})(?!\d)""")
 
-    // Italian receipts often print the time as 15.32.
-    private val time = Regex("""(?<!\d)\d{1,2}[:.]\d{2}(?![.,]?\d)""")
-    private val dateTime = Regex(numericDate.pattern + """\s+\d{1,2}[:.]\d{2}(?!\d)""")
-    private val expiry = Regex("""\b(SCAD\w*|VALID[OA]?|FINO AL|ENTRO|EXP\w*|UNTIL|THROUGH)\b""")
+    private val time = Regex("""(?<!\d)\d{1,2}:\d{2}(?!\d)""")
+
+    // Italian receipts also print the time as 15.32, next to the date or after "ORE". Only in Italy: there amounts
+    // use a comma, while on a US receipt "12/01/2026 5.00" is a balance.
+    private val dottedTime =
+        Regex(
+            numericDate.pattern + """\s+\d{1,2}\.\d{2}(?!\d)|\bORE\s+\d{1,2}[.:]\d{2}(?!\d)|""" +
+                """(?<![\d.,])\d{1,2}\.\d{2}\s+""" + numericDate.pattern,
+        )
+    private val expiry = Regex("""\b(SCAD\w*|VALID[OA]?|FINO AL|ENTRO|EXP|EXPIRES?|EXPIRY|UNTIL|THROUGH)\b""")
 
     internal fun findDate(
         lines: List<OcrLine>,
@@ -183,7 +189,7 @@ object ReceiptParser {
         for (line in lines) {
             val text = line.text.uppercase()
             if (expiry.containsMatchIn(text)) continue
-            val withTime = time.containsMatchIn(numericDate.replace(text, " "))
+            val withTime = time.containsMatchIn(text) || (country == Country.IT && dottedTime.containsMatchIn(text))
             val tag = if (withTime) "with time" else "alone"
             isoDate.findAll(text).forEach { m ->
                 valid(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())?.let {
