@@ -21,7 +21,7 @@ Option 2, on the owner's word.
 
 - Every amount is stored as integer minor units plus an ISO 4217 currency code (`EUR`, `USD`); there is no amount
   without a currency: the domain money type has no constructor without one (step 2.0a).
-- The 0C set mixes both countries, at least 15 receipts each, and records a currency per receipt (format in
+- The 0C set mixes both countries: 26 or more receipts (the plan asked for 30), at least 10 per country, and records a currency per receipt (format in
   `test-fixtures/README.md`, added with the 0C checker in PR #6).
 - 1B measures accuracy separately for Italian and US receipts. Each must meet the plan's 1B thresholds on its own
   (copied from the plan: 85% or more for total and date, 70% or more for shop).
@@ -29,6 +29,9 @@ Option 2, on the owner's word.
   Wallet notifications in Italian and English.
 
 ## Consequences
+
+- With about 10 receipts per country, one wrong receipt moves that country's score by about 10 points; 1B reports
+  counts beside percentages, and the set grows as receipts come in.
 
 - How to show totals and budgets across currencies (convert, or keep per currency) is open. Step 2.0a must decide it
   in an ADR before the domain contract freezes.
