@@ -1,0 +1,259 @@
+package app.tillroll.shared.receipt
+
+enum class Country { IT, US }
+
+data class ReceiptDate(
+    val year: Int,
+    val month: Int,
+    val day: Int,
+) {
+    override fun toString() = "$year-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
+}
+
+/** A parsed field plus why the parser chose it, so failures can be grouped by cause. */
+data class Found<T>(
+    val value: T?,
+    val reason: String,
+)
+
+data class ParsedReceipt(
+    val country: Found<Country>,
+    /** Amount paid in minor units (cents) of the country's currency. */
+    val total: Found<Long>,
+    val date: Found<ReceiptDate>,
+    val shop: Found<String>,
+) {
+    val currency: String? get() = country.value?.let { if (it == Country.IT) "EUR" else "USD" }
+}
+
+/**
+ * Parser v0 for Italian and US receipts (spike 1B). Keyword and layout heuristics only; step 2B replaces it with
+ * whatever the spike's failure analysis asks for.
+ */
+object ReceiptParser {
+    fun parse(
+        ocr: OcrReceipt,
+        countryHint: Country? = null,
+    ): ParsedReceipt {
+        // Reading order: top to bottom by box centre. Lines without boxes keep their order (stable sort).
+        val lines = ocr.lines.filter { it.text.isNotBlank() }.sortedBy { it.top + it.bottom }
+        val country = countryHint?.let { Found(it, "hint") } ?: detectCountry(lines)
+        return ParsedReceipt(
+            country = country,
+            total = findTotal(lines, country.value ?: Country.IT),
+            date = findDate(lines, country.value ?: Country.IT),
+            shop = findShop(lines),
+        )
+    }
+
+    // ---- country ----
+
+    private val itWords =
+        Regex("""\b(TOTALE|IVA|EURO?|SCONTRINO|DOCUMENTO COMMERCIALE|CONTANTI?|RESTO|PAGAMENTO)\b|€""")
+    private val usWords = Regex("""\b(TOTAL|TAX|SUBTOTAL|USD|CHANGE|BALANCE|THANK YOU)\b|\$""")
+
+    internal fun detectCountry(lines: List<OcrLine>): Found<Country> {
+        val text = lines.joinToString("\n") { it.text.uppercase() }
+        val it = itWords.findAll(text).count()
+        val us = usWords.findAll(text).count()
+        return when {
+            it > us -> Found(Country.IT, "keywords $it:$us")
+            us > it -> Found(Country.US, "keywords $it:$us")
+            else -> Found(null, "keywords tie $it:$us")
+        }
+    }
+
+    // ---- amounts ----
+
+    // 1.234,56 · 1,234.56 · 23,45 · 23.45 · "23 ,45" (OCR spaces). Not followed by more digits, so dates
+    // like 08.12.2026 do not match. No space as a thousands separator: "2 12,50" is quantity 2 at 12,50.
+    private val amount = Regex("""(?<![\d.,])(\d{1,3}(?:[.,]\d{3})+|\d+)\s?[.,]\s?(\d{2})(?![.,]?\d)""")
+
+    internal fun amounts(text: String): List<Long> =
+        amount
+            .findAll(text)
+            .map { m ->
+                m.groupValues[1].filter(Char::isDigit).toLong() * 100 +
+                    m.groupValues[2].toLong()
+            }.toList()
+
+    // ---- total ----
+
+    private class Label(
+        val regex: Regex,
+        val priority: Int,
+    )
+
+    private val itLabels =
+        listOf(
+            Label(Regex("""\bTOTALE\s+(COMPLESSIVO|EURO?|DOCUMENTO)\b"""), 3),
+            Label(Regex("""\bIMPORTO\s+PAGATO\b"""), 3),
+            Label(Regex("""(?<!SUB)\bTOTALE\b"""), 2),
+            Label(Regex("""\bPAGAMENTO\s+(ELETTRONICO|CARTA|BANCOMAT)\b"""), 1),
+        )
+    private val usLabels =
+        listOf(
+            Label(Regex("""\b(GRAND\s+TOTAL|TOTAL\s+DUE|AMOUNT\s+DUE|BALANCE\s+DUE)\b"""), 3),
+            Label(Regex("""(?<!SUB[\s-]?)\bTOTAL\b"""), 2),
+            Label(Regex("""\b(AMOUNT|PURCHASE)\b"""), 1),
+        )
+
+    // Lines that carry a total-like word but not the amount paid.
+    private val notTotal =
+        Regex(
+            """\b(SUB\s?-?TOTALE?|IVA|TAX|SCONT[OI]|SAVINGS?|SAVED|DISCOUNTS?|ARTICOLI|PEZZI|ITEMS?|QTY|""" +
+                """TIP|GRATUITY|RESTO|CHANGE|CONTANTI?|CASH|TENDER(ED)?|NON RISCOSSO|POINTS?|PUNTI)\b|%""",
+        )
+    private val cashLine = Regex("""\b(CONTANTI?|RESTO|CASH|CHANGE|TENDER(ED)?)\b""")
+
+    internal fun findTotal(
+        lines: List<OcrLine>,
+        country: Country,
+    ): Found<Long> {
+        val labels = if (country == Country.IT) itLabels else usLabels
+        var best: Pair<Int, Long>? = null
+        var bestReason = ""
+        lines.forEachIndexed { i, line ->
+            val text = line.text.uppercase()
+            val label = labels.firstOrNull { it.regex.containsMatchIn(text) } ?: return@forEachIndexed
+            // "TOTAL TAX", "TOTALE IVA": the label word with a qualifier that makes it not the total.
+            if (notTotal.containsMatchIn(text.replace(label.regex, " "))) return@forEachIndexed
+            val (value, where) = amountFor(lines, i) ?: return@forEachIndexed
+            val current = best
+            // Same priority: keep the larger (a slip's "TOTAL" after a tip beats the pre-tip one).
+            if (current == null ||
+                label.priority > current.first ||
+                (label.priority == current.first && value > current.second)
+            ) {
+                best = label.priority to value
+                bestReason = "label p${label.priority} $where"
+            }
+        }
+        best?.let { return Found(it.second, bestReason) }
+        val fallback =
+            lines
+                .filterNot {
+                    cashLine.containsMatchIn(it.text.uppercase())
+                }.flatMap { amounts(it.text) }
+                .maxOrNull()
+        return if (fallback != null) Found(fallback, "no label, largest amount") else Found(null, "no amount")
+    }
+
+    /** Amount on the label's own line, else on the same row to its right, else on the next line. */
+    private fun amountFor(
+        lines: List<OcrLine>,
+        i: Int,
+    ): Pair<Long, String>? {
+        val line = lines[i]
+        amounts(line.text).lastOrNull()?.let { return it to "same line" }
+        if (line.bottom > line.top) {
+            val mid = (line.top + line.bottom) / 2
+            lines
+                .filter { it !== line && it.left >= line.left && mid in it.top..it.bottom }
+                .sortedBy { it.left }
+                .firstNotNullOfOrNull { amounts(it.text).lastOrNull() }
+                ?.let { return it to "same row" }
+        }
+        return lines.getOrNull(i + 1)?.let { next -> amounts(next.text).lastOrNull()?.let { it to "next line" } }
+    }
+
+    // ---- date ----
+
+    private val numericDate = Regex("""(?<![\d/.-])(\d{1,2})\s?[./-]\s?(\d{1,2})\s?[./-]\s?(\d{4}|\d{2})(?![\d/.-])""")
+    private val isoDate = Regex("""(?<!\d)(20\d{2})-(\d{2})-(\d{2})(?!\d)""")
+    private val itMonths = listOf("GEN", "FEB", "MAR", "APR", "MAG", "GIU", "LUG", "AGO", "SET", "OTT", "NOV", "DIC")
+    private val usMonths = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+    private val itNamed = Regex("""(?<!\d)(\d{1,2})\s*(${itMonths.joinToString("|")})[A-Z]*\.?\s*(\d{4})(?!\d)""")
+    private val usNamed = Regex("""\b(${usMonths.joinToString("|")})[A-Z]*\.?\s*(\d{1,2}),?\s*(\d{4})(?!\d)""")
+    private val time = Regex("""(?<!\d)\d{1,2}:\d{2}(?!\d)""")
+
+    internal fun findDate(
+        lines: List<OcrLine>,
+        country: Country,
+    ): Found<ReceiptDate> {
+        val found = mutableListOf<Pair<ReceiptDate, String>>()
+        for (line in lines) {
+            val text = line.text.uppercase()
+            val withTime = time.containsMatchIn(numericDate.replace(text, " "))
+            val tag = if (withTime) "with time" else "alone"
+            isoDate.findAll(text).forEach { m ->
+                valid(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())?.let {
+                    found +=
+                        it to "iso $tag"
+                }
+            }
+            numericDate.findAll(text).forEach { m ->
+                val (a, b, y) = m.destructured
+                val year = y.toInt().let { if (it < 100) 2000 + it else it }
+                val (day, month) = if (country == Country.IT) a.toInt() to b.toInt() else b.toInt() to a.toInt()
+                val date = valid(year, month, day)
+                when {
+                    date != null -> found += date to "numeric $tag"
+                    // The other order is valid: e.g. a US-format date on a receipt detected as Italian.
+                    else -> valid(year, day, month)?.let { found += it to "numeric swapped $tag" }
+                }
+            }
+            val named = if (country == Country.IT) itNamed else usNamed
+            named.findAll(text).forEach { m ->
+                val g = m.groupValues
+                val date =
+                    if (country == Country.IT) {
+                        valid(g[3].toInt(), itMonths.indexOf(g[2]) + 1, g[1].toInt())
+                    } else {
+                        valid(g[3].toInt(), usMonths.indexOf(g[1]) + 1, g[2].toInt())
+                    }
+                date?.let { found += it to "named $tag" }
+            }
+        }
+        // A date printed next to a time is the transaction date; others may be expiry or loyalty dates.
+        val pick = found.firstOrNull { it.second.endsWith("with time") } ?: found.firstOrNull()
+        return pick?.let { Found(it.first, it.second) } ?: Found(null, "no date")
+    }
+
+    private fun valid(
+        year: Int,
+        month: Int,
+        day: Int,
+    ): ReceiptDate? {
+        val days = intArrayOf(31, if (year % 4 == 0) 29 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+        return if (year in 2000..2099 &&
+            month in 1..12 &&
+            day in 1..days[month - 1]
+        ) {
+            ReceiptDate(year, month, day)
+        } else {
+            null
+        }
+    }
+
+    // ---- shop ----
+
+    private val notShop =
+        Regex(
+            """\b(TEL|PHONE|FAX|P\.?\s?IVA|PARTITA|C\.?F|CODICE|DOCUMENTO|COMMERCIALE|SCONTRINO|FISCALE|RICEVUTA|""" +
+                """RECEIPT|WELCOME|BENVENUT[IO]|GRAZIE|THANK|STORE|CASSA|CASSIERE|OPERATORE|CASHIER|WWW|HTTPS?)\b|@|#\s*\d""",
+        )
+
+    // Address words reject a line only next to a number: "MAIN STREET PHARMACY" is a shop, "88 Elm St" is not.
+    private val address =
+        Regex(
+            """\b(VIA|V\.LE|VIALE|PIAZZA|P\.ZZA|CORSO|C\.SO|LARGO|STREET|ST|AVE|AVENUE|RD|ROAD|BLVD|DR|SUITE|STE)\b""",
+        )
+
+    internal fun findShop(lines: List<OcrLine>): Found<String> {
+        // The shop name is printed first; look only at the top lines so a footer never wins.
+        lines.take(6).forEachIndexed { i, line ->
+            val text = line.text.trim()
+            val letters = text.count(Char::isLetter)
+            val digits = text.count(Char::isDigit)
+            if (letters >= 3 &&
+                digits * 2 < letters &&
+                !notShop.containsMatchIn(text.uppercase()) &&
+                !(digits > 0 && address.containsMatchIn(text.uppercase()))
+            ) {
+                return Found(text, "top line ${i + 1}")
+            }
+        }
+        return Found(null, "no clean top line")
+    }
+}

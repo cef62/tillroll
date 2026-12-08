@@ -18,8 +18,8 @@ self-contained.
 
 | Module | What lives there |
 |---|---|
-| `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests |
-| `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations |
+| `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests; JVM-only tests (file access) go in `androidHostTest`. `receipt/` holds the OCR JSON format and parser v0 (ADR 0020) |
+| `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations. `src/debug` holds the spike 1B scan screen (debug builds only) |
 
 ## Commands
 
@@ -32,6 +32,8 @@ self-contained.
 | Install on a phone (USB debugging on) | `./gradlew :androidApp:installDebug` |
 | Install the latest green CI APK (no local build; needs `gh` and `adb`) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
 | Docs and retro shape | `scripts/check-docs.sh` |
+| Copy OCR files from the phone (spike 1B screen) | `scripts/pull-ocr.sh <0C folder>` |
+| Receipt accuracy per country on the 0C set | `scripts/receipt-report.sh <0C folder>` (needs the Android SDK) |
 
 CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
@@ -56,4 +58,6 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
   `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, run `adb uninstall app.tillroll` first (app data is lost). Fixed signing comes
   in step 3A.
 - Open question for spike 1A: whether Advanced Protection lets an `adb`-installed app get notification access.
-  Spike 1B will add OCR behaviour here.
+- Receipt scanning (spike 1B, ADR 0020): debug builds add a second launcher icon, "Tillroll scan spike". It writes
+  `<image>.ocr.json` to the app's private `files/ocr`; `scripts/pull-ocr.sh` reads it with `adb run-as`, which works
+  only on debug builds. Real OCR files are personal data and stay outside git.

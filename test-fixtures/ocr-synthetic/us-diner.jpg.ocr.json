@@ -1,0 +1,194 @@
+{
+ "version": 1,
+ "engine": "synthetic",
+ "imageWidth": 960,
+ "imageHeight": 696,
+ "ocrMs": 0,
+ "parseMs": 0,
+ "lines": [
+  {
+   "text": "BLUE DOOR DINER",
+   "left": 30,
+   "top": 40,
+   "right": 300,
+   "bottom": 72,
+   "block": 0
+  },
+  {
+   "text": "450 Ocean Blvd",
+   "left": 30,
+   "top": 84,
+   "right": 282,
+   "bottom": 116,
+   "block": 0
+  },
+  {
+   "text": "Server: Pat  Table 12",
+   "left": 30,
+   "top": 128,
+   "right": 408,
+   "bottom": 160,
+   "block": 0
+  },
+  {
+   "text": "BURGER",
+   "left": 30,
+   "top": 172,
+   "right": 138,
+   "bottom": 204,
+   "block": 0
+  },
+  {
+   "text": "CLUB SANDWICH",
+   "left": 30,
+   "top": 216,
+   "right": 264,
+   "bottom": 248,
+   "block": 0
+  },
+  {
+   "text": "SODA x2",
+   "left": 30,
+   "top": 260,
+   "right": 156,
+   "bottom": 292,
+   "block": 0
+  },
+  {
+   "text": "FRIES",
+   "left": 30,
+   "top": 304,
+   "right": 120,
+   "bottom": 336,
+   "block": 0
+  },
+  {
+   "text": "Subtotal",
+   "left": 30,
+   "top": 348,
+   "right": 174,
+   "bottom": 380,
+   "block": 0
+  },
+  {
+   "text": "Tax",
+   "left": 30,
+   "top": 392,
+   "right": 84,
+   "bottom": 424,
+   "block": 0
+  },
+  {
+   "text": "Amount",
+   "left": 30,
+   "top": 436,
+   "right": 138,
+   "bottom": 468,
+   "block": 0
+  },
+  {
+   "text": "Suggested tip: 18% = 8.10  Total 53.10",
+   "left": 30,
+   "top": 480,
+   "right": 714,
+   "bottom": 512,
+   "block": 0
+  },
+  {
+   "text": "Tip",
+   "left": 30,
+   "top": 524,
+   "right": 84,
+   "bottom": 556,
+   "block": 0
+  },
+  {
+   "text": "Total",
+   "left": 30,
+   "top": 568,
+   "right": 120,
+   "bottom": 600,
+   "block": 0
+  },
+  {
+   "text": "Jul 4, 2026 8:31 PM",
+   "left": 30,
+   "top": 612,
+   "right": 372,
+   "bottom": 644,
+   "block": 0
+  },
+  {
+   "text": "16.50",
+   "left": 810,
+   "top": 174,
+   "right": 900,
+   "bottom": 202,
+   "block": 1
+  },
+  {
+   "text": "14.00",
+   "left": 810,
+   "top": 218,
+   "right": 900,
+   "bottom": 246,
+   "block": 1
+  },
+  {
+   "text": "7.00",
+   "left": 828,
+   "top": 262,
+   "right": 900,
+   "bottom": 290,
+   "block": 1
+  },
+  {
+   "text": "4.00",
+   "left": 828,
+   "top": 306,
+   "right": 900,
+   "bottom": 334,
+   "block": 1
+  },
+  {
+   "text": "41.50",
+   "left": 810,
+   "top": 350,
+   "right": 900,
+   "bottom": 378,
+   "block": 1
+  },
+  {
+   "text": "3.50",
+   "left": 828,
+   "top": 394,
+   "right": 900,
+   "bottom": 422,
+   "block": 1
+  },
+  {
+   "text": "45.00",
+   "left": 810,
+   "top": 438,
+   "right": 900,
+   "bottom": 466,
+   "block": 1
+  },
+  {
+   "text": "9.00",
+   "left": 828,
+   "top": 526,
+   "right": 900,
+   "bottom": 554,
+   "block": 1
+  },
+  {
+   "text": "54.00",
+   "left": 810,
+   "top": 570,
+   "right": 900,
+   "bottom": 598,
+   "block": 1
+  }
+ ]
+}
