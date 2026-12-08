@@ -35,8 +35,9 @@ Option 2.
   restart loses nothing still in the shade. Connect and disconnect events are logged to spot gaps.
 - The log never leaves the phone except by `adb`; it is never committed. Fixtures are anonymised by hand (merchant
   names and card digits replaced) before they enter `WalletParserTest`.
-- `WalletParser` (shared) is the draft parser: one amount with a currency symbol or code (`€`, `EUR`, `$`, `US$`,
-  `USD`) before or after the number, Italian or US separators, integer minor units; the other field is the merchant.
+- `WalletParser` (shared) is the draft parser: the first amount with a currency symbol or code (`€`, `EUR`, `$`, `US$`,
+  `USD`) before or after the number, Italian or US separators (including the no-break spaces of locale formatting), sign kept for refunds, integer minor
+  units; the other field is the merchant.
   Its fixtures are synthetic until the log lands.
 
 Granting access, in order of preference:
@@ -46,6 +47,15 @@ Granting access, in order of preference:
    step 1 again. Under Advanced Protection this menu may be missing; record what the phone shows.
 3. Developer fallback over USB:
    `adb shell cmd notification allow_listener app.tillroll/app.tillroll.android.WalletListener`.
+
+Keeping the log: each CI build has its own debug key, so installing a newer build may need `adb uninstall`, which
+deletes the log and the access grant. Before any reinstall during the 7 days, pull the log to a file outside the
+repository: `adb exec-out run-as app.tillroll cat files/wallet-log.jsonl > ~/wallet-log-$(date +%F).jsonl`.
+
+Counting capture: a payment is one unique `key` + `postTime` from `com.google.android.apps.walletnfcrel` with event
+`posted` or `active` (the `active` replay on connect repeats entries). Capture rate = payments logged / payments in
+Wallet's activity list for the same days. `com.google.android.gms` entries are logged only to learn whether payments
+ever come from there; they do not count.
 
 Diagnostics to record in the PR: `adb shell appops get app.tillroll ACCESS_RESTRICTED_SETTINGS` and
 `adb shell dumpsys package app.tillroll | grep -i packageSource`.

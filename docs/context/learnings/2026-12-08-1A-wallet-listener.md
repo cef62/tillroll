@@ -8,5 +8,9 @@
 - Root cause: the key unknowns are device behaviour, which no sandbox can test.
 - Rule from now on: for a platform-permission question, ship the smallest build that asks for the permission and a
   copy-paste adb diagnostic in the first hour, then build the rest while the owner tests.
+- Review round 1 failed (2 Major): the parser used `\s` next to the currency, which misses the U+00A0 that Italian
+  locale formatting puts before `€`; and the documented reinstall (`adb uninstall`) would have wiped the 7-day log.
+  Rule: test money parsing against `NumberFormat.getCurrencyInstance(locale)` output, not hand-typed strings; any
+  on-device data collection documents how to keep the data across reinstalls.
 - Estimate vs actual: planned at 7 days of calendar time for the log; code done in about an hour, device result
   pending.
