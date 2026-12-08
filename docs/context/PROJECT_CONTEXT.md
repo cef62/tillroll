@@ -32,6 +32,7 @@ so the repository stays self-contained.
 | Debug APK | `./gradlew :androidApp:assembleDebug` → `androidApp/build/outputs/apk/debug/` |
 | Install on a phone (USB debugging on) | `./gradlew :androidApp:installDebug` |
 | Install the latest green CI APK (no local build; needs `gh` and `adb`) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
+| Check and pin the receipt set (0C) | `scripts/check-receipts.py <folder> [--write]`, see `test-fixtures/README.md` |
 | Docs and retro shape | `scripts/check-docs.sh` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
