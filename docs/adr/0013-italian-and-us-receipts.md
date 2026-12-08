@@ -21,8 +21,8 @@ Option 2, on the owner's word.
 
 - Every amount is stored as integer minor units plus an ISO 4217 currency code (`EUR`, `USD`); there is no amount
   without a currency: the domain money type has no constructor without one (step 2.0a).
-- The 0C set mixes both countries: 26 or more receipts (the plan asked for 30), at least 10 per country, and records a currency per receipt (format in
-  `test-fixtures/README.md`, added with the 0C checker in PR #6).
+- The 0C set mixes both countries: 26 or more receipts (the plan asked for 30), at least 10 per country, and
+  records a currency per receipt (format in `test-fixtures/README.md`, added with the 0C checker in PR #6).
 - 1B measures accuracy separately for Italian and US receipts. Each must meet the plan's 1B thresholds on its own
   (copied from the plan: 85% or more for total and date, 70% or more for shop).
 - The parsers handle both formats: decimal comma and point, `DD/MM` and `MM/DD` dates, US tax and tip lines, and
