@@ -25,7 +25,7 @@ class RestartPhases {
     private val bootCount get() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT)
 
     @Test
-    fun write() =
+    fun write(): Unit =
         runBlocking {
             assumeTrue(args.getString("phase") == "write")
             DataKey.destroy(context)
@@ -41,7 +41,7 @@ class RestartPhases {
         }
 
     @Test
-    fun verify() =
+    fun verify(): Unit =
         runBlocking {
             assumeTrue(args.getString("phase") == "verify")
             val (key, unwrap) = measureTimedValue { DataKey.loadOrCreate(context) }

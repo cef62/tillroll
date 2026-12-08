@@ -48,7 +48,7 @@ class StorageDeviceTest {
     private val set = syntheticReceipts(500)
 
     @Test
-    fun bothCandidatesAreEncryptedAtRestAndReopen() =
+    fun bothCandidatesAreEncryptedAtRestAndReopen(): Unit =
         runBlocking {
             deleteDatabases()
             val key = DataKey.loadOrCreate(context)
@@ -104,7 +104,7 @@ class StorageDeviceTest {
     }
 
     @Test
-    fun fiveHundredReceiptsExportAndReimportThroughDocumentFileWithZeroDifferences() =
+    fun fiveHundredReceiptsExportAndReimportThroughDocumentFileWithZeroDifferences(): Unit =
         runBlocking {
             deleteDatabases()
             val key = DataKey.loadOrCreate(context)
