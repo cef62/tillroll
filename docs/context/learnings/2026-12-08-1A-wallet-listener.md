@@ -12,5 +12,10 @@
   locale formatting puts before `€`; and the documented reinstall (`adb uninstall`) would have wiped the 7-day log.
   Rule: test money parsing against `NumberFormat.getCurrencyInstance(locale)` output, not hand-typed strings; any
   on-device data collection documents how to keep the data across reinstalls.
+- Review round 2 failed (1 Major): the install script and PROJECT_CONTEXT still told the owner to uninstall without
+  pulling the log; the round-1 leftmost-match rewrite also let card digits beat a symbol-first amount. Round 3 passed;
+  its one regression (a date after an amount stole the currency) was fixed. Rule: a data-safety step goes in the tool
+  message the user sees at the moment of risk, not only in an ADR; every parser rewrite reruns the previous round's
+  inputs.
 - Estimate vs actual: planned at 7 days of calendar time for the log; code done in about an hour, device result
   pending.
