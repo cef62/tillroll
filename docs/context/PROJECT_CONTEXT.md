@@ -10,9 +10,10 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 
 ## Status
 
-Phase 0 (Foundations). The delivery plan (phases, steps and their gate criteria) is kept by the owner outside the
-repository; each PR restates its step's gate criteria in the "Gate evidence" table, so the repository stays
-self-contained.
+Phase 1 (Spikes): 1A Google Pay listener, 1B scan pipeline, 1C storage and security run in parallel. 0A and 0B
+are done; the 0C receipt set is still open (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
+kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
+so the repository stays self-contained.
 
 ## Modules
 
@@ -40,7 +41,8 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
 
 - Versions only in `gradle/libs.versions.toml`. GitHub Actions pinned by commit SHA with the version in a comment.
 - Package root `app.tillroll`. Application id `app.tillroll`. minSdk 26, compile and target SDK 36.
-- Money as integer cents, never floating point (to be enforced in step 2.0a).
+- Money as integer minor units plus an ISO 4217 currency (`EUR`, `USD`), never floating point (ADR 0013, enforced
+  in step 2.0a). Receipts and payments come from Italy and the US.
 - Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
   `.opencode/`). Process: `CONTRIBUTING.md`.
 
