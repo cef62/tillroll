@@ -243,4 +243,23 @@ class ReceiptParserTest {
         assertEquals("COOP CENTRO", shop("C00P CENTRO" to 100, "Via Roma 1" to 300))
         assertNull(shop("info @ shop.example" to 100))
     }
+
+    // Regressions from Copilot review (PR #10).
+
+    @Test
+    fun copilotReviewCases() {
+        assertEquals(
+            5400L,
+            ReceiptParser.parse(ocr("AMOUNT DUE 45.00", "TIP 9.00", "TOTAL 54.00"), Country.US).total.value,
+        )
+        assertEquals(500L, ReceiptParser.parse(ocr("TOTALE 5,00 08-12-2026 15.32"), Country.IT).total.value)
+        assertEquals(
+            2345L,
+            ReceiptParser
+                .parse(
+                    ocr("TOTALE COMPLESSIVO", "CONTANTI 50,00", "RESTO 26,55", "TOTALE EURO 23,45"),
+                    Country.IT,
+                ).total.value,
+        )
+    }
 }

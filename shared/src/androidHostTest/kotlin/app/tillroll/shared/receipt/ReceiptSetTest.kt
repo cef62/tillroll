@@ -165,7 +165,8 @@ class Report private constructor(
             appendLine("|---|---|---|---|---|---|---|")
             for (c in Country.entries) {
                 val s = stats(c)
-                val cur = s.n - failures.count { it.country == c && it.field == "country" }
+                // A missing OCR file is a currency miss too.
+                val cur = s.n - failures.count { it.country == c && (it.field == "country" || it.field == "ocr") }
 
                 fun cell(k: Int) = "$k/${s.n} (${"%.0f".format(s.pct(k))}%)"
                 val cells = listOf(s.total, s.date, s.shop, cur).joinToString(" | ") { cell(it) }

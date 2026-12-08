@@ -114,6 +114,8 @@ class ScanSpikeActivity : ComponentActivity() {
         fun next(i: Int) {
             if (i == items.size) return say("Done: ${items.size} image(s)")
             val (uri, name) = items[i]
+            // A failed run must not leave an older result looking current.
+            File(outDir, "$name.ocr.json").delete()
             // The clock starts before decoding: "scan to result" includes reading the image.
             val start = SystemClock.elapsedRealtime()
             val image =
@@ -169,10 +171,14 @@ class ScanSpikeActivity : ComponentActivity() {
             },
     )
 
+    /** A file name only: a provider's display name like "../x.jpg" must not leave the output folder. */
     private fun displayName(uri: Uri): String =
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "image-${System.currentTimeMillis()}"
+        (
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            } ?: uri.lastPathSegment
+        )?.substringAfterLast('/')?.takeIf { it.isNotBlank() && it != "." && it != ".." }
+            ?: "image-${System.currentTimeMillis()}"
 
     private fun say(line: String) {
         log.append(line + "\n")

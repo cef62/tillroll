@@ -94,7 +94,9 @@ object ReceiptParser {
         )
     private val usLabels =
         listOf(
-            Label(Regex("""\b(GRAND\s+TOTAL|TOTAL\s+DUE|AMOUNT\s+DUE|BALANCE\s+DUE)\b"""), 3),
+            Label(Regex("""\b(GRAND\s+TOTAL|TOTAL\s+DUE)\b"""), 3),
+            // Same rank as TOTAL: "AMOUNT DUE 45.00", "TIP 9.00", "TOTAL 54.00" must give the post-tip 54.00.
+            Label(Regex("""\b(AMOUNT\s+DUE|BALANCE\s+DUE)\b"""), 2),
             Label(Regex("""(?<!SUB[\s-]?)\bTOTAL\b"""), 2),
             Label(Regex("""\b(AMOUNT|PURCHASE|PAYMENT)\b"""), 1),
         )
@@ -119,7 +121,7 @@ object ReceiptParser {
             val label = labels.firstOrNull { it.regex.containsMatchIn(text) } ?: return@forEachIndexed
             // "TOTAL TAX", "TOTALE IVA": the label word with a qualifier that makes it not the total.
             if (notTotal.containsMatchIn(text.replace(label.regex, " "))) return@forEachIndexed
-            val (value, where) = amountFor(lines, i) ?: return@forEachIndexed
+            val (value, where) = amountFor(lines, i, country) ?: return@forEachIndexed
             val current = best
             // Same priority: keep the larger (a slip's "TOTAL" after a tip beats the pre-tip one).
             if (current == null ||
@@ -191,21 +193,26 @@ object ReceiptParser {
     private fun amountFor(
         lines: List<OcrLine>,
         i: Int,
+        country: Country,
     ): Pair<Long, String>? {
+        // In Italy "15.32" next to a date is a time, never an amount.
+        fun cleanAmounts(text: String) = amounts(if (country == Country.IT) dottedTime.replace(text, " ") else text)
         val line = lines[i]
-        amounts(line.text).lastOrNull()?.let { return it to "same line" }
+        cleanAmounts(line.text).lastOrNull()?.let { return it to "same line" }
         if (line.bottom > line.top) {
             val mid = line.top + line.bottom
             // ponytail: nearest box centre only; a photo skewed by most of a row height still picks the wrong row.
             // Upgrade: store ML Kit's line angle and project along it (ADR 0020).
             lines
                 .filter { it !== line && it.left >= line.left && it.top < line.bottom && it.bottom > line.top }
-                .filter { amounts(it.text).isNotEmpty() }
+                .filter { cleanAmounts(it.text).isNotEmpty() }
                 .minByOrNull { kotlin.math.abs(it.top + it.bottom - mid) }
-                ?.let { amounts(it.text).last() }
+                ?.let { cleanAmounts(it.text).last() }
                 ?.let { return it to "same row" }
         }
-        return lines.getOrNull(i + 1)?.let { next -> amounts(next.text).lastOrNull()?.let { it to "next line" } }
+        // The next line is its own row when it has a label of its own: "CONTANTI 50,00" is cash, not the total.
+        val next = lines.getOrNull(i + 1)?.takeIf { !notTotal.containsMatchIn(canon(it.text)) } ?: return null
+        return cleanAmounts(next.text).lastOrNull()?.let { it to "next line" }
     }
 
     // ---- date ----
