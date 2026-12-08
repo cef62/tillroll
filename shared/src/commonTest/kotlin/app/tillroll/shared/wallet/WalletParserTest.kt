@@ -29,6 +29,10 @@ class WalletParserTest {
             Triple("Bar", "$12.5", WalletPayment(1250, "USD", "Bar")),
             Triple("Bar", "$1,234", WalletPayment(123400, "USD", "Bar")),
             Triple("Bar", "1.234 €", WalletPayment(123400, "EUR", "Bar")),
+            // Review round 2 (R2-m1): card or route digits before a symbol-first amount.
+            Triple("Bar", "Visa •••• 1234 €4,50", WalletPayment(450, "EUR", "Bar")),
+            Triple("Bus", "Linea 90 €1,50", WalletPayment(150, "EUR", "Bus")),
+            Triple("Gas", "Visa 1234 USD 5.00", WalletPayment(500, "USD", "Gas")),
             // Amount only in the title (m4).
             Triple("€12.34 at Shop", "Visa •••• 1234", WalletPayment(1234, "EUR", "Shop")),
             Triple("€12.34 at Shop", null, WalletPayment(1234, "EUR", "Shop")),

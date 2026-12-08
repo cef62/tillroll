@@ -21,7 +21,10 @@ object WalletParser {
     private const val NUM = """(\d{1,3}(?:[., ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)"""
     private const val SIGN = """([-−]?)"""
     private val before = Regex("""(?<![\p{L}\d])$SIGN$CUR ?$NUM(?![\d.,]\d)""")
-    private val after = Regex("""(?<![\d.,])$SIGN$NUM ?$CUR(?!\p{L})""")
+    // A currency followed by a decimal amount belongs to that amount ("1234 €4,50" is 4,50, not 1234), but not to a
+    // plain count ("4,50 € 3 articoli" is 4,50).
+    private const val NEXT_DECIMAL = """ ?[-−]?\d[\d., ]*[.,]\d{1,2}(?!\d)"""
+    private val after = Regex("""(?<![\d.,])$SIGN$NUM ?$CUR(?!\p{L})(?!$NEXT_DECIMAL)""")
 
     private val currencies = mapOf("€" to "EUR", "EUR" to "EUR", "$" to "USD", "US$" to "USD", "USD" to "USD")
 

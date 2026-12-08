@@ -10,4 +10,9 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 gh run download -R cef62/tillroll "$run" -n tillroll-debug-apk -D "$dir"
 # Each CI run signs with a new debug key, so an update can fail; then uninstall first (app data is lost).
-adb install -r "$dir"/*.apk || { echo "If INSTALL_FAILED_UPDATE_INCOMPATIBLE: adb uninstall app.tillroll, then rerun."; exit 1; }
+adb install -r "$dir"/*.apk || {
+  echo "If INSTALL_FAILED_UPDATE_INCOMPATIBLE: uninstalling deletes app data, including the spike 1A Wallet log."
+  echo "Pull it first: adb exec-out run-as app.tillroll cat files/wallet-log.jsonl > ~/wallet-log-\$(date +%F).jsonl"
+  echo "Then: adb uninstall app.tillroll, and rerun."
+  exit 1
+}
