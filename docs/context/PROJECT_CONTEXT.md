@@ -47,7 +47,7 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
 - Package root `app.tillroll`. Application id `app.tillroll`. minSdk 26, compile and target SDK 36.
 - Money as integer minor units plus an ISO 4217 currency (`EUR`, `USD`), never floating point (ADR 0013, enforced
   in step 2.0a). Receipts and payments come from Italy and the US.
-- Storage (ADR 0040, proposed): Room 3 on SQLCipher's `androidx.sqlite` driver; a Keystore key wraps the data key; images are
+- Storage (ADR 0040): Room 3 on SQLCipher's `androidx.sqlite` driver; a Keystore key wraps the data key; images are
   AES-GCM files. Never open the database file with the framework SQLite: it deletes files it reads as corrupt.
 - Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
   `.opencode/`). Process: `CONTRIBUTING.md`.

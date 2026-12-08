@@ -1,6 +1,6 @@
 # 0040. Room 3 on SQLCipher, with a Keystore-wrapped data key and encrypted images
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-08
 - Step: 1C
 
