@@ -21,7 +21,7 @@ What the platform does, as far as public sources say:
 Measured on 2026-12-08 on the owner's Pixel with Advanced Protection on, build installed over `adb`: Notification
 access was granted from the app's button, with no restricted-settings block. `adb shell appops get app.tillroll
 ACCESS_RESTRICTED_SETTINGS` printed `default; rejectTime=+47s392ms ago` (`default`, not `deny`: the app is not
-restricted; the reject time is the Settings screen checking the op, which does not block an unrestricted app).
+restricted; the reject time is probably Settings checking the op when the screen opened, and did not block the grant).
 
 ## Options considered
 
