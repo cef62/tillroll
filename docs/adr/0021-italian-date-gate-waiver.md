@@ -9,8 +9,8 @@
 The 1B gate asks for 85% or more on total and date, and 70% or more on shop, for Italian and US receipts separately
 (ADR 0013). On the owner's 26 receipts (12 Italian, 14 US), photographed with the phone camera and read by parser v0
 with the OCR-robustness rules of ADR 0020, everything passes except Italian dates: 10 of 12 (83%), one receipt short.
-One miss is an OCR misread of the date digits; the other is an insurance policy whose printed issue date differs
-from the date the owner recorded.
+One miss is an OCR misread of the date digits; the other is a document that is not a shop receipt, whose printed
+date differs from the date the owner recorded.
 
 ## Options considered
 

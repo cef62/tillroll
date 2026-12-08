@@ -181,15 +181,16 @@ class ReceiptParserTest {
         )
     }
 
-    // OCR-robustness rules from the first run on real receipts (invented text, same kinds of misreads).
+    // OCR-robustness rules from the first run on real receipts. Invented text with the same kinds of misreads:
+    // never copy real receipt text here (public repo).
 
     @Test
     fun misreadLabelWordsStillCount() {
-        assertEquals("TOTAL 51.80", ReceiptParser.canon("Iotal 51.80"))
+        assertEquals("TOTAL 31.40", ReceiptParser.canon("Iotal 31.40"))
         assertEquals("IMPORTO PAGATO", ReceiptParser.canon("TAPORTO PAGATO"))
         assertEquals("ACCOUNT", ReceiptParser.canon("ACCOUNT"))
-        assertEquals(5180L, total("Subtotel $41.00", "Tax $3.42", "Iip $7.38", "Iotal $51.80"))
-        assertEquals(1067L, total("Subtotal $9.85", "Tax $0.82", "Payment $10.67", "Change Due $0.00"))
+        assertEquals(3140L, total("Subtotel $25.00", "Tax $2.10", "Iip $4.30", "Iotal $31.40"))
+        assertEquals(1418L, total("Subtotal $13.10", "Tax $1.08", "Payment $14.18", "Change Due $0.00"))
     }
 
     @Test
@@ -199,10 +200,10 @@ class ReceiptParserTest {
                 .parse(ocr(*l), Country.IT)
                 .date.value
                 .toString()
-        assertEquals("2026-11-26", date("26.11--2026 18:03 DOC N. 1"))
-        assertEquals("2026-12-02", date("0212.2026 20:11 DOC.N.1"))
-        assertEquals("2026-10-19", date("19-10-2826 17:25"))
-        assertEquals("2026-11-23", date("23/11/26 17: 46"))
+        assertEquals("2026-03-14", date("14.03--2026 09:41 DOC N. 1"))
+        assertEquals("2026-05-09", date("0905.2026 12:07 DOC.N.1"))
+        assertEquals("2026-02-21", date("21-02-2826 08:55"))
+        assertEquals("2026-06-17", date("17/06/26 11: 32"))
         assertEquals("null", date("Gazzetta del 1/7/93"))
     }
 
@@ -212,9 +213,34 @@ class ReceiptParserTest {
             ReceiptParser
                 .parse(OcrReceipt(lines = l.map { (t, top) -> OcrLine(t, 100, top, 400, top + 60) }))
                 .shop.value
-        assertEquals("THE LINQ", shop("THE" to 100, "LINQ" to 150, "3535 S Las Vegas Blvd" to 300))
+        assertEquals("THE OWL", shop("THE" to 100, "OWL" to 150, "12 Harbor Rd" to 300))
         assertEquals("Starbucks @ Mall", shop("Starbucks @" to 100, "Mall" to 170, "Store # 1" to 250))
-        assertEquals("FARMACIA S.ZENO SNC", shop("FARMACIA S.ZEN0 SNC" to 100, "DI ROSSI MARIO & C." to 160))
+        assertEquals("FARMACIA S.MARCO SNC", shop("FARMACIA S.MARC0 SNC" to 100, "DI ROSSI MARIO & C." to 160))
         assertNull(shop("info@shop.example" to 100))
+    }
+
+    // Regressions from adversarial review round 3 (PR #10).
+
+    @Test
+    fun round3RulesStayNarrow() {
+        assertEquals("TOTALE 3,50", ReceiptParser.canon("TOTALF 3,50"))
+        assertEquals(1200L, ReceiptParser.parse(ocr("Previous payment 150.00", "Amount 12.00"), Country.US).total.value)
+
+        fun date(vararg l: String) =
+            ReceiptParser
+                .parse(ocr(*l), Country.IT)
+                .date.value
+                .toString()
+        assertEquals("2026-03-12", date("LOTTO 05-11-2345", "12/03/2026"))
+        assertEquals("2026-03-12", date("COD 0510-2027", "12/03/2026"))
+
+        fun shop(vararg l: Pair<String, Int>) =
+            ReceiptParser
+                .parse(OcrReceipt(lines = l.map { (t, top) -> OcrLine(t, 100, top, 400, top + 60) }))
+                .shop.value
+        assertEquals("MEGAMART", shop("MEGAMART" to 100, "Save more every day" to 160))
+        assertEquals("20TH CENTURY CAFE", shop("20TH CENTURY CAFE" to 100))
+        assertEquals("COOP CENTRO", shop("C00P CENTRO" to 100, "Via Roma 1" to 300))
+        assertNull(shop("info @ shop.example" to 100))
     }
 }

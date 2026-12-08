@@ -103,7 +103,7 @@ object ReceiptParser {
     private val notTotal =
         Regex(
             """\b(SUB\s?-?TOTALE?|IVA|TAX|SCONT[OI]|SAVINGS?|SAVED|DISCOUNTS?|ARTICOLI|PEZZI|ITEMS?|QTY|COUPONS?|""" +
-                """TIP|GRATUITY|RESTO|CHANGE|CONTANTI?|CASH|TENDER(ED)?|NON RISCOSSO|POINTS?|PUNTI|REWARDS?|RISPARMIO|REGULAR|ARROTONDAMENTO)\b|%""",
+                """TIP|GRATUITY|RESTO|CHANGE|CONTANTI?|CASH|TENDER(ED)?|NON RISCOSSO|POINTS?|PUNTI|REWARDS?|RISPARMIO|REGULAR|ARROTONDAMENTO|TYPE|METHOD|PREVIOUS)\b|%""",
         )
     private val cashLine = Regex("""\b(CONTANTI?|RESTO|CASH|CHANGE|TENDER(ED)?)\b""")
 
@@ -166,7 +166,8 @@ object ReceiptParser {
             labelWords
                 .map { it to distance(w, it) }
                 .filter { (k, d) -> d <= if (k.length <= 6) 1 else 2 }
-                .minByOrNull { it.second }
+                // Ties go to the word of the same length: "TOTALF" is TOTALE, not TOTAL.
+                .minWithOrNull(compareBy({ it.second }, { kotlin.math.abs(it.first.length - w.length) }))
                 ?.first ?: w
         }
 
@@ -209,10 +210,12 @@ object ReceiptParser {
 
     // ---- date ----
 
-    // OCR doubles or drops a separator: "26.11--2026", "0212.2026".
+    // OCR doubles or drops a separator: "14.03--2026", "0905.2026".
     private val numericDate =
         Regex("""(?<![\d/.-])(\d{1,2})\s?[./-]{1,2}\s?(\d{1,2})\s?[./-]{1,2}\s?(\d{4}|\d{2})(?![\d/.-])""")
-    private val gluedDate = Regex("""(?<![\d/.-])(\d{2})(\d{2})[./-](20\d{2})(?![\d/.-])""")
+
+    // A glued date counts only with a time after it: "0510-2027" alone is more likely a code.
+    private val gluedDate = Regex("""(?<![\d/.-])(\d{2})(\d{2})[./-](20\d{2})(?=\s+\d{1,2}[:.]\s?\d{2}(?!\d))""")
     private val isoDate = Regex("""(?<!\d)(20\d{2})-(\d{2})-(\d{2})(?!\d)""")
     private val itMonths = listOf("GEN", "FEB", "MAR", "APR", "MAG", "GIU", "LUG", "AGO", "SET", "OTT", "NOV", "DIC")
     private val usMonths = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
@@ -252,8 +255,8 @@ object ReceiptParser {
                     when {
                         // Receipts are recent: "93" is not 2093.
                         y.length == 2 -> if (y.toInt() < 50) 2000 + y.toInt() else return@forEach
-                        // OCR reads 0 as 8 or 6 in the year ("2826"): keep the century.
-                        y[0] == '2' && y[1] != '0' -> 2000 + y.takeLast(2).toInt()
+                        // OCR reads 0 as 8, 6 or 9 in "202x" ("2826"); other years like 2345 are codes, not dates.
+                        y[0] == '2' && y[1] in "869" && y[2] == '2' -> 2000 + y.takeLast(2).toInt()
                         else -> y.toInt()
                     }
                 val (day, month) = if (country == Country.IT) a.toInt() to b.toInt() else b.toInt() to a.toInt()
@@ -302,7 +305,7 @@ object ReceiptParser {
     private val notShop =
         Regex(
             """\b(TEL|PHONE|FAX|P\.?\s?IVA|PARTITA|C\.?F|CODICE|DOCUMENTO|COMMERCIALE|SCONTRINO|FISCALE|RICEVUTA|""" +
-                """RECEIPT|WELCOME|BENVENUT[IO]|GRAZIE|THANK|STORE|CASSA|CASSIERE|OPERATORE|CASHIER|WWW|HTTPS?)\b|\S@\S|#\s*\d""",
+                """RECEIPT|WELCOME|BENVENUT[IO]|GRAZIE|THANK|STORE|CASSA|CASSIERE|OPERATORE|CASHIER|WWW|HTTPS?)\b|@(?!\s*$)|#\s*\d""",
         )
 
     // Address words reject a line only next to a number: "MAIN STREET PHARMACY" is a shop, "88 Elm St" is not.
@@ -318,17 +321,23 @@ object ReceiptParser {
         if (i < 0) return Found(null, "no clean top line")
         val line = top[i]
         val next = top.getOrNull(i + 1)
-        // A logo split over two lines ("THE" / "LINQ", "just fun" / "socks"): join a short name with the clean line
+        // A logo split over two lines ("THE" / "OWL"): join a short name with the clean line
         // right under it.
         val joined =
             next != null &&
                 line.text.count(Char::isLetter) <= 12 &&
+                // Slogans, branches and owners' names are longer than a logo's second word.
+                next.text.count(Char::isLetter) <= 8 &&
                 cleanShopLine(next) &&
                 next.text.none(Char::isDigit) &&
                 next.top < line.bottom + (line.bottom - line.top)
         val text = if (joined) "${line.text.trim()} ${next.text.trim()}" else line.text.trim()
-        // OCR reads O as 0 inside words ("S.ZEN0").
-        val fixed = Regex("""(?<=[A-Za-z])0|0(?=[A-Za-z])""").replace(text, "O")
+        // OCR reads O as 0 inside words ("S.MARC0").
+        // Only zeros not touching other digits: "20TH" and "100MONTADITOS" stay as they are.
+        val fixed =
+            Regex(
+                """(?<=[A-Za-z])0+(?![1-9])|(?<![0-9])0+(?=[A-Za-z])""",
+            ).replace(text) { "O".repeat(it.value.length) }
         return Found(fixed, if (joined) "top lines ${i + 1}-${i + 2}" else "top line ${i + 1}")
     }
 

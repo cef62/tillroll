@@ -24,10 +24,13 @@
   - Failures by cause: OCR misread label words (`Iotal`, `TAPORTO PAGATO`) so no label matched and the largest
     amount won (3); damaged dates (doubled or dropped separator, `2826` for 2026, `17: 46`) (4); logo names split over
     two lines or `0` for `O` (4); a US total labelled `Payment` (1); OCR misread digits in a total or date (2); a
-    non-receipt document (insurance policy) and a hotel folio with currency conversion (3); suspected mistakes in the
-    ground truth (3, asked the owner).
-  - After generic OCR-robustness rules (ADR 0020): IT total 11/12, date 9/12, shop 10/12; US total 12/14, date
-    12/14, shop 11/14. IT date is the only metric under the gate.
+    document that is not a shop receipt and a bill paid with currency conversion (3); mistakes in the
+    ground truth (3, confirmed and corrected by the owner).
+  - After generic OCR-robustness rules (ADR 0020) and the ground-truth corrections: IT total 11/12, date 10/12,
+    shop 10/12; US total 13/14, date 12/14, shop 11/14. IT date is one receipt under the gate; the owner waived it
+    (ADR 0021).
+  - Real receipt text must not reach the repo, not even as test strings: review round 3 found real amounts, times
+    and a shop from the set in tests and comments; they were replaced with invented ones.
   - Raw 12 MP photos take about 2 s, almost all decoding; the scanner's cropped JPEG took 0.33 to 0.40 s.
 - Root cause (accuracy): v0 matched label words exactly, but OCR on raw photos misreads single letters in them.
 - Rule from now on: test parser rules against OCR misreads, not only clean text; measure on the input the app will
