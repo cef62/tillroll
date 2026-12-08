@@ -51,10 +51,12 @@ wait_for() {
   for _ in $(seq 120); do "$@" && return 0; sleep 5; done
   echo "timed out: $*"; return 1
 }
+# Polled instead of `adb wait-for-device`, which has no deadline without `timeout` (stock macOS).
+adb_online() { [ "$(adb get-state 2>/dev/null)" = device ]; }
 prop_is() { [ "$(adb shell getprop "$1" 2>/dev/null | tr -d '\r')" = "$2" ]; }
 
 wait_boot() {
-  limit 600 adb wait-for-device
+  wait_for adb_online
   wait_for prop_is sys.boot_completed 1
   # Credential-encrypted storage (where the app's data lives) opens at the first unlock.
   echo "unlock the phone if it asks"
@@ -68,7 +70,7 @@ adb shell am force-stop "$pkg"
 run -e class app.tillroll.spike.storage.RestartPhases#verify -e phase verify
 adb logcat -d -s Spike1C:I | grep Spike1C # the reboot clears the log
 adb reboot
-limit 120 adb wait-for-disconnect || sleep 15 # so the next checks do not read the old boot
+sleep 15 # so the next checks do not read the old boot
 wait_boot
 run -e class app.tillroll.spike.storage.RestartPhases#verify -e phase verify -e expectReboot true
 adb logcat -d -s Spike1C:I | grep Spike1C

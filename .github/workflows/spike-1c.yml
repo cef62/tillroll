@@ -8,6 +8,7 @@ on:
       - spikes/storage/**
       - scripts/spike-1c-device.sh
       - .github/workflows/spike-1c.yml
+      - gradle/libs.versions.toml
   # main too, so a checkout of main has an APK for scripts/spike-1c-device.sh to download.
   push:
     branches: [main]
@@ -15,6 +16,7 @@ on:
       - spikes/storage/**
       - scripts/spike-1c-device.sh
       - .github/workflows/spike-1c.yml
+      - gradle/libs.versions.toml
   workflow_dispatch:
 
 concurrency:
