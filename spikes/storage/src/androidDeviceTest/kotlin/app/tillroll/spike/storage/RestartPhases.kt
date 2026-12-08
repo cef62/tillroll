@@ -1,5 +1,6 @@
 package app.tillroll.spike.storage
 
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +23,7 @@ import kotlin.time.measureTimedValue
 class RestartPhases {
     private val args = InstrumentationRegistry.getArguments()
     private val bootFile get() = File(context.noBackupFilesDir, "spike-boot-count")
+    private val strongBoxFile get() = File(context.noBackupFilesDir, "spike-strongbox")
     private val bootCount get() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT)
 
     @Test
@@ -37,6 +39,7 @@ class RestartPhases {
             val v = vault(key)
             set.forEach { if (it.image != null) v.put(it.receipt.id, it.image) }
             bootFile.writeText(bootCount.toString())
+            strongBoxFile.writeText(key.strongBox.toString())
             Log.i(TAG, "phase write: boot $bootCount, StrongBox ${key.strongBox}")
         }
 
@@ -52,8 +55,13 @@ class RestartPhases {
                 assertEquals(emptyList(), diff(syntheticReceipts(500), rows), store.name)
                 Log.i(TAG, "phase verify: ${store.name} 500 rows match, cold read $read")
             }
+            // A reloaded key must report the same backing as when it was created (API 31+ can read it back).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                assertEquals(strongBoxFile.readText().toBoolean(), key.strongBox, "StrongBox after reload")
+            }
             val written = bootFile.readText().toInt()
             if (args.getString("expectReboot") == "true") assertNotEquals(written, bootCount, "no reboot happened")
-            Log.i(TAG, "phase verify: key unwrap $unwrap, boot $written -> $bootCount")
+            Log.i(TAG, "phase verify: StrongBox ${key.strongBox} after reload, key unwrap $unwrap")
+            Log.i(TAG, "phase verify: boot $written -> $bootCount")
         }
 }

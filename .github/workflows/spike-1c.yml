@@ -8,6 +8,15 @@ on:
       - spikes/storage/**
       - scripts/spike-1c-device.sh
       - .github/workflows/spike-1c.yml
+      - gradle/libs.versions.toml
+  # main too, so a checkout of main has an APK for scripts/spike-1c-device.sh to download.
+  push:
+    branches: [main]
+    paths:
+      - spikes/storage/**
+      - scripts/spike-1c-device.sh
+      - .github/workflows/spike-1c.yml
+      - gradle/libs.versions.toml
   workflow_dispatch:
 
 concurrency:
@@ -33,6 +42,14 @@ jobs:
 
       - name: Build device test APK
         run: ./gradlew --no-daemon :spikes:storage:assembleAndroidDeviceTest
+
+      # For running the proof on a phone without a local JDK: scripts/spike-1c-device.sh downloads this.
+      - name: Upload device test APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike-1c-device-apk
+          path: spikes/storage/build/outputs/apk/**/*.apk
+          if-no-files-found: error
 
       - name: Enable KVM
         run: |

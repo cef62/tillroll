@@ -3,6 +3,7 @@ package app.tillroll.spike.storage
 import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import java.io.File
@@ -11,6 +12,7 @@ import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 /**
@@ -47,7 +49,9 @@ class DataKey private constructor(
             val blob = File(context.noBackupFilesDir, BLOB)
             val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
             val existing = ks.getKey(ALIAS, null) as SecretKey?
-            if (existing != null && blob.exists()) return DataKey(unwrap(existing, blob.readBytes()))
+            if (existing != null && blob.exists()) {
+                return DataKey(unwrap(existing, blob.readBytes())).also { it.strongBox = isStrongBox(existing) }
+            }
             // A blob without its key (or the reverse) cannot be recovered. A new key cannot open the old database
             // either: SQLCipher then fails on every open. ponytail: the real app must detect this, tell the user
             // and offer an import from the export (step 2.0a).
@@ -61,6 +65,19 @@ class DataKey private constructor(
         fun destroy(context: Context) {
             KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS)
             File(context.noBackupFilesDir, BLOB).delete()
+        }
+
+        // Reports a reloaded key's backing too (review comment on PR #11). Before API 31 it is unknown: false.
+        private fun isStrongBox(key: SecretKey): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+            // Diagnostic only: never let it break loading the key.
+            return runCatching {
+                val info =
+                    SecretKeyFactory
+                        .getInstance(key.algorithm, "AndroidKeyStore")
+                        .getKeySpec(key, KeyInfo::class.java) as KeyInfo
+                info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
+            }.getOrDefault(false)
         }
 
         private fun generate(): Pair<SecretKey, Boolean> {

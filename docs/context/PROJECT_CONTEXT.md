@@ -37,7 +37,7 @@ so the repository stays self-contained.
 | Docs and retro shape | `scripts/check-docs.sh` |
 | Copy OCR files from the phone (spike 1B screen) | `scripts/pull-ocr.sh <0C folder>` |
 | Receipt accuracy per country on the 0C set | `scripts/receipt-report.sh <0C folder>` (needs the Android SDK) |
-| Spike 1C device proof (emulator or phone; reboots it; build `:spikes:storage:assembleAndroidDeviceTest` first) | `scripts/spike-1c-device.sh` |
+| Spike 1C device proof (emulator or phone; reboots it; downloads the APK from CI without a local build, needs `gh`) | `scripts/spike-1c-device.sh` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
 `.github/workflows/spike-1c.yml` runs the spike 1C device proof on an emulator when `spikes/storage` changes.
