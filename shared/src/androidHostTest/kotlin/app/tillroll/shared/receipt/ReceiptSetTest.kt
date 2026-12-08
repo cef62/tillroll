@@ -2,8 +2,12 @@ package app.tillroll.shared.receipt
 
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.math.BigDecimal
+import java.text.Normalizer
+import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -18,11 +22,50 @@ class ReceiptSetTest {
         assertEquals(emptyList(), report.failures.map { it.toString() })
     }
 
+    // Regressions from adversarial review round 1 (PR #10): the harness must read every CSV the 0C checker accepts.
+    private val head = "file,total,currency,date,shop,payment,kind"
+    private val ocr =
+        """{"lines":[{"text":"BOTTEGA ROSSI"},{"text":"TOTALE COMPLESSIVO 83,50"},{"text":"08-12-2026 15:32"}]}"""
+
+    private fun failures(
+        csv: String,
+        json: String = ocr,
+    ): List<String> {
+        val dir = createTempDirectory("receipts").toFile()
+        File(dir, "receipts.csv").writeText(csv)
+        File(dir, "a.jpg.ocr.json").writeText(json)
+        return Report.of(dir).failures.map { it.toString() }
+    }
+
+    @Test
+    fun totalsWithFewerDecimalsBomAndEmptyDateAreRead() {
+        assertEquals(emptyList(), failures("$head\na.jpg,83.5,EUR,2026-12-08,Bottega Rossi,card,other\n"))
+        assertEquals(
+            emptyList(),
+            failures("$head\na.jpg,1656,EUR,2026-12-08,Bottega Rossi,card,other\n", ocr.replace("83,50", "1656,00")),
+        )
+        assertEquals(
+            emptyList(),
+            failures("\uFEFF$head\r\na.jpg,83.50,EUR,2026-12-08,\"Bottega Rossi\",card,other\r\n"),
+        )
+        val noDate = """{"lines":[{"text":"BOTTEGA ROSSI"},{"text":"TOTALE COMPLESSIVO 83,50"}]}"""
+        assertEquals(emptyList(), failures("$head\na.jpg,83.50,EUR,,Bottega Rossi,card,other\n", noDate))
+    }
+
+    @Test
+    fun shopMatchIgnoresAccentsButNotGenericWords() {
+        assertTrue(Report.sameShop("Caffè Nero", "CAFFE' NERO"))
+        assertTrue(Report.sameShop("Esselunga", "ESSELUNGA S.P.A."))
+        assertFalse(Report.sameShop("Ristorante Da Mario", "RISTORANTE"))
+        assertFalse(Report.sameShop("Main Street Pharmacy", "PHARMACY"))
+    }
+
     @Test
     fun realSetMeetsGate() {
         val dir = System.getenv("TILLROLL_RECEIPTS")?.takeIf { it.isNotBlank() } ?: return
+        // Delete first, so a crash below never leaves an older run's report looking current.
+        val out = File("build/reports/receipts/report.md").apply { delete() }
         val report = Report.of(File(dir))
-        val out = File("build/reports/receipts/report.md")
         out.parentFile.mkdirs()
         out.writeText(report.markdown())
         println(report.markdown())
@@ -43,6 +86,7 @@ private data class Truth(
     val file: String,
     val total: Long,
     val currency: String,
+    /** Empty when the receipt prints no date. */
     val date: String,
     val shop: String,
 )
@@ -81,33 +125,26 @@ class Report private constructor(
     val failures: List<Failure> =
         rows.flatMap { r ->
             val t = r.truth
-            val p =
-                r.parsed ?: return@flatMap listOf(Failure(t.file, r.country, "ocr", "no .ocr.json", "file", "missing"))
-            buildList {
-                if (p.currency !=
-                    t.currency
-                ) {
-                    add(Failure(t.file, r.country, "country", p.country.reason, t.currency, "${p.currency}"))
-                }
-                if (p.total.value !=
-                    t.total
-                ) {
-                    add(Failure(t.file, r.country, "total", p.total.reason, "${t.total}", "${p.total.value}"))
-                }
-                if (p.date.value?.toString() !=
-                    t.date
-                ) {
-                    add(Failure(t.file, r.country, "date", p.date.reason, t.date, "${p.date.value}"))
-                }
-                if (!sameShop(
-                        t.shop,
-                        p.shop.value,
-                    )
-                ) {
-                    add(Failure(t.file, r.country, "shop", p.shop.reason, t.shop, "${p.shop.value}"))
-                }
-            }
+            val p = r.parsed ?: return@flatMap listOf(fail(r, "ocr", "no .ocr.json", "file", "missing"))
+            listOfNotNull(
+                fail(r, "country", p.country.reason, t.currency, "${p.currency}").takeIf { p.currency != t.currency },
+                fail(r, "total", p.total.reason, "${t.total}", "${p.total.value}").takeIf { p.total.value != t.total },
+                // An empty truth date means the receipt prints none: the parser must find none too.
+                fail(r, "date", p.date.reason, t.date, "${p.date.value}").takeIf {
+                    (p.date.value?.toString() ?: "") !=
+                        t.date
+                },
+                fail(r, "shop", p.shop.reason, t.shop, "${p.shop.value}").takeIf { !sameShop(t.shop, p.shop.value) },
+            )
         }
+
+    private fun fail(
+        r: Row,
+        field: String,
+        cause: String,
+        expected: String,
+        got: String,
+    ) = Failure(r.truth.file, r.country, field, cause, expected, got)
 
     fun stats(c: Country): Stats {
         val mine = rows.filter { it.country == c }
@@ -131,11 +168,8 @@ class Report private constructor(
                 val cur = s.n - failures.count { it.country == c && it.field == "country" }
 
                 fun cell(k: Int) = "$k/${s.n} (${"%.0f".format(s.pct(k))}%)"
-                appendLine(
-                    "| $c | ${s.n} | ${cell(
-                        s.total,
-                    )} | ${cell(s.date)} | ${cell(s.shop)} | ${cell(cur)} | ${s.maxMs} ms |",
-                )
+                val cells = listOf(s.total, s.date, s.shop, cur).joinToString(" | ") { cell(it) }
+                appendLine("| $c | ${s.n} | $cells | ${s.maxMs} ms |")
             }
             appendLine()
             appendLine("Failures by cause:")
@@ -165,18 +199,19 @@ class Report private constructor(
         }
 
         private fun readCsv(f: File): List<Truth> {
-            val lines = f.readLines().filter { it.isNotBlank() }
+            // Excel and Numbers write a byte order mark; check-receipts.py reads utf-8-sig for the same reason.
+            val lines =
+                f
+                    .readText()
+                    .removePrefix("\uFEFF")
+                    .lines()
+                    .filter { it.isNotBlank() }
             val head = splitCsv(lines.first())
             return lines.drop(1).map { line ->
                 val v = head.zip(splitCsv(line)).toMap()
-                val (whole, cents) = v.getValue("total").split('.')
-                Truth(
-                    v.getValue("file"),
-                    whole.toLong() * 100 + cents.toLong(),
-                    v.getValue("currency"),
-                    v.getValue("date"),
-                    v.getValue("shop"),
-                )
+                // "23.45", "83.5" and "1656" are all valid totals in the 0C format.
+                val total = BigDecimal(v.getValue("total")).movePointRight(2).longValueExact()
+                Truth(v.getValue("file"), total, v.getValue("currency"), v.getValue("date"), v.getValue("shop"))
             }
         }
 
@@ -201,16 +236,21 @@ class Report private constructor(
 
         /**
          * The CSV holds the name as the owner wants it shown ("Esselunga"); the receipt prints "ESSELUNGA S.P.A.".
-         * Match when one contains the other, ignoring case, spaces and punctuation.
+         * Match ignoring case, accents, spaces and punctuation when the parsed name contains the true one, or is
+         * contained in it and covers at least 3/4 of it (so "RISTORANTE" alone does not match "Ristorante Da Mario").
          */
         fun sameShop(
             truth: String,
             parsed: String?,
         ): Boolean {
-            fun norm(s: String) = s.uppercase().filter(Char::isLetterOrDigit)
+            fun norm(s: String) =
+                Normalizer
+                    .normalize(s, Normalizer.Form.NFD)
+                    .uppercase()
+                    .filter { it in 'A'..'Z' || it in '0'..'9' }
             val t = norm(truth)
             val p = norm(parsed ?: return false)
-            return t.isNotEmpty() && (t in p || (p.length >= 4 && p in t))
+            return t.isNotEmpty() && (t in p || (p in t && p.length * 4 >= t.length * 3))
         }
     }
 }

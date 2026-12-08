@@ -11,4 +11,9 @@
   - Keep pure parsing logic in `:shared` `commonMain` so it can be built and tested without the Android SDK.
   - Write each parser fixture for both countries before trusting a rule.
   - OCR output of real receipts is personal data: keep it next to the photos, outside git.
+- Review: round 1 failed with 3 Major findings, all in the harness: it could not read CSVs that the 0C checker
+  accepts (totals like `83.5` or `1656`, a byte order mark, an empty date). Root cause: the harness was written from
+  the 0C format in the open PR, not the version merged to `main`. Rule: when two parallel PRs share a file format,
+  test against the version on `main` and rebase before review. 8 of 9 Minor findings fixed with regression tests;
+  skewed-row matching deferred (ADR 0020).
 - Estimate vs actual: no estimate in the plan; about 3 hours of agent work to the PR. The gate run waits on 0C.

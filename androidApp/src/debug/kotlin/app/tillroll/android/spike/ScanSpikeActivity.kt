@@ -28,12 +28,16 @@ import java.io.File
 /**
  * Spike 1B (ADR 0020), debug builds only. "Scan receipt" runs the ML Kit document scanner, then text recognition and
  * parser v0, and shows the time from scanned image to parsed result. "OCR photos" runs the same on picked photos
- * (the 0C set). Both write `<name>.ocr.json` to files/ocr; `scripts/pull-ocr.sh` copies them off the phone.
+ * (the 0C set). Both write `<name>.ocr.json` to files/ocr (scanned images to files/scans);
+ * `scripts/pull-ocr.sh` copies the OCR files off the phone.
  */
 class ScanSpikeActivity : ComponentActivity() {
     private val json = Json { prettyPrint = true }
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     private val outDir by lazy { File(filesDir, "ocr").apply { mkdirs() } }
+
+    // Scanned images go apart from the OCR files, so pull-ocr.sh never drops them into the 0C folder.
+    private val scanDir by lazy { File(filesDir, "scans").apply { mkdirs() } }
     private lateinit var log: TextView
 
     private val scan =
@@ -54,7 +58,14 @@ class ScanSpikeActivity : ComponentActivity() {
 
     private val pick =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-            process(uris.map { it to displayName(it) }, keepImage = false)
+            // Two photos can share a display name (Camera and WhatsApp both have IMG_0001.jpg): number repeats.
+            val seen = mutableSetOf<String>()
+            val named =
+                uris.mapIndexed { i, uri ->
+                    val name = displayName(uri)
+                    uri to if (seen.add(name)) name else "$i-$name"
+                }
+            process(named, keepImage = false)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -123,7 +134,7 @@ class ScanSpikeActivity : ComponentActivity() {
                     ).writeText(json.encodeToString(OcrReceipt.serializer(), ocr.copy(parseMs = parseMs)))
                     if (keepImage) {
                         contentResolver.openInputStream(uri)?.use { input ->
-                            File(outDir, name).outputStream().use { input.copyTo(it) }
+                            File(scanDir, name).outputStream().use { input.copyTo(it) }
                         }
                     }
                     say(

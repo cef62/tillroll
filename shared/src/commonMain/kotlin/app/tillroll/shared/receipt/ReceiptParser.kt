@@ -87,8 +87,9 @@ object ReceiptParser {
     private val itLabels =
         listOf(
             Label(Regex("""\bTOTALE\s+(COMPLESSIVO|EURO?|DOCUMENTO)\b"""), 3),
-            Label(Regex("""\bIMPORTO\s+PAGATO\b"""), 3),
-            Label(Regex("""(?<!SUB)\bTOTALE\b"""), 2),
+            // Cash rounding: the amount paid can differ from TOTALE COMPLESSIVO by a few cents.
+            Label(Regex("""\bIMPORTO\s+PAGATO\b"""), 4),
+            Label(Regex("""(?<!SUB[\s-]?)\bTOTALE\b"""), 2),
             Label(Regex("""\bPAGAMENTO\s+(ELETTRONICO|CARTA|BANCOMAT)\b"""), 1),
         )
     private val usLabels =
@@ -101,8 +102,8 @@ object ReceiptParser {
     // Lines that carry a total-like word but not the amount paid.
     private val notTotal =
         Regex(
-            """\b(SUB\s?-?TOTALE?|IVA|TAX|SCONT[OI]|SAVINGS?|SAVED|DISCOUNTS?|ARTICOLI|PEZZI|ITEMS?|QTY|""" +
-                """TIP|GRATUITY|RESTO|CHANGE|CONTANTI?|CASH|TENDER(ED)?|NON RISCOSSO|POINTS?|PUNTI)\b|%""",
+            """\b(SUB\s?-?TOTALE?|IVA|TAX|SCONT[OI]|SAVINGS?|SAVED|DISCOUNTS?|ARTICOLI|PEZZI|ITEMS?|QTY|COUPONS?|""" +
+                """TIP|GRATUITY|RESTO|CHANGE|CONTANTI?|CASH|TENDER(ED)?|NON RISCOSSO|POINTS?|PUNTI|REWARDS?|RISPARMIO|REGULAR|ARROTONDAMENTO)\b|%""",
         )
     private val cashLine = Regex("""\b(CONTANTI?|RESTO|CASH|CHANGE|TENDER(ED)?)\b""")
 
@@ -134,12 +135,12 @@ object ReceiptParser {
             lines
                 .filterNot {
                     cashLine.containsMatchIn(it.text.uppercase())
-                }.flatMap { amounts(it.text) }
+                }.flatMap { amounts(dateTime.replace(it.text, " ")) }
                 .maxOrNull()
         return if (fallback != null) Found(fallback, "no label, largest amount") else Found(null, "no amount")
     }
 
-    /** Amount on the label's own line, else on the same row to its right, else on the next line. */
+    /** Amount on the label's own line, else on the nearest row to its right, else on the next line. */
     private fun amountFor(
         lines: List<OcrLine>,
         i: Int,
@@ -147,11 +148,14 @@ object ReceiptParser {
         val line = lines[i]
         amounts(line.text).lastOrNull()?.let { return it to "same line" }
         if (line.bottom > line.top) {
-            val mid = (line.top + line.bottom) / 2
+            val mid = line.top + line.bottom
+            // ponytail: nearest box centre only; a photo skewed by most of a row height still picks the wrong row.
+            // Upgrade: store ML Kit's line angle and project along it (ADR 0020).
             lines
-                .filter { it !== line && it.left >= line.left && mid in it.top..it.bottom }
-                .sortedBy { it.left }
-                .firstNotNullOfOrNull { amounts(it.text).lastOrNull() }
+                .filter { it !== line && it.left >= line.left && it.top < line.bottom && it.bottom > line.top }
+                .filter { amounts(it.text).isNotEmpty() }
+                .minByOrNull { kotlin.math.abs(it.top + it.bottom - mid) }
+                ?.let { amounts(it.text).last() }
                 ?.let { return it to "same row" }
         }
         return lines.getOrNull(i + 1)?.let { next -> amounts(next.text).lastOrNull()?.let { it to "next line" } }
@@ -165,7 +169,11 @@ object ReceiptParser {
     private val usMonths = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
     private val itNamed = Regex("""(?<!\d)(\d{1,2})\s*(${itMonths.joinToString("|")})[A-Z]*\.?\s*(\d{4})(?!\d)""")
     private val usNamed = Regex("""\b(${usMonths.joinToString("|")})[A-Z]*\.?\s*(\d{1,2}),?\s*(\d{4})(?!\d)""")
-    private val time = Regex("""(?<!\d)\d{1,2}:\d{2}(?!\d)""")
+
+    // Italian receipts often print the time as 15.32.
+    private val time = Regex("""(?<!\d)\d{1,2}[:.]\d{2}(?![.,]?\d)""")
+    private val dateTime = Regex(numericDate.pattern + """\s+\d{1,2}[:.]\d{2}(?!\d)""")
+    private val expiry = Regex("""\b(SCAD\w*|VALID[OA]?|FINO AL|ENTRO|EXP\w*|UNTIL|THROUGH)\b""")
 
     internal fun findDate(
         lines: List<OcrLine>,
@@ -174,6 +182,7 @@ object ReceiptParser {
         val found = mutableListOf<Pair<ReceiptDate, String>>()
         for (line in lines) {
             val text = line.text.uppercase()
+            if (expiry.containsMatchIn(text)) continue
             val withTime = time.containsMatchIn(numericDate.replace(text, " "))
             val tag = if (withTime) "with time" else "alone"
             isoDate.findAll(text).forEach { m ->

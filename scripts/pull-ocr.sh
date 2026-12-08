@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copies the spike 1B OCR files (<image>.ocr.json, plus scanned images) from the phone into a folder, normally the
+# Copies the spike 1B OCR files (<image>.ocr.json) from the phone into a folder, normally the
 # 0C receipt folder, next to the photos. Needs adb and a debug build. Usage: scripts/pull-ocr.sh <folder>
 set -euo pipefail
 command -v adb >/dev/null || { echo "needs adb on PATH"; exit 1; }

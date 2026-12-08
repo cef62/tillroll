@@ -5,6 +5,7 @@
 set -euo pipefail
 dir="$(cd "${1:?usage: scripts/receipt-report.sh <folder>}" && pwd)"
 cd "$(dirname "$0")/.."
+rm -f shared/build/reports/receipts/report.md  # never show an older run's report as this one
 TILLROLL_RECEIPTS="$dir" ./gradlew --no-daemon :shared:testAndroidHostTest --tests '*ReceiptSetTest.realSetMeetsGate' --rerun ||
   status=$?
 cat shared/build/reports/receipts/report.md 2>/dev/null || true

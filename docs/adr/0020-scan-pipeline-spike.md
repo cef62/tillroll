@@ -34,14 +34,19 @@ scan to result under 3 s. The 0C receipt set is not ready (ADR 0012), and it is 
   run with `scripts/receipt-report.sh <folder>`.
 - Parser v0: country from keywords (`TOTALE`, `IVA`, `€` vs `TOTAL`, `TAX`, `$`); total from ranked labels with
   qualifier lines (subtotal, VAT or tax, savings, tip suggestions, cash and change) excluded, amount on the same line,
-  same row or next line, the larger amount winning a tie (post-tip total); date as day/month in Italy and
-  month/day in the US, swapped when only the other order is valid, a date next to a time preferred; shop as the first
-  clean line among the top six. A shop matches when one normalised name contains the other.
+  nearest row or next line; `IMPORTO PAGATO` beats `TOTALE COMPLESSIVO` (cash rounding); the larger amount wins a
+  tie (post-tip total); date as day/month in Italy and
+  month/day in the US, swapped when only the other order is valid, a date next to a time (`15:32` or `15.32`)
+  preferred, expiry lines skipped; shop as the first clean line among the top six. A shop matches when the parsed
+  name, without case, accents or punctuation, contains the true one, or is inside it and covers 3/4 of it.
+- Real receipt data is ignored by git (`*.ocr.json`, `receipts.csv`), except the synthetic fixtures.
 - The spike screen lives in `androidApp/src/debug` with its own launcher icon, so release builds carry none of it.
 
 ## Consequences
 
 - The parser and harness are the starting point for step 2B; the debug screen is throwaway.
-- Raw photos and scanner output can read differently; if they do, the gate is rerun on scanner output.
+- Raw photos and scanner output can read differently; if they do, the gate is rerun on scanner output. Row matching
+  uses box centres only, so a raw photo skewed by most of a row height can pair a label with the row above; storing
+  ML Kit's line angle would fix it if the 0C run shows the problem.
 - The OCR JSON holds receipt text, so it is personal data: never commit real `.ocr.json` files.
 - If parser v0 misses the gate, failures grouped by cause decide between better rules and PaddleOCR (ADR 0004).

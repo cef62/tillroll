@@ -111,4 +111,42 @@ class ReceiptParserTest {
         assertEquals("Bottega Rossi S.r.l.", p.shop.value)
         assertNull(ReceiptParser.parse(ocr("123 Main St", "TEL 555-0100")).shop.value)
     }
+
+    // Regressions from adversarial review round 1 (PR #10).
+
+    private fun total(vararg lines: String) = ReceiptParser.parse(ocr(*lines)).total.value
+
+    @Test
+    fun spacedSubTotaleIsNotTheTotal() {
+        assertEquals(
+            2500L,
+            total("BOTTEGA", "SUB TOTALE 30,00", "SCONTO FEDELTA -5,00", "TOTALE 25,00", "08-12-2026 15:32"),
+        )
+    }
+
+    @Test
+    fun couponsAndRoundingDoNotBeatTheAmountPaid() {
+        assertEquals(500L, total("MARKET", "SUBTOTAL 80.00", "TOTAL COUPONS 75.00", "TOTAL 5.00", "12/08/2026 10:00"))
+        assertEquals(
+            2345L,
+            total("BAR", "TOTALE COMPLESSIVO 23,47", "DI CUI IVA 4,23", "ARROTONDAMENTO -0,02", "IMPORTO PAGATO 23,45"),
+        )
+    }
+
+    @Test
+    fun dottedTimeIsNotAnAmountAndCountsAsTime() {
+        assertEquals(120L, total("BAR", "CAFFE 1,20", "08-12-2026 15.32"))
+        val p = ReceiptParser.parse(ocr("Reso entro 30/12/2026", "Punti 01/01/2026", "08-12-2026 15.32"), Country.IT)
+        assertEquals("2026-12-08", p.date.value.toString())
+    }
+
+    @Test
+    fun expiryDateNeverWins() {
+        val p =
+            ReceiptParser.parse(
+                ocr("BAR", "TOTALE 5,00", "08/12/2026", "BUONO VALIDO FINO AL 31/01/2027 23:59"),
+                Country.IT,
+            )
+        assertEquals("2026-12-08", p.date.value.toString())
+    }
 }
