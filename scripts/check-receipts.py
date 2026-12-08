@@ -10,6 +10,7 @@ from datetime import date
 from pathlib import Path
 
 IMAGES = {".jpg", ".jpeg", ".png", ".heic", ".webp"}
+COLUMNS = ["file", "total", "currency", "date", "shop", "payment", "kind"]
 CURRENCIES = {"EUR", "USD"}
 PAYMENTS = {"cash", "card", "google_pay", "other"}
 KINDS = {"supermarket", "pharmacy", "restaurant", "fuel", "hotel", "other"}
@@ -32,7 +33,12 @@ def main() -> int:
     on_disk = {nfc(p.name): p for p in root.iterdir() if p.is_file() and p.suffix.lower() in IMAGES}
     images = set(on_disk)
     with open(root / "receipts.csv", newline="", encoding="utf-8-sig") as f:  # -sig: Excel and Numbers add a BOM
-        rows = list(csv.DictReader(f))
+        reader = csv.DictReader(f)
+        rows = list(reader)
+    missing = [c for c in COLUMNS if c not in (reader.fieldnames or [])]
+    if missing:  # a renamed column would read as empty values, e.g. every date "not printed"
+        print(f"receipts.csv: missing columns {missing}; header must be {','.join(COLUMNS)}")
+        return 1
     seen = set()
     for n, r in enumerate(rows, start=2):  # line 1 is the header
         name = nfc((r.get("file") or "").strip())
