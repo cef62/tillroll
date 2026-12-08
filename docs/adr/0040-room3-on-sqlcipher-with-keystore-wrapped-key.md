@@ -32,9 +32,13 @@ AGP 9.5 and Kotlin 2.4.21, ran the same device tests on both, and measured them 
 
 Option 1, Room 3 on `SQLCipherDriver`.
 
-- Both options met every check, with timings within noise of each other (PR #11). The choice rests on direction:
-  Room 3 and SQLCipher both target the `androidx.sqlite` driver API, which is where Google is taking Android SQLite;
-  SQLDelight's Android path stays on SupportSQLite, which Room has left.
+- Both options met every functional check (PR #11). SQLDelight was faster: on the API 35 emulator, median of five
+  rounds in alternating order, inserting 500 receipts in one transaction took 83 ms on Room and 24 ms on SQLDelight,
+  and reopening plus reading 500 took 17 ms and 10 ms. Cold reads in a new process (300 to 1,600 ms, mostly process
+  and class loading) were noisy and favoured neither. At this app's scale (a few receipts a day; a 5,000-receipt
+  import is under a second on either) the gap does not matter to a user.
+- The choice rests on direction: Room 3 and SQLCipher both target the `androidx.sqlite` driver API, which is where
+  Google is taking Android SQLite; SQLDelight's Android path stays on SupportSQLite, which Room has left.
 - Room 3 gives `Flow` queries, schema export and migration tests out of the box. KSP in the KMP library module works
   on our toolchain (proved by CI), so the cost of the annotation processor is known.
 - Keys: a non-exportable AES-256-GCM key in the Android Keystore (StrongBox when the phone has it, TEE otherwise) wraps
@@ -58,4 +62,14 @@ Option 1, Room 3 on `SQLCipherDriver`.
 - Room's DAOs are `suspend` or `Flow` only, so all database access is coroutine based from the start.
 - Step 2.0a adds the `androidx.room3` Gradle plugin with exported schemas and migration tests, and freezes the JSON
   schema; the spike's `Receipt` and JSON are provisional.
+- Key handling in 2.0a: one app-wide `DataKey`, created under a lock (two first-run callers would otherwise generate
+  two keys and lose one). If the key or its blob is missing while a database exists, SQLCipher fails on every open;
+  the app must detect that and offer an import, not start empty or crash in a loop.
+- `allowBackup="false"` does not stop device-to-device transfer on targetSdk 31+: it would copy the database but not
+  the Keystore key or `no_backup/`. Step 2.0a adds `dataExtractionRules` that exclude the database and images.
+- Export and import in step 2E: delete or move a receipt's files when its date changes or it is deleted; import only
+  `YYYY/MM/*.json` (the root holds `categories.json` and `settings.json`); report bad files one by one instead of
+  aborting; parse dates as real dates. The spike only proves the round trip through `DocumentFile.fromFile`, not a
+  real documents provider, so 2E tests export on the owner's phone with the system folder picker.
+- The emulator has no StrongBox; the StrongBox path is proven only when the owner runs the device script on the Pixel.
 - `spikes/storage` and its emulator workflow stay until step 2.0a has the real database, then are deleted.

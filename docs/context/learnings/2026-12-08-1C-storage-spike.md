@@ -18,4 +18,7 @@
   - Export code checks the created file's name and renames it back when a provider changed it.
   - Run emulator jobs with `reactivecircus/android-emulator-runner`, not a hand-rolled boot loop, and put a timeout
     on every wait.
-- Estimate vs actual: estimated one day; done in about TBD hours of agent time, most of it waiting on CI.
+- Review: round 1 failed on one Major: the draft ADR said the two libraries' timings were "within noise", written
+  before the numbers came in; the numbers showed Room slower on bulk inserts. Rule: write measured claims in an ADR
+  only after the run that measures them, and quote the numbers.
+- Estimate vs actual: estimated one day; done in about 4 hours of agent time, about half of it waiting on CI.

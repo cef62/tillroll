@@ -43,15 +43,13 @@ fun syntheticReceipts(
                 id = "r" + (100000 + i) + "-" + rnd.nextLong().toULong().toString(16),
                 date = date,
                 shop = shops[rnd.nextInt(shops.size)],
+                // Zero, the Long extremes and a refund, then ordinary totals.
                 totalMinor =
                     when (i % 97) {
                         0 -> 0L
-
-                        1 -> 999_999_999L
-
+                        1 -> Long.MAX_VALUE
                         2 -> -1250L
-
-                        // refund
+                        3 -> Long.MIN_VALUE
                         else -> rnd.nextLong(1, 500_00)
                     },
                 currency = if (usd) "USD" else "EUR",
