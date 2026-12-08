@@ -35,12 +35,6 @@ android {
         versionName = "0.0.1"
     }
 
-    buildTypes {
-        // Spike 1B only, removed before merge: installs next to the 1A build (app.tillroll), whose 7-day Wallet log an
-        // uninstall would wipe.
-        debug { applicationIdSuffix = ".scan1b" }
-    }
-
     buildFeatures {
         compose = true
     }
