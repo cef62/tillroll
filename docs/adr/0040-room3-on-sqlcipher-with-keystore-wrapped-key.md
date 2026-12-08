@@ -33,8 +33,8 @@ AGP 9.5 and Kotlin 2.4.21, ran the same device tests on both, and measured them 
 Option 1, Room 3 on `SQLCipherDriver`.
 
 - Both options met every functional check (PR #11). SQLDelight was faster. On the API 35 emulator, with the median
-  of five rounds in alternating order, creating a database and inserting 500 receipts in one transaction took Room 83 to 163 ms and
-  SQLDelight 24 to 42 ms (two CI runs; Room 3 to 4 times slower). Reopening and reading 500 took 17 to 48 ms and 10
+  of five rounds in alternating order, creating a database and inserting 500 receipts in one transaction took Room
+  83 to 163 ms and SQLDelight 24 to 42 ms (two CI runs; Room 3 to 4 times slower). Reopening and reading 500 took 17 to 48 ms and 10
   to 31 ms. Cold reads in a new process (100 to 1,600 ms, mostly process start and class loading) were noisy and
   favoured neither. At this app's scale (a few receipts a day; inserting 5,000 rows takes under 2 s on either)
   the gap does not matter to a user.
