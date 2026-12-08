@@ -61,9 +61,7 @@ class RestartPhases {
             }
             val written = bootFile.readText().toInt()
             if (args.getString("expectReboot") == "true") assertNotEquals(written, bootCount, "no reboot happened")
-            Log.i(
-                TAG,
-                "phase verify: StrongBox ${key.strongBox} after reload, key unwrap $unwrap, boot $written -> $bootCount",
-            )
+            Log.i(TAG, "phase verify: StrongBox ${key.strongBox} after reload, key unwrap $unwrap")
+            Log.i(TAG, "phase verify: boot $written -> $bootCount")
         }
 }
