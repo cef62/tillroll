@@ -12,7 +12,7 @@ from pathlib import Path
 IMAGES = {".jpg", ".jpeg", ".png", ".heic", ".webp"}
 CURRENCIES = {"EUR", "USD"}
 PAYMENTS = {"cash", "card", "google_pay", "other"}
-KINDS = {"supermarket", "pharmacy", "restaurant", "fuel", "other"}
+KINDS = {"supermarket", "pharmacy", "restaurant", "fuel", "hotel", "other"}
 MIN_TOTAL = 26  # owner's set; plan asked for 30 (ADR 0013)
 MIN_PER_CURRENCY = 10
 SUMS = Path(__file__).resolve().parent.parent / "test-fixtures" / "receipts.sha256"
@@ -37,13 +37,14 @@ def main() -> int:
         if name not in images:
             errors.append(f"{where}: no such image")
         total = (r.get("total") or "").strip()
-        if not re.fullmatch(r"\d+\.\d{2}", total):
-            errors.append(f"{where}: total is {total!r}, must look like 12.34 (no currency sign or thousands separator)")
+        if not re.fullmatch(r"\d+(\.\d{1,2})?", total):
+            errors.append(f"{where}: total is {total!r}, must look like 12.34, 12.3 or 12 (no currency sign or separator)")
         day = (r.get("date") or "").strip()
         try:
-            date.fromisoformat(day)
+            if day:  # empty = no date printed on the receipt; the parser must then report none
+                date.fromisoformat(day)
         except ValueError:
-            errors.append(f"{where}: date is {day!r}, must be YYYY-MM-DD")
+            errors.append(f"{where}: date is {day!r}, must be YYYY-MM-DD or empty")
         if (r.get("currency") or "").strip() not in CURRENCIES:
             errors.append(f"{where}: currency must be one of {sorted(CURRENCIES)}")
         if not (r.get("shop") or "").strip():

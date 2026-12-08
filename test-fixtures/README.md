@@ -18,12 +18,12 @@ file,total,currency,date,shop,payment,kind
 | Column | Format |
 |---|---|
 | `file` | image file name in the same folder (`.jpg`, `.jpeg`, `.png`, `.heic`, `.webp`) |
-| `total` | amount actually paid (tax and tip included), dot for decimals: `23.45` |
+| `total` | amount actually paid (tax and tip included), dot for decimals: `23.45`, `83.5` or `1656` |
 | `currency` | `EUR` or `USD` |
-| `date` | date printed on the receipt, written `YYYY-MM-DD` (US receipts print `MM/DD/YY`) |
+| `date` | date printed on the receipt, written `YYYY-MM-DD` (US receipts print `MM/DD/YY`); empty if the receipt shows none |
 | `shop` | shop name as you would want it shown in the app |
 | `payment` | `cash`, `card`, `google_pay` or `other` |
-| `kind` | `supermarket`, `pharmacy`, `restaurant`, `fuel` or `other` |
+| `kind` | `supermarket`, `pharmacy`, `restaurant`, `fuel`, `hotel` or `other` |
 
 Check the set, then pin it:
 
