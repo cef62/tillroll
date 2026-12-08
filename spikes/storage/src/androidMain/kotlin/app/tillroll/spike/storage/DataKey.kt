@@ -70,11 +70,14 @@ class DataKey private constructor(
         // Reports a reloaded key's backing too (review comment on PR #11). Before API 31 it is unknown: false.
         private fun isStrongBox(key: SecretKey): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-            val info =
-                SecretKeyFactory
-                    .getInstance(key.algorithm, "AndroidKeyStore")
-                    .getKeySpec(key, KeyInfo::class.java) as KeyInfo
-            return info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
+            // Diagnostic only: never let it break loading the key.
+            return runCatching {
+                val info =
+                    SecretKeyFactory
+                        .getInstance(key.algorithm, "AndroidKeyStore")
+                        .getKeySpec(key, KeyInfo::class.java) as KeyInfo
+                info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
+            }.getOrDefault(false)
         }
 
         private fun generate(): Pair<SecretKey, Boolean> {
