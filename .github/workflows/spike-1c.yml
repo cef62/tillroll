@@ -40,23 +40,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Start emulator (API 35)
-        run: |
-          image="system-images;android-35;google_apis;x86_64"
-          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | "$sdk/sdkmanager" --install emulator platform-tools "$image" >/dev/null
-          echo no | "$sdk/avdmanager" create avd -n spike -k "$image" --force
-          nohup "$ANDROID_HOME/emulator/emulator" -avd spike -no-window -no-audio -no-boot-anim \
-            -gpu swiftshader_indirect -no-snapshot >emulator.log 2>&1 &
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Device proof
-        timeout-minutes: 25
-        run: |
-          adb wait-for-device
-          until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 5; done
-          scripts/spike-1c-device.sh
-
-      - name: Emulator log on failure
-        if: failure()
-        run: tail -100 emulator.log; adb logcat -d | tail -300 || true
+      - name: Device proof on an API 35 emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: scripts/spike-1c-device.sh

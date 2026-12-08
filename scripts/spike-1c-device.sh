@@ -19,16 +19,24 @@ echo "runner: $runner"
 # am instrument exits 0 even when tests fail, so check its summary line.
 run() {
   local out
-  out=$(adb shell am instrument -w "$@" "$runner" | tr -d '\r')
+  out=$(timeout 900 adb shell am instrument -w "$@" "$runner" | tr -d '\r')
   echo "$out"
   grep -q '^OK (' <<<"$out"
 }
 
+# Polls until "$@" succeeds, at most 10 minutes.
+wait_for() {
+  for _ in $(seq 120); do "$@" && return 0; sleep 5; done
+  echo "timed out: $*"; return 1
+}
+prop_is() { [ "$(adb shell getprop "$1" 2>/dev/null | tr -d '\r')" = "$2" ]; }
+
 wait_boot() {
-  adb wait-for-device
-  until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+  timeout 600 adb wait-for-device
+  wait_for prop_is sys.boot_completed 1
   # Credential-encrypted storage (where the app's data lives) opens at the first unlock.
-  until [ "$(adb shell getprop sys.user.0.ce_available | tr -d '\r')" = true ]; do echo "unlock the phone"; sleep 5; done
+  echo "unlock the phone if it asks"
+  wait_for prop_is sys.user.0.ce_available true
 }
 
 adb logcat -c
