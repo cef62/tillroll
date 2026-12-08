@@ -22,10 +22,11 @@ object WalletParser {
     private const val SIGN = """([-−]?)"""
     private val before = Regex("""(?<![\p{L}\d])$SIGN$CUR ?$NUM(?![\d.,]\d)""")
 
-    // A currency followed by a decimal amount belongs to that amount ("1234 €4,50" is 4,50, not 1234), but not to a
-    // plain count ("4,50 € 3 articoli" is 4,50).
-    private const val NEXT_DECIMAL = """ ?[-−]?\d[\d., ]*[.,]\d{1,2}(?!\d)"""
-    private val after = Regex("""(?<![\d.,])$SIGN$NUM ?$CUR(?!\p{L})(?!$NEXT_DECIMAL)""")
+    private val after = Regex("""(?<![\d.,])$SIGN$NUM ?$CUR(?!\p{L})""")
+
+    // An integer, then a currency, then a decimal amount: the currency belongs to the decimal amount ("1234 €4,50" is
+    // 4,50, not the card's 1234). A decimal amount keeps its currency ("4,50 € 12.12.2026" is 4,50).
+    private val integerThenDecimal = Regex("""(?<![\d.,])[-−]?\d+ ?$CUR ?[-−]?\d[\d., ]*[.,]\d{1,2}(?!\d)""")
 
     private val currencies = mapOf("€" to "EUR", "EUR" to "EUR", "$" to "USD", "US$" to "USD", "USD" to "USD")
 
@@ -50,7 +51,11 @@ object WalletParser {
         return toPayment(m)?.let { (minor, cur) -> WalletPayment(minor, cur, rest) }
     }
 
-    private fun firstMatch(s: String) = listOfNotNull(before.find(s), after.find(s)).minByOrNull { it.range.first }
+    private fun firstMatch(s: String) =
+        listOfNotNull(
+            before.find(s),
+            after.findAll(s).firstOrNull { integerThenDecimal.matchesAt(s, it.range.first).not() },
+        ).minByOrNull { it.range.first }
 
     private fun amount(s: String) = firstMatch(s)?.let(::toPayment)
 

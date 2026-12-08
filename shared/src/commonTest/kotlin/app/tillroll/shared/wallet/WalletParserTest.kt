@@ -33,6 +33,9 @@ class WalletParserTest {
             Triple("Bar", "Visa •••• 1234 €4,50", WalletPayment(450, "EUR", "Bar")),
             Triple("Bus", "Linea 90 €1,50", WalletPayment(150, "EUR", "Bus")),
             Triple("Gas", "Visa 1234 USD 5.00", WalletPayment(500, "USD", "Gas")),
+            // Review round 3 (R3-m1): a decimal amount keeps its currency when a number follows.
+            Triple("Bar", "4,50 € 12.12.2026", WalletPayment(450, "EUR", "Bar")),
+            Triple("Bar", "4,50 € 12,00 € risparmiati", WalletPayment(450, "EUR", "Bar")),
             // Amount only in the title (m4).
             Triple("€12.34 at Shop", "Visa •••• 1234", WalletPayment(1234, "EUR", "Shop")),
             Triple("€12.34 at Shop", null, WalletPayment(1234, "EUR", "Shop")),
