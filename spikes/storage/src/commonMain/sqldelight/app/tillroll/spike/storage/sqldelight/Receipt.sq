@@ -1,0 +1,19 @@
+CREATE TABLE receipt (
+    id TEXT NOT NULL PRIMARY KEY,
+    date TEXT NOT NULL,
+    shop TEXT NOT NULL,
+    totalMinor INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    payment TEXT,
+    category TEXT,
+    note TEXT,
+    hasImage INTEGER NOT NULL,
+    createdAtMillis INTEGER NOT NULL
+);
+
+insert:
+INSERT INTO receipt VALUES ?;
+
+all:
+SELECT * FROM receipt ORDER BY id;
