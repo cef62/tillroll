@@ -32,11 +32,12 @@ AGP 9.5 and Kotlin 2.4.21, ran the same device tests on both, and measured them 
 
 Option 1, Room 3 on `SQLCipherDriver`.
 
-- Both options met every functional check (PR #11). SQLDelight was faster: on the API 35 emulator, median of five
-  rounds in alternating order, inserting 500 receipts in one transaction took 83 ms on Room and 24 ms on SQLDelight,
-  and reopening plus reading 500 took 17 ms and 10 ms. Cold reads in a new process (300 to 1,600 ms, mostly process
-  and class loading) were noisy and favoured neither. At this app's scale (a few receipts a day; a 5,000-receipt
-  import is under a second on either) the gap does not matter to a user.
+- Both options met every functional check (PR #11). SQLDelight was faster. On the API 35 emulator, with the median
+  of five rounds in alternating order, inserting 500 receipts in one transaction took Room 83 to 163 ms and
+  SQLDelight 24 to 42 ms (two CI runs; Room 3 to 4 times slower). Reopening and reading 500 took 17 to 48 ms and 10
+  to 31 ms. Cold reads in a new process (100 to 1,600 ms, mostly process start and class loading) were noisy and
+  favoured neither. At this app's scale (a few receipts a day; a 5,000-receipt import is a couple of seconds at
+  most on either) the gap does not matter to a user.
 - The choice rests on direction: Room 3 and SQLCipher both target the `androidx.sqlite` driver API, which is where
   Google is taking Android SQLite; SQLDelight's Android path stays on SupportSQLite, which Room has left.
 - Room 3 gives `Flow` queries, schema export and migration tests out of the box. KSP in the KMP library module works
