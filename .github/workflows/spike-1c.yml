@@ -8,6 +8,13 @@ on:
       - spikes/storage/**
       - scripts/spike-1c-device.sh
       - .github/workflows/spike-1c.yml
+  # main too, so a checkout of main has an APK for scripts/spike-1c-device.sh to download.
+  push:
+    branches: [main]
+    paths:
+      - spikes/storage/**
+      - scripts/spike-1c-device.sh
+      - .github/workflows/spike-1c.yml
   workflow_dispatch:
 
 concurrency:
