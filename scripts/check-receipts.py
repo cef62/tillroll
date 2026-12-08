@@ -35,7 +35,8 @@ def main() -> int:
     with open(root / "receipts.csv", newline="", encoding="utf-8-sig") as f:  # -sig: Excel and Numbers add a BOM
         reader = csv.DictReader(f)
         rows = list(reader)
-    missing = [c for c in COLUMNS if c not in (reader.fieldnames or [])]
+        header = reader.fieldnames or []
+    missing = [c for c in COLUMNS if c not in header]
     if missing:  # a renamed column would read as empty values, e.g. every date "not printed"
         print(f"receipts.csv: missing columns {missing}; header must be {','.join(COLUMNS)}")
         return 1
