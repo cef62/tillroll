@@ -36,20 +36,23 @@ def main() -> int:
         seen.add(name)
         if name not in images:
             errors.append(f"{where}: no such image")
-        if not re.fullmatch(r"\d+\.\d{2}", (r.get("total") or "").strip()):
-            errors.append(f"{where}: total must look like 12.34 (amount paid, tax and tip included)")
+        total = (r.get("total") or "").strip()
+        if not re.fullmatch(r"\d+\.\d{2}", total):
+            errors.append(f"{where}: total is {total!r}, must look like 12.34 (no currency sign or thousands separator)")
+        day = (r.get("date") or "").strip()
         try:
-            date.fromisoformat((r.get("date") or "").strip())
+            date.fromisoformat(day)
         except ValueError:
-            errors.append(f"{where}: date must be YYYY-MM-DD")
+            errors.append(f"{where}: date is {day!r}, must be YYYY-MM-DD")
         if (r.get("currency") or "").strip() not in CURRENCIES:
             errors.append(f"{where}: currency must be one of {sorted(CURRENCIES)}")
         if not (r.get("shop") or "").strip():
             errors.append(f"{where}: shop is empty")
         if (r.get("payment") or "").strip() not in PAYMENTS:
             errors.append(f"{where}: payment must be one of {sorted(PAYMENTS)}")
-        if (r.get("kind") or "").strip() not in KINDS:
-            errors.append(f"{where}: kind must be one of {sorted(KINDS)}")
+        kind = (r.get("kind") or "").strip()
+        if kind not in KINDS:
+            errors.append(f"{where}: kind is {kind!r}, must be one of {sorted(KINDS)}")
     for name in sorted(images - seen):
         errors.append(f"{name}: image has no CSV row")
     if len(rows) < MIN_TOTAL:
@@ -61,7 +64,9 @@ def main() -> int:
 
     files = sorted(images | {"receipts.csv"})
     sums = "".join(f"{hashlib.sha256((root / f).read_bytes()).hexdigest()}  {f}\n" for f in files)
-    if "--write" in sys.argv:
+    if "--write" in sys.argv and errors:
+        errors.append("not writing checksums until the problems above are fixed")
+    elif "--write" in sys.argv:
         SUMS.write_text(sums)
         print(f"wrote {SUMS}")
     elif not SUMS.exists() or SUMS.read_text() != sums:
