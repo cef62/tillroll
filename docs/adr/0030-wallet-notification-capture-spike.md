@@ -1,0 +1,57 @@
+# 0030. Wallet notification capture: how spike 1A measures formats and access
+
+- Status: proposed
+- Date: 2026-12-08
+- Step: 1A
+
+## Context
+
+ADR 0005 chose a NotificationListenerService on Google Wallet notifications. Before building the feature we need
+real notification texts (Italian and US, EUR and USD) and proof that the owner's Pixel, which runs Android Advanced
+Protection, lets an `adb`-installed app get Notification access.
+
+What the platform does, as far as public sources say:
+
+- Android 13+ "restricted settings" block Notification access for apps installed from a local file or a download
+  (package source `LOCAL_FILE` or `DOWNLOADED_FILE`). Apps installed through the session-based installer API are not
+  restricted. `adb install` records no such source, so it is expected to be unrestricted. Not yet measured on the
+  owner's phone.
+- Advanced Protection documents blocked sideloading, 2G/WEP off, forensic logging, unknown-caller blocking and link
+  scanning. It names no rule for Notification access or for `adb`. Not yet measured either.
+
+## Options considered
+
+1. Write the parser from Wallet screenshots found online.
+2. Ship a spike build that logs every Wallet notification on the owner's phone for 7 days of real purchases, then
+   write the parser against anonymised copies.
+
+## Decision
+
+Option 2.
+
+- `WalletListener` (androidApp) appends each notification from `com.google.android.apps.walletnfcrel` and
+  `com.google.android.gms` to `files/wallet-log.jsonl` in app-private storage: post time, key, channel, category,
+  title, text, big text, sub text, info text, text lines. On connect it also logs the active notifications, so a
+  restart loses nothing still in the shade. Connect and disconnect events are logged to spot gaps.
+- The log never leaves the phone except by `adb`; it is never committed. Fixtures are anonymised by hand (merchant
+  names and card digits replaced) before they enter `WalletParserTest`.
+- `WalletParser` (shared) is the draft parser: one amount with a currency symbol or code (`€`, `EUR`, `$`, `US$`,
+  `USD`) before or after the number, Italian or US separators, integer minor units; the other field is the merchant.
+  Its fixtures are synthetic until the log lands.
+
+Granting access, in order of preference:
+
+1. In the app, tap "Grant notification access" and switch Tillroll on.
+2. If the switch is greyed out as "Restricted setting": App info → ⋮ → "Allow restricted settings", confirm, then
+   step 1 again. Under Advanced Protection this menu may be missing; record what the phone shows.
+3. Developer fallback over USB:
+   `adb shell cmd notification allow_listener app.tillroll/app.tillroll.android.WalletListener`.
+
+Diagnostics to record in the PR: `adb shell appops get app.tillroll ACCESS_RESTRICTED_SETTINGS` and
+`adb shell dumpsys package app.tillroll | grep -i packageSource`.
+
+## Consequences
+
+The status becomes accepted, with the measured answers and the real formats, once the 7-day log is in. If only the
+`adb` fallback works under Advanced Protection, release builds (ADR 0010) cannot rely on Notification access for this
+owner and 2A onboarding must change; that would be a new ADR.

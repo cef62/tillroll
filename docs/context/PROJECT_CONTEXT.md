@@ -19,7 +19,7 @@ self-contained.
 | Module | What lives there |
 |---|---|
 | `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests |
-| `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations |
+| `:androidApp` | Android shell: `MainActivity`, manifest, `WalletListener` (spike 1A: logs Wallet notifications, ADR 0030) |
 
 ## Commands
 
@@ -32,6 +32,7 @@ self-contained.
 | Install on a phone (USB debugging on) | `./gradlew :androidApp:installDebug` |
 | Install the latest green CI APK (no local build; needs `gh` and `adb`) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
 | Docs and retro shape | `scripts/check-docs.sh` |
+| Read the spike 1A Wallet log (debug build) | `adb exec-out run-as app.tillroll cat files/wallet-log.jsonl` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
@@ -55,5 +56,5 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
   `adb` instead (commands above). Each CI build has its own debug key: if the install fails with
   `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, run `adb uninstall app.tillroll` first (app data is lost). Fixed signing comes
   in step 3A.
-- Open question for spike 1A: whether Advanced Protection lets an `adb`-installed app get notification access.
-  Spike 1B will add OCR behaviour here.
+- Open question for spike 1A: whether Advanced Protection lets an `adb`-installed app get notification access. The
+  grant steps, the `adb` fallback and the diagnostics are in ADR 0030. Spike 1B will add OCR behaviour here.
