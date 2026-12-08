@@ -17,5 +17,7 @@
   its one regression (a date after an amount stole the currency) was fixed. Rule: a data-safety step goes in the tool
   message the user sees at the moment of risk, not only in an ADR; every parser rewrite reruns the previous round's
   inputs.
+- Device result: the owner granted Notification access under Advanced Protection to the `adb` build on the first try,
+  about 2 hours after the build was ready.
 - Estimate vs actual: planned at 7 days of calendar time for the log; code done in about an hour, device result
   pending.

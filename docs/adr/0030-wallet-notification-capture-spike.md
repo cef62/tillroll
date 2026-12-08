@@ -14,10 +14,14 @@ What the platform does, as far as public sources say:
 
 - Android 13+ "restricted settings" block Notification access for apps installed from a local file or a download
   (package source `LOCAL_FILE` or `DOWNLOADED_FILE`). Apps installed through the session-based installer API are not
-  restricted. `adb install` records no such source, so it is expected to be unrestricted. Not yet measured on the
-  owner's phone.
+  restricted. `adb install` records no such source, so it is expected to be unrestricted (confirmed below).
 - Advanced Protection documents blocked sideloading, 2G/WEP off, forensic logging, unknown-caller blocking and link
-  scanning. It names no rule for Notification access or for `adb`. Not yet measured either.
+  scanning. It names no rule for Notification access or for `adb` (confirmed below: it does not block either).
+
+Measured on 2026-12-08 on the owner's Pixel with Advanced Protection on, build installed over `adb`: Notification
+access was granted from the app's button, with no restricted-settings block. `adb shell appops get app.tillroll
+ACCESS_RESTRICTED_SETTINGS` printed `default; rejectTime=+47s392ms ago` (`default`, not `deny`: the app is not
+restricted; the reject time is the Settings screen checking the op, which does not block an unrestricted app).
 
 ## Options considered
 

@@ -56,5 +56,5 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
   `adb` instead (commands above). Each CI build has its own debug key: if the install fails with
   `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, run `adb uninstall app.tillroll` first (app data is lost: pull the spike 1A Wallet log before, see ADR 0030). Fixed signing comes
   in step 3A.
-- Open question for spike 1A: whether Advanced Protection lets an `adb`-installed app get notification access. The
-  grant steps, the `adb` fallback and the diagnostics are in ADR 0030. Spike 1B will add OCR behaviour here.
+- Advanced Protection lets an `adb`-installed app get Notification access with no restricted-settings step (measured
+  2026-12-08, ADR 0030). How a release APK installed another way behaves is still unmeasured. Spike 1B will add OCR behaviour here.
