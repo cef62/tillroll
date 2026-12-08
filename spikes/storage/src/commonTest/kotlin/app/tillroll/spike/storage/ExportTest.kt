@@ -52,7 +52,8 @@ class ExportTest {
     fun syntheticSetCoversTheEdges() {
         val r = set.map { it.receipt }
         assertEquals(setOf("EUR", "USD"), r.map { it.currency }.toSet())
-        assertTrue(r.any { it.date.endsWith("-02-29") })
+        assertTrue(listOf("2024-02-29", "2025-12-31", "2026-01-01").all { d -> r.any { it.date == d } })
+        assertTrue(r.any { it.totalMinor == Long.MAX_VALUE } && r.any { it.totalMinor == Long.MIN_VALUE })
         assertTrue(r.any { it.totalMinor < 0 } && r.any { it.totalMinor == 0L })
         assertTrue(r.any { !it.hasImage } && r.any { it.note?.contains('\n') == true })
         assertEquals(500, r.map { it.id }.toSet().size)

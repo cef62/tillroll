@@ -40,13 +40,17 @@ class DataKey private constructor(
         private const val ALIAS = "tillroll-data-key-v1"
         private const val BLOB = "datakey-v1.bin"
 
+        // Synchronized: two first-run callers would each generate a key under the same alias and one would keep a
+        // data key that is not in the final blob. ponytail: process-wide lock only; the app holds one instance.
+        @Synchronized
         fun loadOrCreate(context: Context): DataKey {
             val blob = File(context.noBackupFilesDir, BLOB)
             val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
             val existing = ks.getKey(ALIAS, null) as SecretKey?
             if (existing != null && blob.exists()) return DataKey(unwrap(existing, blob.readBytes()))
-            // A blob without its key (or the reverse) cannot be recovered: start fresh rather than crash forever.
-            // ponytail: the real app must tell the user and offer an import instead of silently starting empty.
+            // A blob without its key (or the reverse) cannot be recovered. A new key cannot open the old database
+            // either: SQLCipher then fails on every open. ponytail: the real app must detect this, tell the user
+            // and offer an import from the export (step 2.0a).
             val (key, strong) = generate()
             val data = ByteArray(64).also { SecureRandom().nextBytes(it) }
             writeAtomically(blob, wrap(key, data))

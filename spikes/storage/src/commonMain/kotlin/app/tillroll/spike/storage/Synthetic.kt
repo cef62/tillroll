@@ -26,24 +26,22 @@ fun syntheticReceipts(
         )
     val notes = listOf(null, "", "pranzo\ncon clienti", "tip 20%", "line1\r\nline2\ttab", "{\"json\":true}")
     return List(count) { i ->
+        // Fixed edge dates at fixed indices, random dates elsewhere.
+        val edges = listOf("2024-02-29", "2025-12-31", "2026-01-01", "2024-12-31", "2025-01-01")
         val year = 2024 + rnd.nextInt(3)
         val month = 1 + rnd.nextInt(12)
-        val day =
-            when (i % 50) {
-                0 -> if (year == 2024) 29 else 28
-
-                // leap day in 2024
-                1 -> daysIn(year, month)
-
-                // last day of the month
-                else -> 1 + rnd.nextInt(daysIn(year, month))
+        val date =
+            if (i % 50 < edges.size) {
+                edges[i % 50]
+            } else {
+                "$year-${pad(month)}-${pad(1 + rnd.nextInt(daysIn(year, month)))}"
             }
         val usd = rnd.nextBoolean()
         val hasImage = i % 4 != 0 // Google Pay payments have no photo
         val r =
             Receipt(
                 id = "r" + (100000 + i) + "-" + rnd.nextLong().toULong().toString(16),
-                date = "$year-${pad(month)}-${pad(day)}",
+                date = date,
                 shop = shops[rnd.nextInt(shops.size)],
                 totalMinor =
                     when (i % 97) {

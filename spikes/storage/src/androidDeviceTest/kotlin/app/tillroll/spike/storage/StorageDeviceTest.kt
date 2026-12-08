@@ -88,6 +88,31 @@ class StorageDeviceTest {
             Log.i(TAG, "wrapping key in StrongBox: ${key.strongBox}")
         }
 
+    /** Timings for ADR 0040: five rounds, alternating which library goes first, after a warm-up of both. */
+    @Test
+    fun benchmarkInBothOrders(): Unit =
+        runBlocking {
+            val key = DataKey.loadOrCreate(context)
+            loadSqlCipher()
+            val rows = set.map { it.receipt }
+            val times = CANDIDATES.associateWith { mutableListOf<Pair<Long, Long>>() }
+            for (round in 0..5) {
+                for (name in if (round % 2 == 0) CANDIDATES else CANDIDATES.reversed()) {
+                    context.deleteDatabase("spike-$name.db")
+                    val (_, insert) = open(name, key).use { s -> measureTimedValue { s.insertAll(rows) } }
+                    val (_, read) = open(name, key).use { s -> measureTimedValue { s.all() } }
+                    if (round > 0) times.getValue(name) += insert.inWholeMilliseconds to read.inWholeMilliseconds
+                }
+            }
+            for ((name, t) in times) {
+                Log.i(
+                    TAG,
+                    "bench $name: insert 500 median ${t.map { it.first }.sorted()[2]} ms ${t.map { it.first }}, " +
+                        "open+read 500 median ${t.map { it.second }.sorted()[2]} ms ${t.map { it.second }}",
+                )
+            }
+        }
+
     @Test
     fun imagesAreEncryptedAndBoundToTheirId() {
         val key = DataKey.loadOrCreate(context)
