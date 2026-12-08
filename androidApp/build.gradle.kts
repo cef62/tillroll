@@ -43,4 +43,8 @@ android {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
+    // Spike 1B scan screen (src/debug): not in release builds.
+    debugImplementation(libs.kotlinx.serialization.json)
+    debugImplementation(libs.mlkit.text.recognition)
+    debugImplementation(libs.mlkit.document.scanner)
 }
