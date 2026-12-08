@@ -6,5 +6,5 @@ command -v adb >/dev/null || { echo "needs adb on PATH"; exit 1; }
 dest="${1:?usage: scripts/pull-ocr.sh <folder>}"
 mkdir -p "$dest"
 # files/ is app-private; run-as works because the build is debuggable.
-adb exec-out run-as app.tillroll tar -cf - -C files ocr | tar -xf - -C "$dest" --strip-components=1
+adb exec-out run-as app.tillroll.scan1b tar -cf - -C files ocr | tar -xf - -C "$dest" --strip-components=1
 echo "copied $(ls "$dest"/*.ocr.json 2>/dev/null | wc -l | tr -d ' ') OCR files to $dest"
