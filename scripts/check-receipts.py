@@ -5,7 +5,7 @@ The photos stay outside git (the repo is public). Usage:
   scripts/check-receipts.py <dir>            check <dir>/receipts.csv against the images in <dir>
   scripts/check-receipts.py <dir> --write    also (re)write test-fixtures/receipts.sha256
 """
-import csv, hashlib, re, sys
+import csv, hashlib, re, sys, unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -18,18 +18,24 @@ MIN_PER_CURRENCY = 10
 SUMS = Path(__file__).resolve().parent.parent / "test-fixtures" / "receipts.sha256"
 
 
+def nfc(name: str) -> str:
+    """macOS stores file names decomposed (NFD); compare them composed."""
+    return unicodedata.normalize("NFC", name)
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
         return 2
     root = Path(sys.argv[1]).expanduser()
     errors = []
-    images = {p.name for p in root.iterdir() if p.suffix.lower() in IMAGES}
-    with open(root / "receipts.csv", newline="", encoding="utf-8") as f:
+    on_disk = {nfc(p.name): p for p in root.iterdir() if p.is_file() and p.suffix.lower() in IMAGES}
+    images = set(on_disk)
+    with open(root / "receipts.csv", newline="", encoding="utf-8-sig") as f:  # -sig: Excel and Numbers add a BOM
         rows = list(csv.DictReader(f))
     seen = set()
     for n, r in enumerate(rows, start=2):  # line 1 is the header
-        name = (r.get("file") or "").strip()
+        name = nfc((r.get("file") or "").strip())
         where = f"receipts.csv:{n} ({name or 'no file'})"
         if name in seen:
             errors.append(f"{where}: duplicate row")
@@ -37,11 +43,13 @@ def main() -> int:
         if name not in images:
             errors.append(f"{where}: no such image")
         total = (r.get("total") or "").strip()
-        if not re.fullmatch(r"\d+(\.\d{1,2})?", total):
+        if not re.fullmatch(r"\d+(\.\d{1,2})?", total) or float(total) == 0:
             errors.append(f"{where}: total is {total!r}, must look like 12.34, 12.3 or 12 (no sign or separator)")
         day = (r.get("date") or "").strip()
         try:
             if day:  # empty = no date printed on the receipt; the parser must then report none
+                if not re.fullmatch(r"\d{4}-\d\d-\d\d", day):
+                    raise ValueError
                 date.fromisoformat(day)
         except ValueError:
             errors.append(f"{where}: date is {day!r}, must be YYYY-MM-DD or empty")
@@ -64,7 +72,8 @@ def main() -> int:
             errors.append(f"only {count} {cur} receipts, need {MIN_PER_CURRENCY} or more (ADR 0013)")
 
     files = sorted(images | {"receipts.csv"})
-    sums = "".join(f"{hashlib.sha256((root / f).read_bytes()).hexdigest()}  {f}\n" for f in files)
+    on_disk["receipts.csv"] = root / "receipts.csv"
+    sums = "".join(f"{hashlib.sha256(on_disk[f].read_bytes()).hexdigest()}  {f}\n" for f in files)
     if "--write" in sys.argv and errors:
         errors.append("not writing checksums until the problems above are fixed")
     elif "--write" in sys.argv:
