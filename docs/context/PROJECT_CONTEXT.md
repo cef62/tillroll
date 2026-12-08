@@ -21,6 +21,7 @@ so the repository stays self-contained.
 |---|---|
 | `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests |
 | `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations |
+| `:spikes:storage` | Spike 1C, throwaway: Room 3 and SQLDelight on SQLCipher, Keystore-wrapped key, export. Delete in step 2.0a |
 
 ## Commands
 
@@ -34,8 +35,10 @@ so the repository stays self-contained.
 | Install the latest green CI APK (no local build; needs `gh` and `adb`) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
 | Check and pin the receipt set (0C) | `scripts/check-receipts.py <folder> [--write]`, see `test-fixtures/README.md` |
 | Docs and retro shape | `scripts/check-docs.sh` |
+| Spike 1C device proof (emulator or phone; reboots it; build `:spikes:storage:assembleAndroidDeviceTest` first) | `scripts/spike-1c-device.sh` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
+`.github/workflows/spike-1c.yml` runs the spike 1C device proof on an emulator when `spikes/storage` changes.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
 
 ## Conventions
@@ -44,6 +47,8 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
 - Package root `app.tillroll`. Application id `app.tillroll`. minSdk 26, compile and target SDK 36.
 - Money as integer minor units plus an ISO 4217 currency (`EUR`, `USD`), never floating point (ADR 0013, enforced
   in step 2.0a). Receipts and payments come from Italy and the US.
+- Storage (ADR 0040): Room 3 on SQLCipher's `androidx.sqlite` driver; a Keystore key wraps the data key; images are
+  AES-GCM files. Never open the database file with the framework SQLite: it deletes files it reads as corrupt.
 - Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
   `.opencode/`). Process: `CONTRIBUTING.md`.
 
@@ -58,5 +63,6 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
   `adb` instead (commands above). Each CI build has its own debug key: if the install fails with
   `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, run `adb uninstall app.tillroll` first (app data is lost). Fixed signing comes
   in step 3A.
+- App data is credential-encrypted: after a reboot the app can read its database only once the phone is unlocked.
 - Open question for spike 1A: whether Advanced Protection lets an `adb`-installed app get notification access.
   Spike 1B will add OCR behaviour here.
