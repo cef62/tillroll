@@ -15,6 +15,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 fail() {
   echo "SELF-UPDATE FAIL: $*" >&2
   adb logcat -d -s TillrollUpdater:* >&2 || true
+  echo "release server log:" >&2
+  cat "$log" >&2 2>/dev/null || true
   exit 1
 }
 dev() { adb shell "$@" | tr -d '\r'; }
@@ -24,9 +26,15 @@ info() { dev dumpsys package "$pkg" | grep -m1 -E "^ *$1=" | sed -E "s/^ *$1=//;
 srv=$(mktemp -d)
 mkdir -p "$srv/latest/download" "$srv/download/v$version" "$srv/download/rules"
 cp "$new" "$srv/download/v$version/tillroll-$version.apk"
-python3 -m http.server "$port" --bind 0.0.0.0 --directory "$srv" >/dev/null 2>&1 &
+log=$(mktemp)
+python3 -m http.server "$port" --bind 0.0.0.0 --directory "$srv" >"$log" 2>&1 &
 server=$!
 trap 'kill $server 2>/dev/null || true; rm -rf "$srv"' EXIT
+for _ in $(seq 1 20); do
+  curl -sf -o /dev/null "http://127.0.0.1:$port/download/v$version/tillroll-$version.apk" && break
+  sleep 1
+done
+curl -sf -o /dev/null "http://127.0.0.1:$port/download/v$version/tillroll-$version.apk" || { cat "$log"; fail "release server did not start"; }
 
 # update_file <sha256>: what release.yml publishes as update.json.
 update_file() {
