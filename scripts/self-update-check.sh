@@ -102,9 +102,15 @@ tap() {
 }
 open_settings() {
   local out
-  adb shell am force-stop "$pkg"
-  out=$(dev am start -W -n "$pkg/app.tillroll.android.MainActivity")
-  [[ $out == *"Status: ok"* ]] || { echo "$out" >&2; fail "$pkg did not start"; }
+  # Bounded and retried: right after a package update, API 28 can leave `am start -W` waiting forever.
+  for _ in 1 2 3; do
+    adb shell am force-stop "$pkg"
+    out=$(timeout 45 adb shell am start -W -n "$pkg/app.tillroll.android.MainActivity" | tr -d '\r' || true)
+    [[ $out == *"Status: ok"* ]] && break
+    echo "launch attempt: ${out:-no answer}" >&2
+    sleep 5
+  done
+  [[ $out == *"Status: ok"* ]] || { adb shell dumpsys activity activities | head -40 >&2; fail "$pkg did not start"; }
   tap Settings exact
   wait_for "App updates" >/dev/null
 }
@@ -173,6 +179,7 @@ to=$(info versionCode)
 [ "$(dev cat "$data")" = "$token" ] || fail "app data lost across the update"
 
 echo "3. The new version starts and keeps the signed rules"
+sleep 5 # let the package manager finish the update (dexopt, broadcasts) before launching
 open_settings
 wait_for "Version $version. Tap to check" >/dev/null
 wait_for "Version 2" exact >/dev/null
