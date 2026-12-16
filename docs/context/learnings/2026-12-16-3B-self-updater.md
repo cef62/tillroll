@@ -17,4 +17,14 @@
   - A plan step that relies on an install on the owner's phone checks the device quirks in PROJECT_CONTEXT first.
   - Signed data the app trusts is verified on every load, not only on download, and refuses older versions.
   - A device check drives the real UI and the real system dialog (uiautomator), not a test hook.
-- Estimate vs actual: planned about 1 day; to be filled after CI and review.
+- Review: round 1 failed on one Major. The emulator check granted "install unknown apps" with
+  `appops set`, which did not take effect on API 35: the installer showed "isn't allowed to install unknown apps"
+  and the run stopped. The check now drives the real first-update flow (Settings, "Allow from this source", Back,
+  Update). Three Minors fixed: the process-wide updater held the first activity through an asset lambda; the
+  receiver started the confirm dialog itself, which Android blocks when the user left the app during the download;
+  and a signed rules file the parser cannot read could replace a working bundled copy (the parser's check now runs
+  before a download is kept). Rule: a device check takes the user's real path through system screens instead of
+  a shortcut that grants the permission; a singleton never captures an activity.
+- Also: each push cancelled the running emulator job (`cancel-in-progress`), so three runs never finished. Batch
+  fixes into one push while an emulator job runs.
+- Estimate vs actual: planned about 1 day; about 3 hours of agent time to review round 1.

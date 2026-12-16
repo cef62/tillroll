@@ -13,10 +13,9 @@ class InstallReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-            // The system's confirmation dialog. The user just tapped "install", so the app is in the foreground and
-            // may start it.
+            // The system's confirmation dialog: MainActivity starts it when it is in the foreground.
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
-                confirmIntent(intent)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                AppUpdater.current()?.pendingConfirm?.value = confirmIntent(intent)
             // The new version replaces this process; nothing to do.
             PackageInstaller.STATUS_SUCCESS -> Unit
             else ->

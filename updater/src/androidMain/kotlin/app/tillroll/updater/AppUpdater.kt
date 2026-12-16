@@ -26,6 +26,7 @@ class AppUpdater private constructor(
     private val context: Context,
     private val baseUrl: String,
     private val bundledRules: () -> ByteArray,
+    private val acceptRules: (String) -> Boolean,
 ) : AppUpdates {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val updateUrl = "${baseUrl}latest/download/update.json"
@@ -34,11 +35,19 @@ class AppUpdater private constructor(
 
     @Volatile private var found: UpdateFile? = null
 
-    val rules: RulesStore by lazy { RulesStore(File(context.filesDir, "rules"), bundledRules, ownPublicKeys(context)) }
+    val rules: RulesStore by lazy {
+        RulesStore(File(context.filesDir, "rules"), bundledRules, ownPublicKeys(context), acceptRules)
+    }
 
     override val appVersion: String = installedVersionName(context)
     override val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     private val rulesState = MutableStateFlow(0)
+
+    /**
+     * The system's confirmation dialog, waiting for the activity to start it. A broadcast receiver may not start an
+     * activity while the app is in the background (API 29+), so MainActivity starts it once resumed.
+     */
+    val pendingConfirm = MutableStateFlow<Intent?>(null)
     override val rulesVersion: StateFlow<Int> get() = rulesState
 
     init {
@@ -124,6 +133,7 @@ class AppUpdater private constructor(
 
     internal fun installFailed(message: String?) {
         Log.w(TAG, "install failed: $message")
+        pendingConfirm.value = null
         state.value = UpdateState.Failed(UpdateState.Reason.NotInstalled)
     }
 
@@ -146,13 +156,16 @@ class AppUpdater private constructor(
 
         @Volatile private var instance: AppUpdater? = null
 
+        /** [acceptRules]: the parsers' check of a rules file's full text (see [RulesStore]). */
         fun get(
             context: Context,
             baseUrl: String,
             bundledRules: () -> ByteArray,
+            acceptRules: (String) -> Boolean = { true },
         ): AppUpdater =
             instance ?: synchronized(this) {
-                instance ?: AppUpdater(context.applicationContext, baseUrl, bundledRules).also { instance = it }
+                instance
+                    ?: AppUpdater(context.applicationContext, baseUrl, bundledRules, acceptRules).also { instance = it }
             }
 
         internal fun current(): AppUpdater? = instance

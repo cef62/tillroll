@@ -55,12 +55,14 @@ object Rules {
 /**
  * The rules in use: the bundled copy, or a downloaded copy with a higher version whose signature checks against
  * [keys] (the app's own signing certificates). Signatures are checked on every load, not only on download, so a
- * file changed in app storage is ignored too.
+ * file changed in app storage is ignored too. [accepts] is the parsers' own check of the full text: a signed file
+ * they cannot read never replaces a working bundled copy.
  */
 class RulesStore(
     private val dir: File,
     private val bundled: () -> ByteArray,
     private val keys: List<PublicKey>,
+    private val accepts: (String) -> Boolean = { true },
 ) {
     private val data = File(dir, "rules.json")
     private val sig = File(dir, "rules.json.sig")
@@ -81,7 +83,7 @@ class RulesStore(
         signature: ByteArray,
     ): Result {
         if (!Rules.isSigned(bytes, signature, keys)) return Result.Rejected
-        val candidate = Rules.parse(bytes) ?: return Result.Rejected
+        val candidate = Rules.parse(bytes)?.takeIf { accepts(it.text) } ?: return Result.Rejected
         if (candidate.version <= current().version) return Result.NotNewer
         dir.mkdirs()
         // Each file is replaced atomically by rename. A crash between the two renames leaves a pair whose
@@ -94,7 +96,8 @@ class RulesStore(
     private fun downloaded(): Rules.Loaded? {
         if (!data.isFile || !sig.isFile) return null
         val bytes = data.readBytes()
-        return if (Rules.isSigned(bytes, sig.readBytes(), keys)) Rules.parse(bytes) else null
+        if (!Rules.isSigned(bytes, sig.readBytes(), keys)) return null
+        return Rules.parse(bytes)?.takeIf { accepts(it.text) }
     }
 
     private fun replace(

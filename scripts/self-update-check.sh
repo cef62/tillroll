@@ -101,8 +101,6 @@ adb root >/dev/null
 adb wait-for-device
 adb uninstall "$pkg" >/dev/null 2>&1 || true
 adb install "$old" >/dev/null || fail "old APK does not install"
-# What the user grants on the "Install unknown apps" screen the first time.
-adb shell appops set "$pkg" REQUEST_INSTALL_PACKAGES allow
 data="/data/data/$pkg/files/self-update-check"
 token="$(date +%s)-$RANDOM"
 owner=$(dev stat -c %u "/data/data/$pkg")
@@ -128,8 +126,18 @@ tap "App updates"
 wait_for "Version $version is ready" >/dev/null
 wait_for "Version 2" exact >/dev/null
 tap "App updates"
-# The system installer asks to confirm the update.
-tap Update exact 60
+# First update: Android asks the user to allow installs from Tillroll ("Install unknown apps"), then to confirm.
+for _ in $(seq 1 60); do
+  screen=$(dump)
+  find_node Update exact <<<"$screen" >/dev/null && break
+  if find_node "install unknown apps" <<<"$screen" >/dev/null; then
+    tap Settings exact
+    tap "Allow from this source"
+    adb shell input keyevent KEYCODE_BACK
+  fi
+  sleep 1
+done
+tap Update exact 30
 for _ in $(seq 1 60); do
   [ "$(info versionCode)" != "$from" ] && break
   sleep 1

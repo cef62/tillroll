@@ -35,11 +35,15 @@ blocks installs from unknown sources.
 - The APK downloads to the cache, capped at the declared size, hashed while streaming; a mismatch deletes it. Then
   its package name, versionCode (equal to the file's and higher than installed) and signing certificates (equal to
   the installed app's) are checked. Only then a `PackageInstaller` session hands it to the system, which asks the
-  user to confirm. The APK is deleted after the hand-off and at every start.
+  user to confirm. The APK is deleted after the hand-off and at every start. The session's confirmation intent is
+  started by `MainActivity` once it is resumed, never by the broadcast receiver: Android blocks activity starts
+  from the background (API 29+), so a user who leaves during the download still sees the dialog on return. The
+  first update also walks the user through the system's "Install unknown apps" switch for Tillroll.
 - The releases URL is a build property (`-Ptillroll.updateBaseUrl`). Only a build pointed at an `http://` URL (the
   emulator check's local server) allows cleartext traffic.
 - `.github/workflows/self-update.yml` builds N and N+1 with a throwaway key against a local server and, on an API 35
-  emulator, drives the real UI: a bad hash is refused, then the update installs through the system dialog, keeps
+  emulator, drives the real UI: a bad hash is refused, then the update installs through the "Install unknown apps"
+  switch and the system dialog, keeps
   app data and `firstInstallTime`, and starts (`scripts/self-update-check.sh`).
 
 ## Consequences

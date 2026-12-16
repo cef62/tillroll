@@ -84,6 +84,19 @@ class RulesTest {
     }
 
     @Test
+    fun signedFileTheParsersRejectIsNotUsed() {
+        var parserOk = false
+        val picky = RulesStore(dir, { bundled }, listOf(key.public)) { parserOk }
+        val v2 = rules(version = 2)
+        assertEquals(RulesStore.Result.Rejected, picky.install(v2, sign(v2)))
+        parserOk = true
+        assertEquals(RulesStore.Result.Installed, picky.install(v2, sign(v2)))
+        // A later parser that no longer reads the stored file falls back to the bundled copy.
+        parserOk = false
+        assertEquals(1, picky.current().version)
+    }
+
+    @Test
     fun parseNeedsFormatAndPositiveVersion() {
         assertNull(Rules.parse("[]".encodeToByteArray()))
         assertNull(Rules.parse("""{"format":1}""".encodeToByteArray()))

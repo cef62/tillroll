@@ -28,7 +28,10 @@ and the release key lives in GitHub secrets (ADR 0070).
 - The app fetches `releases/download/rules/rules.json` and `.sig` during each update check. It keeps a download only
   when the signature checks against one of its own signing certificates, the format is one it knows, and the version
   is higher than the rules in use. Signatures are checked again on every load. The rules in use are the newer of the
-  bundled copy and the valid download (`RulesStore.current()`).
+  bundled copy and the valid download (`RulesStore.current()`). The parsers pass their own check of the full text
+  (`AppUpdater.get(…, acceptRules)`): a signed file they cannot read is refused on download and ignored on load, so
+  it never replaces a working bundled copy. Lane 2A wires its parser in and reads rules only through
+  `AppUpdater.rules.current()` once both steps are merged (step 2Z at the latest).
 
 ## Consequences
 
