@@ -3,6 +3,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -38,6 +39,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Screenshot, navigation and accessibility tests run on the JVM with Robolectric (ADR 0061).
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -47,4 +53,13 @@ dependencies {
     debugImplementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.mlkit.text.recognition)
     debugImplementation(libs.mlkit.document.scanner)
+
+    // UI tests live in src/testDebug: the Compose test activity comes from the debug-only test manifest.
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.accessibility.check)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 }
