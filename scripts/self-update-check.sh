@@ -22,7 +22,12 @@ fail() {
   exit 1
 }
 dev() { adb shell "$@" | tr -d '\r'; }
-info() { dev dumpsys package "$pkg" | grep -m1 -E "^ *$1=" | sed -E "s/^ *$1=//; s/ .*//"; }
+# Captured first: with pipefail, grep -m1 closing a pipe early kills dumpsys with SIGPIPE (exit 141).
+info() {
+  local out
+  out=$(dev dumpsys package "$pkg")
+  grep -m1 -E "^ *$1=" <<<"$out" | sed -E "s/^ *$1=//; s/ .*//" || true
+}
 
 # The fake release server: the same paths as https://github.com/cef62/tillroll/releases/.
 srv=$(mktemp -d)
@@ -49,7 +54,7 @@ update_file() {
 aapt2_dump_code() {
   local aapt2
   aapt2=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2
-  "$aapt2" dump badging "$1" | sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p" | head -1
+  "$aapt2" dump badging "$1" | sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p"
 }
 
 # UI driving through uiautomator: Compose exposes its text to accessibility, so the dump shows it.
@@ -110,7 +115,7 @@ open_settings() {
     echo "launch attempt: ${out:-no answer}" >&2
     sleep 5
   done
-  [[ $out == *"Status: ok"* ]] || { adb shell dumpsys activity activities | head -40 >&2; fail "$pkg did not start"; }
+  [[ $out == *"Status: ok"* ]] || { adb shell dumpsys activity activities >&2 || true; fail "$pkg did not start"; }
   tap Settings exact
   wait_for "App updates" >/dev/null
 }
