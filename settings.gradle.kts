@@ -16,4 +16,4 @@ dependencyResolutionManagement {
     }
 }
 
-include(":shared", ":androidApp", ":spikes:storage")
+include(":shared", ":data", ":androidApp")

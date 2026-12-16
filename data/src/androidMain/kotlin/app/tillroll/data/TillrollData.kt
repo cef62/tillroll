@@ -1,0 +1,84 @@
+package app.tillroll.data
+
+import android.content.Context
+import androidx.room3.Room
+import app.tillroll.shared.domain.AccountRepository
+import app.tillroll.shared.domain.AttachmentRepository
+import app.tillroll.shared.domain.BudgetRepository
+import app.tillroll.shared.domain.CategoryRepository
+import app.tillroll.shared.domain.ExpenseRepository
+import net.zetetic.database.sqlcipher.driver.SQLCipherDriver
+import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
+
+/** The encrypted store (ADR 0040, 0052): one per process, opened with [open]. */
+class TillrollData private constructor(
+    private val db: TillrollDb,
+    vault: AttachmentVault,
+) : AutoCloseable {
+    val expenses: ExpenseRepository = RoomExpenseRepository(db, vault)
+    val attachments: AttachmentRepository = RoomAttachmentRepository(db, vault)
+    val categories: CategoryRepository = RoomCategoryRepository(db)
+    val accounts: AccountRepository = RoomAccountRepository(db)
+    val budgets: BudgetRepository = RoomBudgetRepository(db)
+
+    override fun close() = db.close()
+
+    sealed interface Opened {
+        class Ready(
+            val data: TillrollData,
+        ) : Opened
+
+        /**
+         * A database exists but its key is gone or does not open it (factory reset of the Keystore, cleared
+         * `no_backup`, a vendor bug). Nothing was changed or deleted: the app must say so and offer an import from
+         * the export, never start empty over the old file (ADR 0040).
+         */
+        class KeyLost(
+            val reason: String,
+        ) : Opened
+    }
+
+    companion object {
+        const val DB_NAME = "tillroll.db"
+
+        private var sqlcipherLoaded = false
+
+        /** SQLCipher's native library must be loaded once per process before any database call. */
+        @Synchronized
+        private fun loadSqlCipher() {
+            if (!sqlcipherLoaded) System.loadLibrary("sqlcipher")
+            sqlcipherLoaded = true
+        }
+
+        /** Opens the store, creating the key and the database on first run. [name] is for tests. */
+        suspend fun open(
+            context: Context,
+            name: String = DB_NAME,
+        ): Opened {
+            val app = context.applicationContext
+            val file = app.getDatabasePath(name)
+            val key = DataKey.load(app, create = !file.exists()) ?: return Opened.KeyLost("data key missing")
+            loadSqlCipher()
+            file.parentFile?.mkdirs()
+            val db =
+                Room
+                    .databaseBuilder<TillrollDb>(app, file.absolutePath)
+                    .setDriver(SQLCipherDriver(key.dbPassphrase, null, null))
+                    .build()
+            // Room opens lazily: read once now so a wrong key shows here, not in the first screen's query.
+            try {
+                db.expenses().count()
+            } catch (e: CancellationException) {
+                db.close()
+                throw e
+            } catch (e: Exception) {
+                // SQLCipher reports a wrong key as "file is not a database"; any open failure lands here.
+                db.close()
+                return Opened.KeyLost("database does not open: ${e.message}")
+            }
+            val vault = AttachmentVault(File(app.noBackupFilesDir, "attachments").apply { mkdirs() }, key.fileKey)
+            return Opened.Ready(TillrollData(db, vault))
+        }
+    }
+}
