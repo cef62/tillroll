@@ -78,6 +78,15 @@ class ExportJsonTest {
         assertEquals("2024/02/exp-policy.json", ExportFormat.path(ExpenseFile(1, policy, listOf(policyPdf))))
     }
 
+    @Test
+    fun everyDateAndInstantHasAFourDigitYear() {
+        // Review round 1, m1: the app must never write a file its own schema refuses.
+        assertFails { foreign.copy(returnBy = kotlinx.datetime.LocalDate(10000, 1, 1)) }
+        assertFails { foreign.copy(warrantyUntil = kotlinx.datetime.LocalDate(1899, 12, 31)) }
+        assertFails { foreign.copy(updatedAt = kotlin.time.Instant.parse("+10000-01-01T00:00:00Z")) }
+        assertFails { receiptPhoto.copy(addedAt = kotlin.time.Instant.parse("1899-12-31T23:59:59Z")) }
+    }
+
     private fun decodeFails(text: String) =
         assertFails(text) { json.decodeFromString(ExpenseFile.serializer(), text) }.also {
             assertTrue(it is SerializationException || it is IllegalArgumentException, "$it")

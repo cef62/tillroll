@@ -1,6 +1,7 @@
 package app.tillroll.shared.domain
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -16,6 +17,12 @@ interface ExpenseRepository {
     fun observeDrafts(): Flow<List<Expense>>
 
     suspend fun get(id: ExpenseId): Expense?
+
+    /** Every expense, for export and import checks (step 2E). */
+    suspend fun all(): List<Expense>
+
+    /** Expenses whose return-by or warranty date is on or after [from], for reminders (step 2F). */
+    suspend fun withReminderFrom(from: LocalDate): List<Expense>
 
     suspend fun findBySourceRef(
         source: Source,
@@ -39,7 +46,10 @@ interface ExpenseRepository {
 interface AttachmentRepository {
     suspend fun list(expenseId: ExpenseId): List<Attachment>
 
-    /** Stores [bytes] encrypted. Fails if their size or SHA-256 differ from [attachment] or the expense is missing. */
+    /**
+     * Stores [bytes] encrypted. Fails, changing nothing, if their size or SHA-256 differ from [attachment], the
+     * expense is missing, or an attachment with this id exists.
+     */
     suspend fun add(
         attachment: Attachment,
         bytes: ByteArray,

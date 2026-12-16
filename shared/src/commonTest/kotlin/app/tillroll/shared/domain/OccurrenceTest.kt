@@ -50,6 +50,14 @@ class OccurrenceTest {
     }
 
     @Test
+    fun aPrintedTimeOnASkippedDayKeepsTheDateWithoutAnInstant() {
+        // Samoa skipped 30 December 2011 (review round 1, m3).
+        val o = Occurrence.of(LocalDate(2011, 12, 30), LocalTime(12, 0), TimeZone.of("Pacific/Apia"))
+        assertEquals(LocalDate(2011, 12, 30), o.date)
+        assertNull(o.at)
+    }
+
+    @Test
     fun theSameInstantLandsOnDifferentDatesByZone() {
         val at = Instant.parse("2026-06-30T23:30:00Z")
         assertEquals(LocalDate(2026, 7, 1), Occurrence.of(at, rome).date)
@@ -68,6 +76,7 @@ class OccurrenceTest {
         }
         assertFailsWith<IllegalArgumentException> { Occurrence(LocalDate(1899, 12, 31), null, rome) }
         assertFailsWith<IllegalArgumentException> { Occurrence(LocalDate(10000, 1, 1), null, rome) }
+        assertFailsWith<IllegalArgumentException> { Occurrence.of(Instant.parse("1899-12-31T12:00:00Z"), rome) }
     }
 
     @Test

@@ -55,6 +55,8 @@ data class Expense(
             "converted amount must be in another currency than $amount"
         }
         require(sourceRef == null || sourceRef.isNotBlank()) { "blank sourceRef" }
+        returnBy?.let(::requireYear)
+        warrantyUntil?.let(::requireYear)
         requireMillis(createdAt)
         requireMillis(updatedAt)
         require(updatedAt >= createdAt) { "updatedAt $updatedAt before createdAt $createdAt" }

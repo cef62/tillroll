@@ -257,6 +257,30 @@ class TillrollDataTest {
         }
 
     @Test
+    fun addingAnExistingAttachmentAgainFailsAndKeepsTheFirst(): Unit =
+        runBlocking {
+            // Review round 1, C1: the failed second add used to delete the first attachment's file.
+            data.expenses.upsert(expense("exp-1"))
+            data.attachments.add(attachment("att-1", "exp-1"), bytes)
+            assertFails { data.attachments.add(attachment("att-1", "exp-1"), bytes) }
+            assertContentEquals(bytes, data.attachments.read(AttachmentId("att-1")))
+        }
+
+    @Test
+    fun allAndReminderQueriesCoverEveryMonth(): Unit =
+        runBlocking {
+            // Review round 1, M1: export and reminders need more than one month at a time.
+            val old = expense("exp-old", occurrence = Occurrence.of(LocalDate(2024, 2, 29), null, rome))
+            val warranty = expense("exp-w").copy(warrantyUntil = LocalDate(2028, 12, 31))
+            val returnBy = expense("exp-r").copy(returnBy = LocalDate(2027, 1, 14))
+            val expired = expense("exp-x").copy(returnBy = LocalDate(2026, 1, 1))
+            listOf(old, warranty, returnBy, expired).forEach { data.expenses.upsert(it) }
+            assertEquals(setOf(old, warranty, returnBy, expired), data.expenses.all().toSet())
+            assertEquals(setOf(warranty, returnBy), data.expenses.withReminderFrom(LocalDate(2027, 1, 14)).toSet())
+            assertEquals(setOf(warranty), data.expenses.withReminderFrom(LocalDate(2027, 1, 15)).toSet())
+        }
+
+    @Test
     fun oneBudgetPerCategoryAndCurrency(): Unit =
         runBlocking {
             val overall = Budget(BudgetId("bud-1"), null, Money(500_00, EUR))
@@ -302,5 +326,19 @@ class TillrollDataTest {
             assertIs<TillrollData.Opened.KeyLost>(TillrollData.open(context, name))
             context.deleteDatabase(name)
             data = open() // a fresh install makes a new key
+        }
+
+    @Test
+    fun aCorruptKeyBlobIsReportedNotThrown(): Unit =
+        runBlocking {
+            // Review round 1, M2: an unwrap failure crashed open() on every start.
+            data.close()
+            val blob = File(context.noBackupFilesDir, "datakey-v1.bin")
+            blob.appendBytes(byteArrayOf(1))
+            assertIs<TillrollData.Opened.KeyLost>(TillrollData.open(context, name))
+            // With no database there is nothing to lose: a new key replaces the broken one.
+            context.deleteDatabase(name)
+            data = open()
+            data.expenses.upsert(expense("exp-1"))
         }
 }

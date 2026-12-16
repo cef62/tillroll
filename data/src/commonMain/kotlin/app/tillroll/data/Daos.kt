@@ -40,6 +40,13 @@ abstract class ExpenseDao {
         to: Long,
     ): List<ExpenseEntity>
 
+    @Query("SELECT * FROM expense $NEWEST_FIRST")
+    abstract suspend fun all(): List<ExpenseEntity>
+
+    // ISO dates compare as text.
+    @Query("SELECT * FROM expense WHERE returnBy >= :from OR warrantyUntil >= :from $NEWEST_FIRST")
+    abstract suspend fun withReminderFrom(from: String): List<ExpenseEntity>
+
     @Query("SELECT count(*) FROM expense")
     abstract suspend fun count(): Int
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/cef62/tillroll/docs/export/export-v1.schema.json",
   "title": "Tillroll export, version 1",
-  "description": "Every JSON file of a Tillroll export folder (ADR 0051): YYYY/MM/<expense id>.json is an expense file; categories.json, accounts.json and budgets.json sit at the root. Attachments are YYYY/MM/<expense id>.<attachment id>.<ext>. Every key is always written; absent values are null.",
+  "description": "Every JSON file of a Tillroll export folder (ADR 0051): YYYY/MM/<expense id>.json is an expense file; categories.json, accounts.json and budgets.json sit at the root. Attachments are YYYY/MM/<expense id>.<attachment id>.<ext>. Every key is always written; absent values are null. Rules the schema cannot express, which the app also enforces: zone is a valid IANA time zone id; occurrence.at falls on occurrence.date in zone; converted is in another currency than amount; updatedAt is not before createdAt; years are 1900-9999; attachments belong to the file's expense, with unique ids.",
   "oneOf": [
     { "$ref": "#/$defs/expenseFile" },
     { "$ref": "#/$defs/categoriesFile" },
@@ -11,6 +11,7 @@
   ],
   "$defs": {
     "version": { "const": 1 },
+    "nonBlank": { "type": "string", "pattern": "\\S" },
     "id": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,64}$" },
     "currency": { "enum": ["EUR", "USD"] },
     "money": {
@@ -59,7 +60,7 @@
         "categoryId": { "$ref": "#/$defs/nullableId" },
         "accountId": { "$ref": "#/$defs/nullableId" },
         "source": { "enum": ["MANUAL", "SCAN", "GOOGLE_PAY"] },
-        "sourceRef": { "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
+        "sourceRef": { "oneOf": [{ "$ref": "#/$defs/nonBlank" }, { "type": "null" }] },
         "status": { "enum": ["DRAFT", "CONFIRMED"] },
         "note": { "type": "string" },
         "reimbursement": {
@@ -102,7 +103,7 @@
       "required": ["id", "name", "color", "archived"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string", "minLength": 1 },
+        "name": { "$ref": "#/$defs/nonBlank" },
         "color": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 4294967295 }, { "type": "null" }], "description": "ARGB." },
         "archived": { "type": "boolean" }
       }
@@ -113,10 +114,10 @@
       "required": ["id", "name", "kind", "currency", "walletLabel", "archived"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string", "minLength": 1 },
+        "name": { "$ref": "#/$defs/nonBlank" },
         "kind": { "enum": ["CARD", "CASH", "BANK", "OTHER"] },
         "currency": { "$ref": "#/$defs/currency" },
-        "walletLabel": { "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
+        "walletLabel": { "oneOf": [{ "$ref": "#/$defs/nonBlank" }, { "type": "null" }] },
         "archived": { "type": "boolean" }
       }
     },
@@ -127,7 +128,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "categoryId": { "$ref": "#/$defs/nullableId", "description": "null is a limit on all spending in that currency." },
-        "monthlyLimit": { "$ref": "#/$defs/money" }
+        "monthlyLimit": { "$ref": "#/$defs/money", "properties": { "minor": { "minimum": 1 } } }
       }
     },
     "expenseFile": {

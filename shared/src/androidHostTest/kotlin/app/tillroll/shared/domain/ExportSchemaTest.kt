@@ -69,5 +69,16 @@ class ExportSchemaTest {
             assertTrue(from in expense, from)
             assertTrue(errors(expense.replace(from, to)).isNotEmpty(), "schema accepts $to")
         }
+        // Review round 1, m2: blank strings and non-positive limits.
+        for ((file, from, to) in listOf(
+            Triple(files[2], """"sourceRef": "${walletDraft.sourceRef}"""", """"sourceRef": "  """"),
+            Triple(files[3], """"name": "${groceries.name}"""", """"name": " \n""""),
+            Triple(files[4], """"walletLabel": "${card.walletLabel}"""", """"walletLabel": " """"),
+            Triple(files[5], """"minor": 40000""", """"minor": -5"""),
+            Triple(files[5], """"minor": 40000""", """"minor": 0"""),
+        )) {
+            assertTrue(from in file, from)
+            assertTrue(errors(file.replace(from, to)).isNotEmpty(), "schema accepts $to")
+        }
     }
 }

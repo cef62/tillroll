@@ -58,7 +58,18 @@ class TillrollData private constructor(
         ): Opened {
             val app = context.applicationContext
             val file = app.getDatabasePath(name)
-            val key = DataKey.load(app, create = !file.exists()) ?: return Opened.KeyLost("data key missing")
+            val key =
+                try {
+                    DataKey.load(app, create = !file.exists()) ?: return Opened.KeyLost("data key missing")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The blob does not unwrap (corrupt file, Keystore bug). With a database this is a lost key;
+                    // without one there is nothing to lose, so start over with a new key.
+                    if (file.exists()) return Opened.KeyLost("data key unreadable: ${e.message}")
+                    DataKey.destroy(app)
+                    checkNotNull(DataKey.load(app, create = true))
+                }
             loadSqlCipher()
             file.parentFile?.mkdirs()
             val db =

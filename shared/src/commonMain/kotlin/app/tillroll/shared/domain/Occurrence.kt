@@ -27,7 +27,7 @@ data class Occurrence(
     @Serializable(with = TimeZoneSerializer::class) val zone: TimeZone,
 ) {
     init {
-        require(date.year in 1900..9999) { "date out of range: $date" }
+        requireYear(date)
         if (at != null) {
             requireMillis(at)
             val local = at.toLocalDateTime(zone).date
@@ -46,13 +46,17 @@ data class Occurrence(
 
         /**
          * A printed date with an optional printed time. A time inside a daylight-saving gap moves forward by the
-         * gap; in the repeated autumn hour the earlier instant is taken.
+         * gap; in the repeated autumn hour the earlier instant is taken. If the zone skipped the printed date
+         * (Samoa, 30 December 2011) the instant is dropped and the printed date kept.
          */
         fun of(
             date: LocalDate,
             time: LocalTime?,
             zone: TimeZone,
-        ) = Occurrence(date, time?.let { date.atTime(it).toInstant(zone) }, zone)
+        ): Occurrence {
+            val at = time?.let { date.atTime(it).toInstant(zone) }
+            return Occurrence(date, at?.takeIf { it.toLocalDateTime(zone).date == date }, zone)
+        }
     }
 }
 
@@ -60,8 +64,16 @@ data class Occurrence(
  * Instants are stored to the millisecond (database and export), so the domain refuses finer ones instead of
  * silently changing them on a round trip. Use [toMillis] on a clock reading.
  */
-internal fun requireMillis(instant: Instant) =
+internal fun requireMillis(instant: Instant) {
     require(instant.nanosecondsOfSecond % 1_000_000 == 0) { "$instant is finer than a millisecond" }
+    require(instant in MIN_INSTANT..MAX_INSTANT) { "instant out of range: $instant" }
+}
+
+// Four-digit years only: export folders are `YYYY` and the JSON Schema's date patterns have four digits.
+private val MIN_INSTANT = Instant.parse("1900-01-01T00:00:00Z")
+private val MAX_INSTANT = Instant.parse("9999-12-31T23:59:59.999Z")
+
+internal fun requireYear(date: LocalDate) = require(date.year in 1900..9999) { "date out of range: $date" }
 
 /** Drops sub-millisecond digits, e.g. `Clock.System.now().toMillis()`. */
 fun Instant.toMillis(): Instant = Instant.fromEpochMilliseconds(toEpochMilliseconds())

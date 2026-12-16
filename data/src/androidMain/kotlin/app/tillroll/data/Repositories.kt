@@ -20,6 +20,7 @@ import app.tillroll.shared.domain.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.plusMonth
 import java.security.MessageDigest
@@ -40,6 +41,10 @@ internal class RoomExpenseRepository(
     override fun observeDrafts() = dao.observeDrafts().map { rows -> rows.map { it.toDomain() } }
 
     override suspend fun get(id: ExpenseId) = dao.get(id.value)?.toDomain()
+
+    override suspend fun all() = dao.all().map { it.toDomain() }
+
+    override suspend fun withReminderFrom(from: LocalDate) = dao.withReminderFrom(from.toString()).map { it.toDomain() }
 
     override suspend fun findBySourceRef(
         source: Source,
@@ -87,6 +92,9 @@ internal class RoomAttachmentRepository(
         require(bytes.size.toLong() == attachment.sizeBytes) { "size ${bytes.size} != ${attachment.sizeBytes}" }
         require(sha256(bytes) == attachment.sha256) { "SHA-256 does not match the bytes" }
         val id = attachment.id.value
+        // Checked before the file is touched: overwriting and then removing it would destroy the existing one.
+        // ponytail: two concurrent adds of one id can still race; ids are random UUIDs, so only a bug repeats one.
+        require(dao.get(id) == null) { "attachment $id exists" }
         withContext(Dispatchers.IO) { vault.put(id, bytes) }
         try {
             dao.insert(attachment.toEntity())
