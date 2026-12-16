@@ -111,13 +111,16 @@ internal class RoomAttachmentRepository(
         }
     }
 
-    override suspend fun read(id: AttachmentId): ByteArray? {
-        val row = dao.get(id.value) ?: return null
-        val bytes =
-            withContext(Dispatchers.IO) { checkNotNull(vault.get(row.id)) { "file of attachment $id is missing" } }
-        check(sha256(bytes) == row.sha256) { "attachment $id does not match its SHA-256" }
-        return bytes
-    }
+    // Under the lock too, so a concurrent delete gives null rather than "file missing". ponytail: reads queue behind
+    // each other; fine for a few receipts at a time, use a read-write lock if a gallery ever loads many at once.
+    override suspend fun read(id: AttachmentId): ByteArray? =
+        files.withLock {
+            val row = dao.get(id.value) ?: return@withLock null
+            val bytes =
+                withContext(Dispatchers.IO) { checkNotNull(vault.get(row.id)) { "file of attachment $id is missing" } }
+            check(sha256(bytes) == row.sha256) { "attachment $id does not match its SHA-256" }
+            bytes
+        }
 
     override suspend fun delete(id: AttachmentId) =
         files.withLock {
