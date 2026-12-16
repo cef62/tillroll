@@ -107,6 +107,8 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":shared"))
+    // Step 2C screens: tested here until the app shell wires them in (step 2Z).
+    testImplementation(project(":spending"))
     implementation(libs.androidx.activity.compose)
     // Spike 1B scan screen (src/debug): not in release builds.
     debugImplementation(libs.kotlinx.serialization.json)
