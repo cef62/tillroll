@@ -1,7 +1,9 @@
 package app.tillroll.android
 
 import android.content.Context
+import android.util.Log
 import app.tillroll.data.TillrollData
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,8 +18,15 @@ object AppData {
     private val lock = Mutex()
     private var ready: TillrollData? = null
 
-    /** For writes that must finish even when the component that started them is gone (a listener unbound). */
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /**
+     * For writes that must finish even when the component that started them is gone (a listener unbound). A failure
+     * (a full disk) is logged instead of crashing the process, which would also stop the listener.
+     */
+    val scope =
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.IO +
+                CoroutineExceptionHandler { _, e -> Log.e("Tillroll", "background work failed", e) },
+        )
 
     suspend fun open(context: Context): TillrollData.Opened =
         lock.withLock {

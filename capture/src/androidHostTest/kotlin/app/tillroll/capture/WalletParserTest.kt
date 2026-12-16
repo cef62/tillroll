@@ -73,6 +73,10 @@ class WalletParserTest {
             // Amount only in the title.
             Triple("€12.34 at Shop", "Visa •••• 1234", pay(1234, EUR, "Shop")),
             Triple("€12.34 at Shop", null, pay(1234, EUR, "Shop")),
+            // 2A review round 1 (R1-m1): an amount after the merchant in the title; the text is the card, not the shop.
+            Triple("Shop €12.34", "Visa •••• 1234", pay(1234, EUR, "Shop")),
+            Triple("Shop €12.34", null, pay(1234, EUR, "Shop")),
+            Triple("Parking 2€/h", "Visa •••• 1234", pay(200, EUR, "Parking")),
             // 2A: a text wrapped over two lines still reads.
             Triple("PIZZERIA CORSO", "€33.50 with\ncredito blu", pay(3350, EUR, "PIZZERIA CORSO", "credito blu")),
         )
@@ -106,5 +110,13 @@ class WalletParserTest {
         // An unknown currency.
         assertFailsWith<IllegalArgumentException> { WalletRules.parse(ok.replace("\"USD\"}", "\"GBP\"}")) }
         assertFailsWith<IllegalArgumentException> { WalletRules.parse("""{"format":1,"version":1,"wallet":{}}""") }
+        // Review R1-m2: text that looks like a group but compiles to none (escaped paren, character class).
+        assertFailsWith<IllegalArgumentException> { WalletRules.parse(ok.replace(AMOUNT_TEXT, ESCAPED)) }
+        assertFailsWith<IllegalArgumentException> { WalletRules.parse(ok.replace(AMOUNT_TEXT, IN_CLASS)) }
     }
 }
+
+// The amount-in-text template's text in rules.json, and two look-alikes that define no group (JSON-escaped).
+private const val AMOUNT_TEXT = "\"text\": \"(?<amount>.+)\"}"
+private const val ESCAPED = "\"text\": \"\\\\(?<amount>.+\"}"
+private const val IN_CLASS = "\"text\": \"[(?<amount>)]*.+\"}"

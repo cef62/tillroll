@@ -39,11 +39,13 @@ data class WalletRules(
         require(currencies.keys.none { it.any(Char::isDigit) }) { "a currency token cannot contain digits" }
         require(templates.isNotEmpty()) { "no templates" }
         templates.forEach { t ->
-            // Compiles both now, so a broken file fails at load time, not on the first payment.
-            val groups = groupNames(t.titleRegex.pattern) + groupNames(t.textRegex.pattern)
-            require(
-                "amount" in groups && "merchant" in groups,
-            ) { "template ${t.name} needs amount and merchant groups" }
+            // Compiles both now, so a broken file fails at load time, not on the first payment. Groups are checked on
+            // the compiled patterns: a text scan is fooled by an escaped paren or a character class (review R1-m2).
+            listOf("amount", "merchant").forEach { name ->
+                require(hasGroup(t.titleRegex, name) || hasGroup(t.textRegex, name)) {
+                    "template ${t.name} has no $name group"
+                }
+            }
         }
     }
 
@@ -72,11 +74,10 @@ data class WalletRules(
             return file.wallet
         }
 
-        private fun groupNames(pattern: String) =
-            Regex("""\(\?<([A-Za-z][A-Za-z0-9]*)>""")
-                .findAll(pattern)
-                .map {
-                    it.groupValues[1]
-                }.toSet()
+        // `(?:p)|` always matches "" through its empty branch; asking it for an undefined group throws.
+        private fun hasGroup(
+            regex: Regex,
+            name: String,
+        ) = runCatching { Regex("(?:${regex.pattern})|").matchEntire("")!!.groups[name] }.isSuccess
     }
 }

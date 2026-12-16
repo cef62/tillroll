@@ -34,7 +34,14 @@ class WalletListenerService : NotificationListenerService() {
         AppData.scope.launch { Capture.process(applicationContext, n) }
     }
 
-    private fun reads(sbn: StatusBarNotification) = Capture.reads(this, sbn.packageName, sbn.notification.channelId)
+    // A rules file that does not load must not crash the listener on every notification: log it and read nothing.
+    private fun reads(sbn: StatusBarNotification) =
+        try {
+            Capture.reads(this, sbn.packageName, sbn.notification.channelId)
+        } catch (e: Exception) {
+            CaptureLog.append(this, "rules-error", mapOf("error" to e.toString()))
+            false
+        }
 
     private fun StatusBarNotification.toWallet(): WalletNotification {
         val extras = notification.extras

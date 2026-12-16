@@ -9,6 +9,7 @@
       {"name": "amount-with-card", "title": "(?<merchant>.*\\S.*)", "text": "(?<amount>.+?) (?:with|con) (?<card>.+)"},
       {"name": "amount-in-text", "title": "(?<merchant>.*\\S.*)", "text": "(?<amount>.+)"},
       {"name": "amount-at-merchant-in-title", "title": "(?<amount>.+?) (?:at|presso) (?<merchant>.+)", "text": ".*"},
+      {"name": "merchant-then-amount-in-title", "title": "(?<merchant>.*\\S.*?) (?<amount>\\S*\\d\\S*)", "text": ".*"},
       {"name": "amount-in-title", "title": "(?<amount>.+)", "text": "(?:at |presso )?(?<merchant>.*\\S.*)"}
     ]
   }

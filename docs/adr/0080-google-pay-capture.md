@@ -63,6 +63,8 @@ Step 3B owns the signed, refreshable copy of the rules file.
 - A format change is fixed by editing `rules/rules.json`; until 3B lands, that still needs a release.
 - A Wallet notification no template reads is not captured: it shows only in `capture-log.jsonl`. The in-app warning
   when Wallet was used but nothing was captured (ADR 0005) is not built yet.
+- If Wallet ever re-posts one payment's notification (same key, new post time), it makes a second draft. The 1A log
+  shows one notification per payment; the 7-day trial watches for doubles (review R1-m3, deferred).
 - The amount reading assumes 2 minor digits; a currency with another number of digits needs a code change.
 - Debug builds hold `POST_NOTIFICATIONS` for the device test.
 - If step 2D makes the store open only after the user unlocks the app, the listener cannot write in the background:
