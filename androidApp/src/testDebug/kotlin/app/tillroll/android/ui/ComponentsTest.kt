@@ -1,15 +1,21 @@
 package app.tillroll.android.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import app.tillroll.shared.ui.components.AmountText
+import app.tillroll.shared.ui.components.EmptyState
 import app.tillroll.shared.ui.components.ExpenseRow
 import app.tillroll.shared.ui.components.NavigationRow
 import app.tillroll.shared.ui.components.SectionHeader
@@ -34,6 +40,19 @@ class ComponentsTest {
 
     @Test
     fun dark() = gallery(dark = true)
+
+    @Test
+    fun emptyStateScrollsWhenItDoesNotFit() {
+        val body = "The last line of an explanation too long for a short landscape window."
+        compose.setContent {
+            TillrollTheme {
+                Box(
+                    Modifier.size(width = 300.dp, height = 120.dp),
+                ) { EmptyState(TillrollIcons.Overview, "Title", body) }
+            }
+        }
+        compose.onNodeWithText(body).performScrollTo().assertIsDisplayed()
+    }
 
     private fun gallery(dark: Boolean) {
         compose.setContent {
