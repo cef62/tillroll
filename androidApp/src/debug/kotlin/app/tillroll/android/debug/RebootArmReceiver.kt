@@ -17,14 +17,16 @@ import app.tillroll.shared.domain.toMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * Debug builds only: arms the step 2F reboot check (ADR 0130, scripts/reminder-reboot-check.sh). Adds an expense
- * whose return date is today and queues a reminder check in 90 s. The script then reboots the device.
+ * whose return date is tomorrow and queues a reminder check in 90 s. The script then reboots the device.
  *
  * Armed in the real app, not from an instrumented test: the system force-stops a package when its instrumentation
  * ends, and a force-stopped app loses its jobs and gets no boot broadcast. Only the shell can send this broadcast
@@ -57,7 +59,8 @@ class RebootArmReceiver : BroadcastReceiver() {
                             status = ExpenseStatus.CONFIRMED,
                             note = "",
                             reimbursement = null,
-                            returnBy = Clock.System.todayIn(zone),
+                            // Tomorrow, inside the 3-day lead: still due if the check runs after midnight.
+                            returnBy = Clock.System.todayIn(zone).plus(1, DateTimeUnit.DAY),
                             warrantyUntil = null,
                             createdAt = now,
                             updatedAt = now,

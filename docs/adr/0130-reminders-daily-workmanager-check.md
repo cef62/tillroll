@@ -45,8 +45,10 @@ for tests with a fake clock and a reminder that fires after a reboot. Each Phase
 - The worker opens the store with `TillrollData.open` and only reads. When the store is not readable (`KeyLost`,
   `Unavailable`) it skips the day.
 - Notifications use channel `reminders`. `MainActivity` asks for `POST_NOTIFICATIONS` (Android 13+) on first start.
-  Tapping a reminder opens the app. The lock screen shows only "Return or warranty reminder", never the merchant
-  or date (`VISIBILITY_PRIVATE` with a public version).
+  Tapping a reminder opens the app. On a secure lock screen the reminder shows only "Return or warranty reminder"
+  (`VISIBILITY_PRIVATE` with a public version), unless the user chose to show all notification content there:
+  that system setting is the user's call, and hiding reminders entirely (`VISIBILITY_SECRET`) would make them easy
+  to miss.
 
 ## Consequences
 
