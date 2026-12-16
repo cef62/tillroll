@@ -27,15 +27,16 @@ opened the encrypted store yet (ADR 0052).
   and the ML Kit scanner in `androidMain`. ML Kit leaves `:androidApp`'s debug-only dependencies for `:scan`; the
   spike screen stays in debug builds for measuring the set and reads photos with ML Kit directly.
 - **Printed time.** The parser also reads the receipt's time (`ParsedReceipt.time`): on the date's line first, else
-  the first time anywhere; `HH:MM`, `HH:MM:SS`, `h:mm AM/PM`, and in Italy `15.32` next to the date or after `ORE`.
-  Lines with an expiry word are skipped. On the real set it finds a time on 22 of 26 receipts; the other four print
+  a line labelled `ORE`, `ORA` or `TIME`, else the first time anywhere; `HH:MM`, `HH:MM:SS`, `h:mm AM/PM`, and in
+  Italy `15.32` next to the date or after `ORE`. Lines with an expiry word or opening hours are skipped. On the real set it finds a time on 22 of 26 receipts; the other four print
   none or an impossible one (`18:63`).
 - **Matching** (`findPaymentFor`): same amount and currency, a Google Pay **draft**, whose instant is within
   **10 minutes** of the printed time in the phone's zone, bounds included. The nearest wins; a tie goes to the older
   payment. A receipt with no time is never linked: without an instant the rule cannot hold. Merchant names are not
   compared: Wallet's (`SumUp *Bar`) and the receipt's rarely agree.
 - **The form decides.** The match is recomputed whenever the amount, date or time changes, so the card always shows
-  the payment that will be linked; a switch on the card unlinks it.
+  the payment that will be linked; a switch on the card unlinks it. The saver checks the rule again against the
+  form as saved.
 - **Saving** (`ScanSaver`): linked, the draft becomes `CONFIRMED`, keeps its id, source, `sourceRef`, account and
   exact Wallet instant (ADR 0050), takes the form's shop name and gains the JPEG as a `RECEIPT` attachment. Not
   linked, a new `SCAN` expense, confirmed. Expense and attachment are stored together or not at all: the second step
@@ -48,9 +49,13 @@ opened the encrypted store yet (ADR 0052).
   data key, so it builds on this.
 - **Navigation.** `TillrollApp` takes the scan flow as a slot, filled by `:androidApp`, because `:scan` sits above
   `:shared`. The placeholder stays the default for the shell's own tests.
-- **Recreation.** `MainActivity` handles rotation, size, density, dark mode and keyboard changes itself
-  (`android:configChanges`), so the flow's state, which lives in the composition, survives them. Process death still
-  starts the scan over.
+- **Recreation.** `MainActivity` handles rotation, size, density and keyboard changes itself
+  (`android:configChanges`), so the flow's state, which lives in the composition, survives them. A dark-mode switch
+  still recreates the activity (`enableEdgeToEdge` sets the status bar icons only in `onCreate`), and so does process
+  death: both start the scan over.
+- **Form input.** Times are typed as `15:32`, `15.32` or `1532` (the number keyboard has no colon), minutes only.
+  Save stays enabled and does nothing on an invalid form, whose errors show under each field: a disabled button's
+  text fails the contrast check. The save itself is not cancellable, so Back cannot leave half of it.
 
 ## Consequences
 
