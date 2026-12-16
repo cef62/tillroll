@@ -275,17 +275,20 @@ class Backup(
                             folder.write(path, attachments.read(a.id) ?: continue)
                             written++
                             placed += a
-                        } else if (path in existing) {
-                            // Carried and damaged in place: kept as it is, import reports it.
-                            placed += a
                         } else {
-                            // Carried and not at its path (the expense moved month, or the file arrived late in
-                            // another month folder): copy it from wherever the folder has it. Not found: the entry
-                            // stays and nothing named like it is deleted.
+                            // Carried and not at its path with its size (the expense moved month, the file arrived
+                            // late in another month folder, an earlier copy was cut short): copy it from a file of
+                            // the right size anywhere in the folder. None: the entry stays, nothing is copied, and no
+                            // file named like it is deleted, since any of them may be the one still syncing.
                             val name = "/${e.id}.${a.id}.${a.extension}"
-                            val from = existing.keys.firstOrNull { it.endsWith(name) && ATTACHMENT_FILE.matches(it) }
+                            val from =
+                                existing.entries
+                                    .firstOrNull { (p, size) ->
+                                        size == a.sizeBytes && p.endsWith(name) &&
+                                            ATTACHMENT_FILE.matches(p)
+                                    }?.key
                             val bytes = from?.let(folder::read)
-                            if (bytes != null) {
+                            if (bytes != null && bytes.size.toLong() == a.sizeBytes) {
                                 folder.write(path, bytes)
                                 placed += a
                             }

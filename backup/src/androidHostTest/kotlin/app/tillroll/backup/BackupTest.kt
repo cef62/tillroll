@@ -503,7 +503,7 @@ class BackupReviewTest {
         }
 
     @Test
-    fun aDamagedCarriedAttachmentMovesWithItsExpense(): Unit =
+    fun aDamagedCarriedAttachmentIsNeitherMovedNorDeleted(): Unit =
         runBlocking {
             val old = FakeStore()
             old.expenseRepo.upsert(exp("e1"))
@@ -518,13 +518,13 @@ class BackupReviewTest {
             restored.backup.export(folder)
 
             assertEquals(
-                setOf("2026/11/e1.json", "2026/11/e1.a1.jpg"),
+                setOf("2026/11/e1.json", "2026/12/e1.a1.jpg"),
                 folder.files.keys
                     .filter { it.contains('/') }
                     .toSet(),
             )
             assertTrue("a1" in folder.text("2026/11/e1.json"))
-            // Still reported on import, so the user can put the right file back.
+            // The damaged file may still be syncing: it stays, and import reports the photo as missing.
             assertEquals(
                 listOf("2026/11/e1.a1.jpg"),
                 FakeStore()

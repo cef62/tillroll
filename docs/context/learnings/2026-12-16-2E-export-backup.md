@@ -36,6 +36,9 @@
   counted as "placed" even when its file was not at the new path, so a photo arriving late in the old month folder
   was swept as a stale copy. Fixed with two tests; the owner decides how to close the review. Rule: mark a file as
   moved only after checking that the new copy exists; a list entry is not a file.
+- The owner asked for a scoped fifth round on the round 4 fix; it failed on 3 Major: a truncated or still-syncing
+  file counted as the attachment, so the good copy was deleted. Fixed: a file counts only with the listed size.
+  Rule: "the file exists" is never proof; check the size (or hash) the record promises before deleting the other copy.
 - Estimate vs actual: estimated half a day; about 4 hours of agent time over four review rounds, five CI rounds (one ktlint
   difference between the CLI and the Gradle plugin). The emulator run measured export 10.1 s and erase + restore
   6.1 s for 500 receipts (~107 MB).

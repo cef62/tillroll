@@ -1,0 +1,161 @@
+package app.tillroll.backup
+
+import app.tillroll.shared.domain.Attachment
+import app.tillroll.shared.domain.AttachmentId
+import app.tillroll.shared.domain.AttachmentKind
+import app.tillroll.shared.domain.Currency
+import app.tillroll.shared.domain.Expense
+import app.tillroll.shared.domain.ExpenseId
+import app.tillroll.shared.domain.ExpenseStatus
+import app.tillroll.shared.domain.Money
+import app.tillroll.shared.domain.Occurrence
+import app.tillroll.shared.domain.Source
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlin.test.Test
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
+
+private val t0r = Instant.parse("2026-12-16T10:00:00.123Z")
+
+private fun bytesOf(
+    seed: Int,
+    size: Int,
+) = ByteArray(size) { (it * 31 + seed).toByte() }
+
+private fun ex(
+    id: String,
+    date: LocalDate,
+    upd: Instant = t0r,
+) = Expense(
+    id = ExpenseId(id),
+    amount = Money(100, Currency.EUR),
+    converted = null,
+    occurrence = Occurrence(date, null, TimeZone.of("Europe/Rome")),
+    merchant = "m",
+    categoryId = null,
+    accountId = null,
+    source = Source.SCAN,
+    sourceRef = null,
+    status = ExpenseStatus.CONFIRMED,
+    note = "",
+    reimbursement = null,
+    returnBy = null,
+    warrantyUntil = null,
+    createdAt = t0r,
+    updatedAt = upd,
+)
+
+private fun at(
+    e: String,
+    a: String,
+    x: ByteArray,
+) = Attachment(AttachmentId(a), ExpenseId(e), AttachmentKind.RECEIPT, "image/jpeg", x.size.toLong(), sha256(x), t0r)
+
+/** Regression tests for the scoped review of the round 4 fix (PR 24): carried files move only with their size. */
+class BackupCarryTest {
+    // Old folder: e1 in 2026/10 with a2 (carried for a phone lacking it). Phone moves e1 to 2026/11.
+    private fun setup(): Pair<MapFolder, ByteArray> =
+        runBlocking {
+            val folder = MapFolder()
+            val photo = bytesOf(1, 100)
+            val other = FakeStore()
+            other.expenseRepo.upsert(ex("e1", LocalDate(2026, 10, 5)))
+            other.attachmentRepo.add(at("e1", "a2", photo), photo)
+            other.backup.export(folder)
+            folder to photo
+        }
+
+    private fun phone() =
+        FakeStore().apply {
+            runBlocking {
+                expenseRepo.upsert(
+                    ex(
+                        "e1",
+                        LocalDate(2026, 11, 5),
+                        t0r + 1.hours,
+                    ),
+                )
+            }
+        }
+
+    @Test fun aTruncatedCopyAtTheNewPathIsRepairedFromTheGoodOne(): Unit =
+        runBlocking {
+            val (folder, photo) = setup()
+            // An earlier export was cut short mid-copy: truncated file at the new path, old copy intact, old JSON intact.
+            folder.files["2026/11/e1.a2.jpg"] = photo.copyOf(40)
+            phone().backup.export(folder)
+            val good = folder.files.values.any { it.contentEquals(photo) }
+            assertTrue(good, "good copy lost; files=${folder.files.keys} deletes=${folder.deletes}")
+        }
+
+    @Test fun aPhotoStillSyncingIsNeitherCopiedNorDeleted(): Unit =
+        runBlocking {
+            val (folder, photo) = setup()
+            val held = folder.files.remove("2026/10/e1.a2.jpg")!!
+            val p = phone()
+            p.backup.export(folder)
+            folder.files["2026/10/e1.a2.jpg"] = held.copyOf(30) // still syncing: partial bytes visible
+            p.backup.export(folder)
+            println("partial: files=${folder.files.mapValues { it.value.size }} deletes=${folder.deletes}")
+            assertTrue("2026/10/e1.a2.jpg" in folder.files, "syncing original deleted")
+        }
+
+    @Test fun theCopyWithTheRightSizeIsTheOneMoved(): Unit =
+        runBlocking {
+            val (folder, photo) = setup()
+            // Expense moved twice; 2026/09 holds a damaged leftover, 2026/10 the good one. Phone puts it in 2026/12.
+            folder.files["2026/09/e1.a2.jpg"] = photo.copyOf(10)
+            val p = FakeStore()
+            p.expenseRepo.upsert(ex("e1", LocalDate(2026, 12, 5), t0r + 1.hours))
+            p.backup.export(folder)
+            assertTrue(
+                folder.files.values.any {
+                    it.contentEquals(photo)
+                },
+                "good lost; files=${folder.files.mapValues { it.value.size }}",
+            )
+        }
+
+    @Test fun aFailingReadKeepsEveryFile(): Unit =
+        runBlocking {
+            val (folder, photo) = setup()
+            val f =
+                object : BackupFolder by folder {
+                    override fun read(path: String): ByteArray? =
+                        if (path.endsWith(".jpg")) error("io") else folder.read(path)
+                }
+            val r = phone().backup.export(f)
+            println("throw: $r files=${folder.files.keys}")
+            assertTrue(folder.files["2026/10/e1.a2.jpg"]!!.contentEquals(photo))
+        }
+
+    @Test fun twoExpensesMoveIndependently(): Unit =
+        runBlocking {
+            val folder = MapFolder()
+            val p1 = bytesOf(1, 50)
+            val p2 = bytesOf(2, 60)
+            val other = FakeStore()
+            other.expenseRepo.upsert(ex("e1", LocalDate(2026, 10, 5)))
+            other.expenseRepo.upsert(ex("e2", LocalDate(2026, 10, 6)))
+            other.attachmentRepo.add(at("e1", "a1", p1), p1)
+            other.attachmentRepo.add(at("e2", "a2", p2), p2)
+            other.backup.export(folder)
+            folder.files.remove("2026/10/e2.a2.jpg")
+            val p = FakeStore()
+            p.expenseRepo.upsert(ex("e1", LocalDate(2026, 11, 5), t0r + 1.hours))
+            p.expenseRepo.upsert(
+                ex(
+                    "e2",
+                    LocalDate(2026, 11, 6),
+                    t0r + 1.hours,
+                ),
+            )
+            p.backup.export(folder)
+            println("two: ${folder.files.keys}")
+            assertTrue(folder.files["2026/11/e1.a1.jpg"]!!.contentEquals(p1))
+            assertTrue("2026/11/e2.json" in folder.files && "a2" in folder.text("2026/11/e2.json"))
+        }
+}
