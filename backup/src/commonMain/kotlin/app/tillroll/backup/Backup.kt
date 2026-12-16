@@ -61,6 +61,8 @@ class Scan internal constructor(
     val problems: List<Problem>,
     /** The same expenses with every attachment their JSON lists, present or not: export carries these. */
     internal val listed: List<ExpenseFile> = expenses,
+    /** Root and expense JSON files that could not be read or used: export must not overwrite or delete them. */
+    internal val unusable: Set<String> = emptySet(),
 ) {
     val isEmpty: Boolean get() = categories.isEmpty() && accounts.isEmpty() && budgets.isEmpty() && expenses.isEmpty()
 }
@@ -96,6 +98,8 @@ private fun read(
     listing: Map<String, Long?>,
     problems: MutableList<Problem>,
 ): Scan {
+    val unusable = HashSet<String>()
+
     fun <F> decode(
         path: String,
         serializer: KSerializer<F>,
@@ -103,7 +107,7 @@ private fun read(
         attempt(problems, path) {
             val bytes = checkNotNull(folder.read(path)) { "file disappeared while reading" }
             ExportFormat.json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
-        }
+        }.also { if (it == null) unusable += path }
 
     fun <F, T> root(
         path: String,
@@ -130,6 +134,7 @@ private fun read(
         val expected = ExportFormat.path(read)
         if (path != expected) {
             problems += Problem(path, "name or folder does not match the expense inside ($expected)")
+            unusable += path
             continue
         }
         val present =
@@ -156,7 +161,15 @@ private fun read(
         }
     }
     val expenses = found.values.map { it.second }
-    return Scan(categories, accounts, budgets, expenses, problems, expenses.map { listed.getValue(it.expense.id) })
+    return Scan(
+        categories,
+        accounts,
+        budgets,
+        expenses,
+        problems,
+        expenses.map { listed.getValue(it.expense.id) },
+        unusable,
+    )
 }
 
 /**
@@ -177,8 +190,18 @@ class Backup(
             val json = ExportFormat.json
             val problems = mutableListOf<Problem>()
             val existing = folder.list()
-            // The folder's current export, its problems ignored: export only reads it to keep what the store lacks.
-            val old = read(folder, existing, mutableListOf())
+            // The folder's current export, read to keep what the store lacks. A file that could not be read (a
+            // provider error, a damaged file, a newer app's version) may hold data found nowhere else: it is
+            // neither overwritten nor deleted, and reported, until a later export can read it.
+            val readProblems = mutableListOf<Problem>()
+            val old = read(folder, existing, readProblems)
+            problems +=
+                readProblems.filter { it.path in old.unusable }.map {
+                    it.copy(
+                        reason = "not overwritten: ${it.reason}",
+                    )
+                }
+            val blocked = old.unusable.mapNotNullTo(HashSet()) { EXPENSE_FILE.matchEntire(it)?.groupValues?.get(1) }
 
             // Root files keep the folder's entries the store lacks (a fresh install exporting into the old folder
             // must not drop the categories its old expenses point at); the store wins for ids it has. Sorted by id,
@@ -206,7 +229,13 @@ class Backup(
                 path: String,
                 serializer: KSerializer<F>,
                 value: F,
-            ) = folder.write(path, json.encodeToString(serializer, value).encodeToByteArray())
+            ) {
+                if (path !in
+                    old.unusable
+                ) {
+                    folder.write(path, json.encodeToString(serializer, value).encodeToByteArray())
+                }
+            }
             put(CATEGORIES, CategoriesFile.serializer(), CategoriesFile(ExportFormat.VERSION, cats))
             put(ACCOUNTS, AccountsFile.serializer(), AccountsFile(ExportFormat.VERSION, accs))
             put(BUDGETS, BudgetsFile.serializer(), BudgetsFile(ExportFormat.VERSION, buds))
@@ -221,6 +250,7 @@ class Backup(
             var unchanged = 0
             for (e in all) {
                 attempt(problems, ExportFormat.folder(e.occurrence) + "/${e.id}.json") {
+                    check(e.id.value !in blocked) { "left out: a file of this expense in the folder could not be read" }
                     val mine = attachments.list(e.id).sortedBy { it.id.value }
                     // Attachments the folder lists for this expense but the store lacks (an import that could not
                     // add them, disk full, a file still syncing): carried over with their entry even when the file

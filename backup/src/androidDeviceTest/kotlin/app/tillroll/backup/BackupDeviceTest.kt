@@ -178,6 +178,10 @@ class BackupDeviceTest {
             assertEquals(575, report.attachmentsAdded)
             val after = restored.data.snapshot()
 
+            // The regular case: export again into the folder that holds the export (reads all 500 JSON files first).
+            val (reExported, reExportTime) = measureTimedValue { Backup(restored.data).export(folder()) }
+            assertEquals(ExportReport(500, 0, 575, 0, emptyList()), reExported)
+
             // Re-exporting the restored store into a fresh folder gives the same files, byte for byte.
             val again = folder("$tree-again")
             Backup(restored.data).export(again)
@@ -192,11 +196,13 @@ class BackupDeviceTest {
 
             Log.i(
                 "BackupPerf",
-                "500 receipts, 575 files (~107 MB): export ${exportTime.inWholeMilliseconds} ms, erase + restore ${restoreTime.inWholeMilliseconds} ms",
+                "500 receipts, 575 files (~107 MB): export ${exportTime.inWholeMilliseconds} ms, erase + restore ${restoreTime.inWholeMilliseconds} ms, " +
+                    "export again into it ${reExportTime.inWholeMilliseconds} ms",
             )
             assertEquals(before, after)
             assertTrue(exportTime.inWholeSeconds < 30, "export took $exportTime")
             assertTrue(restoreTime.inWholeSeconds < 30, "restore took $restoreTime")
+            assertTrue(reExportTime.inWholeSeconds < 30, "re-export took $reExportTime")
         }
 
     @Test

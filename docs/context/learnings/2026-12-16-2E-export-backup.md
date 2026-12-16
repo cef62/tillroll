@@ -29,6 +29,9 @@
   Rule: when carrying data from the folder, carry what the file says (not what passed checks), and drop what clashes
   with the store on any unique key, not only on id. A Minor was deferred: in-place writes can damage a root file
   on disk full.
-- Estimate vs actual: estimated half a day; about 3 hours of agent time to round 2, three CI rounds (one ktlint
+- Review round 3 failed on 1 Major: export read the old folder but ignored read errors, so one provider hiccup
+  on `categories.json` or an expense JSON overwrote data found nowhere else. Rule: when a write depends on what was
+  read first, a failed read blocks that write; it never counts as "empty".
+- Estimate vs actual: estimated half a day; about 4 hours of agent time over four review rounds, five CI rounds (one ktlint
   difference between the CLI and the Gradle plugin). The emulator run measured export 10.1 s and erase + restore
   6.1 s for 500 receipts (~107 MB).

@@ -34,7 +34,9 @@ A new `:backup` module (lane 2E) over the frozen repository interfaces, with `Ba
   in the folder with the same name and size is not rewritten: its bytes never change for an id. The only files
   deleted are old copies of what this export wrote at another path: the JSON and attachments of an expense that
   moved month. An expense whose attachment cannot be read is left out and reported (`ExportReport.problems`); its
-  old files stay.
+  old files stay. A root or expense JSON in the folder that cannot be read or used (provider error, damaged file,
+  a newer version, a name that disagrees with its content) is neither overwritten nor deleted: the export reports
+  it and leaves out the expense of that file name until a later export can read it.
 - **Import** merges and never deletes. Expenses: last write wins on `updatedAt` (the phone's copy is kept when it
   is newer; the file wins a tie). Categories, accounts and budgets are added only when the store lacks their id.
   Attachments are added for expenses written or already equal, checked against size and SHA-256 by the store.

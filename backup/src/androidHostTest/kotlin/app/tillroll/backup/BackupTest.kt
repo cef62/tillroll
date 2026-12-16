@@ -534,4 +534,73 @@ class BackupReviewTest {
                     .map { it.path },
             )
         }
+
+    /** The first read of [flaky] fails, like a provider I/O error. */
+    private class FlakyFolder(
+        val inner: MapFolder,
+        val flaky: String,
+    ) : BackupFolder by inner {
+        var failed = false
+
+        override fun read(path: String): ByteArray? {
+            if (path == flaky && !failed) {
+                failed = true
+                throw java.io.IOException("provider read failed")
+            }
+            return inner.read(path)
+        }
+    }
+
+    @Test
+    fun anUnreadableRootFileIsNotOverwritten(): Unit =
+        runBlocking {
+            val folder = MapFolder()
+            val other = FakeStore()
+            other.categoryRepo.upsert(Category(CategoryId("cat-only"), "Only in the folder", null, false))
+            other.backup.export(folder)
+            val phone = FakeStore()
+            phone.categoryRepo.upsert(Category(CategoryId("cat-food"), "Food", null, false))
+            val report = phone.backup.export(FlakyFolder(folder, "categories.json"))
+            assertEquals(listOf("categories.json"), report.problems.map { it.path })
+            assertTrue("cat-only" in folder.text("categories.json"))
+            // The next export reads it and merges.
+            phone.backup.export(folder)
+            assertTrue("cat-only" in folder.text("categories.json") && "cat-food" in folder.text("categories.json"))
+        }
+
+    @Test
+    fun anUnreadableExpenseFileLeavesItsExpenseOutAndKeepsItsFiles(): Unit =
+        runBlocking {
+            val folder = MapFolder()
+            val other = FakeStore()
+            other.expenseRepo.upsert(exp("e1"))
+            val photo = bytes(1, 10)
+            other.attachmentRepo.add(att("e1", "a1", photo), photo)
+            other.backup.export(folder)
+            val phone = FakeStore()
+            phone.expenseRepo.upsert(exp("e1", date = LocalDate(2026, 11, 2)).copy(updatedAt = t0 + 1.hours))
+            phone.expenseRepo.upsert(exp("e2"))
+            val report = phone.backup.export(FlakyFolder(folder, "2026/12/e1.json"))
+            assertEquals(listOf("2026/12/e1.json", "2026/11/e1.json"), report.problems.map { it.path })
+            assertTrue(
+                "2026/12/e1.json" in folder.files && "2026/12/e1.a1.jpg" in folder.files &&
+                    "2026/12/e2.json" in folder.files,
+            )
+            assertTrue("2026/11/e1.json" !in folder.files)
+            // A newer app's file stays untouched on every export, and is reported.
+            folder.files["2026/12/e2.json"] =
+                folder.text("2026/12/e2.json").replace("\"version\": 1", "\"version\": 2").encodeToByteArray()
+            val v2 = folder.files.getValue("2026/12/e2.json")
+            assertTrue(
+                "2026/12/e2.json" in
+                    phone.backup
+                        .export(folder)
+                        .problems
+                        .map { it.path },
+            )
+            assertContentEquals(v2, folder.files["2026/12/e2.json"])
+            // Once readable, e1 moves with its carried photo.
+            phone.backup.export(folder)
+            assertTrue("a1" in folder.text("2026/11/e1.json") && "2026/11/e1.a1.jpg" in folder.files)
+        }
 }
