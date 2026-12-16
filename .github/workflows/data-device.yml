@@ -57,7 +57,8 @@ jobs:
           arch: x86_64
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
-          script: ./gradlew --no-daemon :data:connectedAndroidDeviceTest
+          # Prints the JUnit XML on failure: report artifacts are not readable from every agent sandbox.
+          script: ./gradlew --no-daemon :data:connectedAndroidDeviceTest || (find data/build/outputs -name '*.xml' -path '*androidTest-results*' -exec cat {} + ; exit 1)
 
       - name: Upload test reports
         if: always()
