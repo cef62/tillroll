@@ -105,13 +105,16 @@ private class KeystoreBiometrics(
 ) : Biometrics {
     var activity: WeakReference<Activity> = WeakReference(null)
 
+    // Read on every lock state change, also at app start: a throw here would crash the app on every launch (it did
+    // once, without USE_BIOMETRIC), so any failure means "no fingerprint option" and the password still works.
     override val available: Boolean
         get() =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                context
-                    .getSystemService(BiometricManager::class.java)
-                    ?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
-                BiometricManager.BIOMETRIC_SUCCESS
+                runCatching {
+                    context
+                        .getSystemService(BiometricManager::class.java)
+                        ?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                }.getOrNull() == BiometricManager.BIOMETRIC_SUCCESS
 
     override fun enroll(onResult: (BiometricResult) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return onResult(BiometricResult.Error("needs Android 11"))
@@ -132,9 +135,10 @@ private class KeystoreBiometrics(
         onResult: (BiometricResult) -> Unit,
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return onResult(BiometricResult.Invalidated)
-        val key = keyStore().getKey(ALIAS, null) as SecretKey? ?: return onResult(BiometricResult.Invalidated)
         val cipher =
             try {
+                // A Keystore fault on getKey must not crash the lock screen (PR 27 review, minor 1).
+                val key = keyStore().getKey(ALIAS, null) as SecretKey? ?: return onResult(BiometricResult.Invalidated)
                 Cipher
                     .getInstance(
                         TRANSFORMATION,
