@@ -15,6 +15,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 fail() {
   echo "SELF-UPDATE FAIL: $*" >&2
   adb logcat -d -s TillrollUpdater:* >&2 || true
+  echo "crash log:" >&2
+  adb logcat -d -b crash >&2 || true
   echo "release server log:" >&2
   cat "$log" >&2 2>/dev/null || true
   exit 1
@@ -93,8 +95,11 @@ tap() {
   adb shell input tap $xy
 }
 open_settings() {
+  local out
   adb shell am force-stop "$pkg"
-  dev am start -W -n "$pkg/app.tillroll.android.MainActivity" >/dev/null
+  out=$(dev am start -W -n "$pkg/app.tillroll.android.MainActivity")
+  echo "$out"
+  [[ $out == *"Status: ok"* ]] || fail "$pkg did not start"
   tap Settings exact
   wait_for "App updates" >/dev/null
 }
