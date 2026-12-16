@@ -16,6 +16,16 @@ if [ -n "$(git status --porcelain -- data/schemas)" ]; then
   exit 1
 fi
 
+# A schema version that is already on main is published: phones have databases in it, so its file must never
+# change (a change needs a new version and a migration). Skipped when main cannot be fetched (offline).
+# --depth only in a shallow clone (CI): in a full clone it would make the repository shallow.
+depth=$([ "$(git rev-parse --is-shallow-repository)" = true ] && echo --depth=1 || true)
+if git fetch -q $depth origin main 2>/dev/null; then
+  for f in $(git ls-tree -r --name-only FETCH_HEAD -- data/schemas); do
+    git diff --quiet FETCH_HEAD -- "$f" || { echo "$f is published on main and must not change: bump the version"; exit 1; }
+  done
+fi
+
 bash scripts/check-docs.sh
 
 echo "GATE OK"

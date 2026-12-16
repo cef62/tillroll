@@ -7,6 +7,7 @@ import app.tillroll.shared.domain.AttachmentRepository
 import app.tillroll.shared.domain.BudgetRepository
 import app.tillroll.shared.domain.CategoryRepository
 import app.tillroll.shared.domain.ExpenseRepository
+import kotlinx.coroutines.sync.Mutex
 import net.zetetic.database.sqlcipher.driver.SQLCipherDriver
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -16,8 +17,11 @@ class TillrollData private constructor(
     private val db: TillrollDb,
     vault: AttachmentVault,
 ) : AutoCloseable {
-    val expenses: ExpenseRepository = RoomExpenseRepository(db, vault)
-    val attachments: AttachmentRepository = RoomAttachmentRepository(db, vault)
+    // One lock for every change that touches attachment files and rows together, so no interleaving can leave a
+    // row without its file or remove a file another call just wrote.
+    private val files = Mutex()
+    val expenses: ExpenseRepository = RoomExpenseRepository(db, vault, files)
+    val attachments: AttachmentRepository = RoomAttachmentRepository(db, vault, files)
     val categories: CategoryRepository = RoomCategoryRepository(db)
     val accounts: AccountRepository = RoomAccountRepository(db)
     val budgets: BudgetRepository = RoomBudgetRepository(db)
@@ -35,6 +39,11 @@ class TillrollData private constructor(
          * the export, never start empty over the old file (ADR 0040).
          */
         class KeyLost(
+            val reason: String,
+        ) : Opened
+
+        /** No database and no key can be made (Keystore failure, disk full): nothing is stored, retry later. */
+        class Unavailable(
             val reason: String,
         ) : Opened
     }
@@ -67,8 +76,14 @@ class TillrollData private constructor(
                     // The blob does not unwrap (corrupt file, Keystore bug). With a database this is a lost key;
                     // without one there is nothing to lose, so start over with a new key.
                     if (file.exists()) return Opened.KeyLost("data key unreadable: ${e.message}")
-                    DataKey.destroy(app)
-                    checkNotNull(DataKey.load(app, create = true))
+                    try {
+                        DataKey.destroy(app)
+                        checkNotNull(DataKey.load(app, create = true))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        return Opened.Unavailable("no data key can be made: ${e.message}")
+                    }
                 }
             loadSqlCipher()
             file.parentFile?.mkdirs()

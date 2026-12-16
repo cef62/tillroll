@@ -23,6 +23,9 @@ import app.tillroll.shared.domain.Occurrence
 import app.tillroll.shared.domain.Reimbursement
 import app.tillroll.shared.domain.ReimbursementStatus
 import app.tillroll.shared.domain.Source
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -263,6 +266,22 @@ class TillrollDataTest {
             data.expenses.upsert(expense("exp-1"))
             data.attachments.add(attachment("att-1", "exp-1"), bytes)
             assertFails { data.attachments.add(attachment("att-1", "exp-1"), bytes) }
+            assertContentEquals(bytes, data.attachments.read(AttachmentId("att-1")))
+        }
+
+    @Test
+    fun concurrentAddsOfOneAttachmentLeaveExactlyOneReadableCopy(): Unit =
+        runBlocking {
+            // Copilot review: without the shared lock, a losing add could delete the winner's file.
+            data.expenses.upsert(expense("exp-1"))
+            val results =
+                (1..20)
+                    .map {
+                        async(
+                            Dispatchers.IO,
+                        ) { runCatching { data.attachments.add(attachment("att-1", "exp-1"), bytes) } }
+                    }.awaitAll()
+            assertEquals(1, results.count { it.isSuccess })
             assertContentEquals(bytes, data.attachments.read(AttachmentId("att-1")))
         }
 

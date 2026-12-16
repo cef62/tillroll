@@ -19,6 +19,8 @@ import app.tillroll.shared.domain.Money
 import app.tillroll.shared.domain.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
@@ -30,6 +32,7 @@ import kotlin.time.Instant
 internal class RoomExpenseRepository(
     private val db: TillrollDb,
     private val vault: AttachmentVault,
+    private val files: Mutex,
 ) : ExpenseRepository {
     private val dao = db.expenses()
 
@@ -65,13 +68,14 @@ internal class RoomExpenseRepository(
 
     override suspend fun upsert(expense: Expense) = dao.upsert(expense.toEntity())
 
-    override suspend fun delete(id: ExpenseId) {
-        val files = db.attachments().forExpense(id.value).map { it.id }
-        // Rows first (attachments cascade), files after: a crash in between leaves unreachable encrypted files,
-        // never a row whose file is gone. ponytail: no sweep of such orphans yet; add one if they show up.
-        dao.delete(id.value)
-        withContext(Dispatchers.IO) { files.forEach(vault::delete) }
-    }
+    override suspend fun delete(id: ExpenseId) =
+        files.withLock {
+            val ids = db.attachments().forExpense(id.value).map { it.id }
+            // Rows first (attachments cascade), files after: a crash in between leaves unreachable encrypted files,
+            // never a row whose file is gone. ponytail: no sweep of such orphans yet; add one if they show up.
+            dao.delete(id.value)
+            withContext(Dispatchers.IO) { ids.forEach(vault::delete) }
+        }
 }
 
 internal fun sha256(bytes: ByteArray): String =
@@ -80,6 +84,7 @@ internal fun sha256(bytes: ByteArray): String =
 internal class RoomAttachmentRepository(
     db: TillrollDb,
     private val vault: AttachmentVault,
+    private val files: Mutex,
 ) : AttachmentRepository {
     private val dao = db.attachments()
 
@@ -92,16 +97,17 @@ internal class RoomAttachmentRepository(
         require(bytes.size.toLong() == attachment.sizeBytes) { "size ${bytes.size} != ${attachment.sizeBytes}" }
         require(sha256(bytes) == attachment.sha256) { "SHA-256 does not match the bytes" }
         val id = attachment.id.value
-        // Checked before the file is touched: overwriting and then removing it would destroy the existing one.
-        // ponytail: two concurrent adds of one id can still race; ids are random UUIDs, so only a bug repeats one.
-        require(dao.get(id) == null) { "attachment $id exists" }
-        withContext(Dispatchers.IO) { vault.put(id, bytes) }
-        try {
-            dao.insert(attachment.toEntity())
-        } catch (e: Throwable) {
-            // No row means nobody can reach the file: remove it so a failed add leaves nothing behind.
-            withContext(Dispatchers.IO) { vault.delete(id) }
-            throw e
+        files.withLock {
+            // Checked before the file is touched: overwriting and then removing it would destroy the existing one.
+            require(dao.get(id) == null) { "attachment $id exists" }
+            withContext(Dispatchers.IO) { vault.put(id, bytes) }
+            try {
+                dao.insert(attachment.toEntity())
+            } catch (e: Throwable) {
+                // No row means nobody can reach the file: remove it so a failed add leaves nothing behind.
+                withContext(Dispatchers.IO) { vault.delete(id) }
+                throw e
+            }
         }
     }
 
@@ -113,10 +119,11 @@ internal class RoomAttachmentRepository(
         return bytes
     }
 
-    override suspend fun delete(id: AttachmentId) {
-        dao.delete(id.value)
-        withContext(Dispatchers.IO) { vault.delete(id.value) }
-    }
+    override suspend fun delete(id: AttachmentId) =
+        files.withLock {
+            dao.delete(id.value)
+            withContext(Dispatchers.IO) { vault.delete(id.value) }
+        }
 }
 
 internal class RoomCategoryRepository(
