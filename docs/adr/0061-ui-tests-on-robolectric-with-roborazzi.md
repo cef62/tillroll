@@ -30,8 +30,10 @@ cannot reach `dl.google.com` or download Actions artifacts.
   CI uploads the images as the `screenshots` artifact and prints them, tarred and base64-encoded, to the job log.
   `scripts/accept-screenshots.sh` copies them into `androidApp/screenshots/` with only `gh`. Review the diff first.
 - Accessibility: every screenshot test also runs ATF (LATEST preset, failing on warnings: touch targets, labels,
-  contrast) and our own check that every clickable node has a label and a touch area of at least 48 x 48 dp, with
-  a minimum number of clickables so the check cannot pass on an empty tree.
+  contrast) and our own check that every clickable node has a label and that the layout node owning the click is
+  at least 48 x 48 dp (Material's minimum interactive padding counts; Compose's automatic touch widening does not,
+  because `touchBoundsInRoot` reports 48 dp for every click target). A minimum number of clickables keeps the
+  check from passing on an empty tree, and `AccessibilityCheckTest` proves each check fails on a broken screen.
 - The navigation smoke test drives the real UI: taps through every tab and pushed screen, the Back button, system
   Back, Back at the root finishing the activity, and the back stack surviving a saved-state restore.
 
