@@ -43,7 +43,7 @@ class NavigationTest {
         compose.onNodeWithText("No expenses yet").assertExists()
         tab("Expenses").assertIsSelected()
 
-        compose.onNodeWithText("Add expense").performClick()
+        compose.onNodeWithContentDescription("Add expense").performClick()
         compose.onNodeWithText("Add expense").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("No expenses yet").assertExists()

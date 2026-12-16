@@ -44,7 +44,8 @@ fun ExpensesScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAdd,
-                icon = { Icon(TillrollIcons.Add, contentDescription = null) },
+                // Material clears the text's semantics (it hides when collapsed), so the icon carries the label.
+                icon = { Icon(TillrollIcons.Add, contentDescription = Strings.ADD_EXPENSE) },
                 text = { Text(Strings.ADD_EXPENSE) },
             )
         },
