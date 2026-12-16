@@ -67,7 +67,7 @@ jobs:
           # Each line runs on its own. The JUnit XML is printed on failure: report artifacts are not readable from
           # every agent sandbox.
           script: |
-            ./gradlew --no-daemon :reminders:connectedAndroidDeviceTest || (find reminders/build/outputs -name '*.xml' -path '*androidTest-results*' -exec cat {} + ; exit 1)
+            ./gradlew --no-daemon :reminders:connectedAndroidDeviceTest || (find reminders/build/outputs -name '*.xml' -path '*androidTest-results*' -exec cat {} + ; adb logcat -d | grep -E "TillrollReminders|WM-|AndroidRuntime|NotificationService" | tail -n 80 ; exit 1)
             bash scripts/reminder-reboot-check.sh androidApp/build/outputs/apk/debug/*.apk
 
       - name: Upload test reports

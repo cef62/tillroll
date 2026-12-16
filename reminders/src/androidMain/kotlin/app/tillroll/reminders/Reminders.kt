@@ -111,6 +111,7 @@ object Reminders {
                 }
             // commit, not apply: the process may end as soon as the worker returns.
             prefs.edit().putStringSet(SENT, next).commit()
+            Log.i(TAG, "checked: ${sent.size} sent before, ${next.size} now")
         }
     }
 
@@ -126,7 +127,10 @@ object Reminders {
         )
         // A blocked channel drops the post silently: treat it as off, so the reminder waits unsent.
         val blocked = manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
-        if (!manager.areNotificationsEnabled() || blocked) return false
+        if (!manager.areNotificationsEnabled() || blocked) {
+            Log.i(TAG, "notifications off (channel blocked: $blocked), ${reminder.kind} reminder waits")
+            return false
+        }
         val open =
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
