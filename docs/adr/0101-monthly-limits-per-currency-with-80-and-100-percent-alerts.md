@@ -21,7 +21,8 @@ purchase date at the place of purchase. Phase 2 lanes run in parallel and each o
 
 - **Counting:** an expense counts toward a limit when its `Occurrence.date` is in the month, its charged amount is
   in the limit's currency, and its category matches (no category on the limit = all spending). Drafts count: a
-  captured Google Pay payment is money spent before it is confirmed. Refunds (negative amounts) reduce the total.
+  captured Google Pay payment is money spent before it is confirmed (owner confirmed, 2026-12-16). Refunds
+  (negative amounts) reduce the total.
   Reimbursed work expenses still count; the charged amount was spent.
 - **Levels:** `NEAR` when spent × 100 ≥ limit × 80, `OVER` when spent ≥ limit, in integer minor units (no rounding;
   amounts are below 2^53, so the product fits a `Long`). Percent shown is rounded down and never below 0.
