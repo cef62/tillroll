@@ -10,8 +10,8 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 
 ## Status
 
-Phase 2 contracts: step 2.0b (app shell) and 3A (release pipeline, ADR 0070) are merged; 2.0a (domain and data
-contract) adds the domain model, export schema and encrypted store. Spikes 1B and 1C are done; 1A (Google Pay) is still
+Phase 2 contracts: steps 2.0a (domain and data contract), 2.0b (app shell) and 3A (release pipeline, ADR 0070) are
+merged; the feature lanes 2A-2F run in parallel, each in its own module (2E: `:backup`). Spikes 1B and 1C are done; 1A (Google Pay) is still
 logging payments. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
 kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
 so the repository stays self-contained.
@@ -23,6 +23,7 @@ so the repository stays self-contained.
 | `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests; JVM-only tests (file access) go in `androidHostTest`. `receipt/` holds the OCR JSON format and parser v0 (ADR 0020). `ui/` holds the app shell (ADR 0060): `theme/`, `navigation/` (`Route`, `Navigator`), `components/`, `screens/` and `TillrollApp` |
 | `:shared` `domain/` | The domain contract (ADR 0050): `Money`, `Occurrence`, `Expense`, `Category`, `Account`, `Attachment`, `Budget`, the frozen repository interfaces, and the export layout types (ADR 0051) |
 | `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
+| `:backup` | Export, import and restore in the open layout (ADR 0120): `Backup.export`/`import`, `scan`, `restore` after a lost key, `TreeFolder` over `DocumentsContract`. Host tests over in-memory fakes; device tests (round trip, 500-receipt timing) in the `data-device` workflow through a test documents provider |
 | `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations. `src/debug` holds the spike 1B scan screen (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
@@ -43,7 +44,7 @@ so the repository stays self-contained.
 | Accept new or changed screenshots from the failed CI run of HEAD (needs only `gh`) | `scripts/accept-screenshots.sh`, then review `git diff` and commit |
 | Copy OCR files from the phone (spike 1B screen) | `scripts/pull-ocr.sh <0C folder>` |
 | Receipt accuracy per country on the 0C set | `scripts/receipt-report.sh <0C folder>` (needs the Android SDK) |
-| Data device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest` |
+| Data and backup device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest :backup:connectedAndroidDeviceTest` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on JDK 21 on every PR and uploads the debug APK as an artifact, signed
 with the fixed debug key from the `DEBUG_KEYSTORE_BASE64` secret (ADR 0071). On failure it uploads the reports and new
@@ -51,7 +52,8 @@ screenshots, and prints the screenshots and full test failures to the log.
 `.github/workflows/release.yml` on a `vX.Y.Z` tag builds the signed R8 APK, checks on an emulator that it updates the
 previous release with data kept (`scripts/upgrade-check.sh`) and publishes a GitHub Release; on PRs it runs the same
 checks with a throwaway key.
-`.github/workflows/data-device.yml` runs the `:data` device tests on an emulator when `data/` or the domain changes.
+`.github/workflows/data-device.yml` runs the `:data` and `:backup` device tests on an emulator when `data/`, `backup/`
+or the domain changes, and prints the backup timings (`BackupPerf` in logcat) to the job log.
 The gate fails when the build changes `data/schemas/`: a schema change needs a new version and a migration test.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
 
@@ -71,6 +73,10 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   AES-GCM files. Never open the database file with the framework SQLite: it deletes files it reads as corrupt.
   `TillrollData.open` returns `KeyLost` (and changes nothing) when a database exists without a working key.
   Don't use Room's `@Upsert` or `REPLACE` on tables with a second unique index or cascading children (ADR 0052).
+- Backup (ADR 0120): export never deletes files of an expense the store lacks; import merges and never deletes
+  (expenses by `updatedAt`, other entities only when missing) and reports bad files one by one. Restore after
+  `KeyLost` scans first and erases nothing if the folder holds no export. The picker, export action and restore screen
+  are wired in step 2Z.
 - UI (ADR 0060): fixed Material 3 colours from one seed, light and dark, no dynamic colour. One back stack with
   Overview at the root; a new screen adds a `Route`, an `entry` in `TillrollApp` and a case in `ScreensTest`.
   Screens take callbacks, not the navigator. Strings live in `ui/Strings.kt`.
