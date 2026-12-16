@@ -86,7 +86,9 @@ names and card nicknames replaced, amounts and spacing kept).
 
 Capture rate against Wallet's activity list (owner's screenshots of 4 cards, 2026-12-16): Wallet lists 6 payments
 from 2026-12-08 18:54 to 2026-12-15 10:55; the log has 5 (83%). Missed: one supermarket payment of 2026-12-12 with no
-notification in the log and no listener disconnect logged. Cause not yet known.
+notification in the log and no listener disconnect logged. The owner did nothing unusual for it. No `connected`
+event between 2026-12-10 and 2026-12-15, so the listener process was not restarted; the likely cause is that Wallet
+posted no notification. To check the next miss, the owner turned to Android's Notification history (kept 24 hours).
 
 USD format, from the same activity list (not from notifications): English UI shows USD as `US$18.30` and EUR as
 `€16.10`. A US merchant can also charge in EUR (currency conversion at the terminal), so the currency comes from the
