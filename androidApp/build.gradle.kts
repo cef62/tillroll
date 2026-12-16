@@ -46,6 +46,14 @@ android {
     }
 }
 
+// Full assertion messages in the CI log: agent sandboxes cannot download the HTML test reports.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
 dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)

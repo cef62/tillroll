@@ -1,11 +1,14 @@
 package app.tillroll.android.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import app.tillroll.shared.ui.components.AmountText
 import app.tillroll.shared.ui.components.ExpenseRow
 import app.tillroll.shared.ui.components.NavigationRow
@@ -44,9 +47,11 @@ class ComponentsTest {
                         SectionHeader("Settings row")
                         NavigationRow("Google Pay payments", "Notification access", TillrollIcons.Notifications, {})
                         SectionHeader("Amounts")
-                        AmountText("€1,111.11")
-                        AmountText("€8,888.88")
-                        AmountText("$42.00", style = MaterialTheme.typography.displaySmall)
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            AmountText("€1,111.11")
+                            AmountText("€8,888.88")
+                            AmountText("$42.00", style = MaterialTheme.typography.displaySmall)
+                        }
                     }
                 }
             }
