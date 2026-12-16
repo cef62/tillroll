@@ -155,14 +155,8 @@ class FakeExpenses : ExpenseRepository {
 
     override suspend fun upsert(expense: Expense) {
         yield()
-        check(
-            map.value.values.none {
-                it.id != expense.id && it.source == expense.source &&
-                    it.sourceRef == expense.sourceRef
-            },
-        ) {
-            "duplicate sourceRef ${expense.sourceRef}"
-        }
+        val clash = map.value.values.any { it.id != expense.id && it.sourceRef == expense.sourceRef }
+        check(!clash) { "duplicate sourceRef ${expense.sourceRef}" }
         map.value += expense.id to expense
     }
 
