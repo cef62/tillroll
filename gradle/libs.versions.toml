@@ -2,7 +2,7 @@
 # AGP 9.5: needs Gradle >= 9.6, JDK 17, compileSdk <= 37. Built-in Kotlin is on by default.
 # Kotlin 2.4.21 is tested by JetBrains up to Gradle 9.7.0 and AGP 9.3.1; AGP 9.5 is above that range (ADR 0011).
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 composeMultiplatform = "1.13.0"
 androidxActivity = "1.13.0"
 ktlintGradle = "14.2.0"
