@@ -34,7 +34,8 @@ for tests with a fake clock and a reminder that fires after a reboot. Each Phase
   it shows once the user allows notifications.
 - The check runs at 09:00 in the phone's current zone ("today" is the phone's date, not UTC). Each run first queues
   the next one with `APPEND_OR_REPLACE` (REPLACE would cancel the running worker, KEEP would drop the next run), then
-  checks, and always returns success, so a failure never breaks the chain. `MainActivity` calls `Reminders.start`
+  checks, and always returns success, so a failure never breaks the chain. A run queues no successor when one is
+  already pending, so a re-run after an interruption (process death, a JobScheduler stop) never lengthens the chain. `MainActivity` calls `Reminders.start`
   (`KEEP`) on every start, which revives the chain if it ever ended.
 - Reboot: WorkManager stores the job in its own database and reschedules it after a reboot (its JobScheduler jobs
   are persisted with `RECEIVE_BOOT_COMPLETED`). No own boot receiver. After a reboot the job runs once the user
@@ -42,7 +43,8 @@ for tests with a fake clock and a reminder that fires after a reboot. Each Phase
 - The worker opens the store with `TillrollData.open` and only reads. When the store is not readable (`KeyLost`,
   `Unavailable`) it skips the day.
 - Notifications use channel `reminders`. `MainActivity` asks for `POST_NOTIFICATIONS` (Android 13+) on first start.
-  Tapping a reminder opens the app.
+  Tapping a reminder opens the app. The lock screen shows only "Return or warranty reminder", never the merchant
+  or date (`VISIBILITY_PRIVATE` with a public version).
 
 ## Consequences
 

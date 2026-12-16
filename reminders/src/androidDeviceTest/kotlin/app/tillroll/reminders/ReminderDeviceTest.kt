@@ -118,8 +118,9 @@ class ReminderDeviceTest {
             assertIs<ListenableWorker.Result.Success>(worker.doWork())
             assertEquals(emptyList(), shownTexts(), "a reminder already sent must not show again")
 
+            // Two runs (a re-run after an interruption looks the same) queue exactly one next check, not a chain.
             val queued = WorkManager.getInstance(context).getWorkInfosForUniqueWork(Reminders.WORK).get()
-            assertEquals(true, queued.any { !it.state.isFinished }, "the next daily check must be queued: $queued")
+            assertEquals(1, queued.count { !it.state.isFinished }, "exactly one next daily check: $queued")
         }
 
     @Test

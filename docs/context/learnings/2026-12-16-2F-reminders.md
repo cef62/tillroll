@@ -18,4 +18,11 @@
   - A worker that queues its own next run uses `APPEND_OR_REPLACE`, queues first, and always returns success.
   - Keep "what is due" as pure functions over a `Clock` in `commonMain`; the Android worker only wires them up.
   - A device event (reboot, process death) is tested by a script around an armed instrumented test, never inside it.
+- Review: round 1 failed on 2 Major. The reboot check found no job after the reboot: `am instrument` force-stops
+  the package when the instrumentation ends (unless `--no-restart`), and a force-stop drops its jobs. And a re-run of
+  an interrupted worker queued a second successor, so each interruption lengthened the chain for good and one late
+  run later moved checks to 3 a.m. Two Minors fixed: the script could read `boot_completed` from the old boot, and
+  the lock screen showed merchant names. Rules: arm a device event with `am instrument --no-restart` and assert the
+  armed state (the job exists) before the event; a self-queuing worker adds a successor only when none is pending;
+  wait for a new `boot_id`, not only `boot_completed`.
 - Estimate vs actual: planned about a day; about 2 hours of agent time to the PR, CI and review still to run.

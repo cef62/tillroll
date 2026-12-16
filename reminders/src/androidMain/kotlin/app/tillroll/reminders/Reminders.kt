@@ -13,8 +13,11 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.tillroll.data.TillrollData
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -31,16 +34,27 @@ object Reminders {
     private const val PREFS = "reminders"
     private const val SENT = "sent"
     private const val TAG = "TillrollReminders"
+    private const val PUBLIC_TITLE = "Return or warranty reminder"
 
     /** Starts the daily check unless it is already queued. Call on every app start: it revives a broken chain. */
     fun start(context: Context) = enqueue(context, ExistingWorkPolicy.KEEP, untilNextCheck())
 
     /**
-     * Queues the next check behind the running one. Not REPLACE (it would cancel the running worker) and not KEEP
-     * (it keeps the running worker and drops the next): APPEND waits for this run to end, then starts the delay.
+     * Queues the next check behind the running one [self]. Not REPLACE (it would cancel the running worker) and not
+     * KEEP (it keeps the running worker and drops the next): APPEND waits for this run to end, then starts the delay.
+     * A re-run of an interrupted check finds its successor already queued and adds none, or every interruption
+     * would lengthen the chain for good and shift later checks off 09:00.
      */
-    internal fun scheduleNext(context: Context) =
-        enqueue(context, ExistingWorkPolicy.APPEND_OR_REPLACE, untilNextCheck())
+    internal suspend fun scheduleNext(
+        context: Context,
+        self: UUID,
+    ) {
+        val queued =
+            withContext(Dispatchers.IO) { WorkManager.getInstance(context).getWorkInfosForUniqueWork(WORK).get() }
+        if (queued.none { it.id != self && !it.state.isFinished }) {
+            enqueue(context, ExistingWorkPolicy.APPEND_OR_REPLACE, untilNextCheck())
+        }
+    }
 
     /** For the reboot device test: a check after [delay]. */
     fun enqueue(
@@ -62,7 +76,7 @@ object Reminders {
         return nextCheck(now, TimeZone.currentSystemDefault()) - now
     }
 
-    /** One check now. Never throws: a failed run would fail the queued next run too. */
+    /** One check now: posts what is due and saves the sent set. */
     internal suspend fun check(context: Context) {
         val opened = TillrollData.open(context)
         if (opened !is TillrollData.Opened.Ready) {
@@ -107,7 +121,15 @@ object Reminders {
                 .setContentText(reminder.text())
                 .setContentIntent(open)
                 .setAutoCancel(true)
-                .build()
+                // The lock screen shows no merchant or date: a reminder says what was bought where.
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat
+                        .Builder(context, CHANNEL)
+                        .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                        .setContentTitle(PUBLIC_TITLE)
+                        .build(),
+                ).build()
         return try {
             manager.notify(reminder.key, 0, notification)
             true
@@ -124,15 +146,23 @@ class ReminderWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        // First, so a crash below still leaves tomorrow's run queued.
-        Reminders.scheduleNext(applicationContext)
+        // Queue first, so a crash in the check still leaves tomorrow's run queued.
+        guard("queueing the next check") { Reminders.scheduleNext(applicationContext, id) }
+        guard("reminder check") { Reminders.check(applicationContext) }
+        return Result.success()
+    }
+
+    // Never fail: a failed run fails the run queued behind it, and the daily chain ends until the app starts again.
+    private suspend fun guard(
+        what: String,
+        block: suspend () -> Unit,
+    ) {
         try {
-            Reminders.check(applicationContext)
+            block()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("TillrollReminders", "reminder check failed", e)
+            Log.e("TillrollReminders", "$what failed", e)
         }
-        return Result.success()
     }
 }
