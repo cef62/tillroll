@@ -23,7 +23,12 @@ launch() {
   sleep 5
   crashes=$(adb logcat -d -b crash)
   [[ $crashes != *"$pkg"* ]] || { echo "$crashes"; fail "$pkg crashed"; }
-  dev pidof "$pkg" >/dev/null || fail "$pkg is not running after launch"
+  if ! dev pidof "$pkg" >/dev/null; then
+    # No crash: print why the system ended the process (kill reasons, ANR, startup errors).
+    log=$(adb logcat -d)
+    grep -E "ActivityManager|AndroidRuntime|$pkg" <<<"$log" | tail -n 60 || true
+    fail "$pkg is not running after launch"
+  fi
 }
 
 adb root >/dev/null

@@ -41,7 +41,9 @@ class RebootArmReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val opened = TillrollData.open(context)
-                check(opened is TillrollData.Opened.Ready) { "store not readable: $opened" }
+                check(opened is TillrollData.Opened.Ready) {
+                    "store not readable: ${(opened as? TillrollData.Opened.KeyLost)?.reason ?: (opened as TillrollData.Opened.Unavailable).reason}"
+                }
                 val zone = TimeZone.currentSystemDefault()
                 val now = Clock.System.now().toMillis()
                 opened.data.use {

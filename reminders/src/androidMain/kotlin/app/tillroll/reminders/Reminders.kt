@@ -91,7 +91,13 @@ object Reminders {
         val opened = TillrollData.open(context)
         if (opened !is TillrollData.Opened.Ready) {
             // Key lost or store unavailable: nothing can be read, tomorrow's run tries again.
-            Log.w(TAG, "store not readable: $opened")
+            val why =
+                when (opened) {
+                    is TillrollData.Opened.KeyLost -> "key lost: ${opened.reason}"
+                    is TillrollData.Opened.Unavailable -> "unavailable: ${opened.reason}"
+                    is TillrollData.Opened.Ready -> "ready"
+                }
+            Log.w(TAG, "store not readable, $why")
             return
         }
         // ponytail: a second store handle next to the app's own (TillrollData says one per process). It only reads,
