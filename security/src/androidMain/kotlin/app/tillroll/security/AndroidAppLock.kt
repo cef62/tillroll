@@ -37,6 +37,9 @@ class AndroidAppLock private constructor(
 
     fun onStop() = controller.onBackground()
 
+    /** Before launching the document scanner or another activity that returns: see [LockController.allowExternalActivity]. */
+    fun allowExternalActivity() = controller.allowExternalActivity()
+
     companion object {
         @Volatile private var instance: AndroidAppLock? = null
 
