@@ -77,11 +77,17 @@ for n in ET.fromstring(sys.stdin.read()).iter("node"):
 sys.exit(1)' "$1" "${2:-contains}"
 }
 wait_for() {
-  local xy
+  local xy screen
   for _ in $(seq 1 "${3:-30}"); do
-    if xy=$(dump | find_node "$1" "${2:-contains}"); then
+    screen=$(dump)
+    if xy=$(find_node "$1" "${2:-contains}" <<<"$screen"); then
       echo "$xy"
       return
+    fi
+    # Slow CI emulators show "<app> isn't responding" for the launcher or System UI: dismiss and carry on.
+    if [[ $screen == *"isn't responding"* ]] && xy=$(find_node Wait exact <<<"$screen"); then
+      # shellcheck disable=SC2086 # "x y"
+      adb shell input tap $xy
     fi
     sleep 1
   done
@@ -98,8 +104,7 @@ open_settings() {
   local out
   adb shell am force-stop "$pkg"
   out=$(dev am start -W -n "$pkg/app.tillroll.android.MainActivity")
-  echo "$out"
-  [[ $out == *"Status: ok"* ]] || fail "$pkg did not start"
+  [[ $out == *"Status: ok"* ]] || { echo "$out" >&2; fail "$pkg did not start"; }
   tap Settings exact
   wait_for "App updates" >/dev/null
 }
