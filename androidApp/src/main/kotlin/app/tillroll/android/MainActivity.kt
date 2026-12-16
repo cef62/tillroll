@@ -23,7 +23,8 @@ class MainActivity : ComponentActivity() {
             AppUpdater.get(
                 this,
                 BuildConfig.UPDATE_BASE_URL,
-            ) { assets.open("rules.json").use { it.readBytes() } }
+                bundledRules = { assets.open("rules.json").use { it.readBytes() } },
+            )
         // The installer's confirmation dialog opens only while the app is in the foreground (ADR 0140).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
