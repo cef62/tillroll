@@ -10,9 +10,9 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 
 ## Status
 
-Phase 2 lanes run in parallel; 2A (Google Pay capture, ADR 0080) is built, its 7-day phone trial waits for the 1A
-log pull. Phase 2 contracts: step 2.0b (app shell) and 3A (release pipeline, ADR 0070) are merged; 2.0a (domain and data
-contract) adds the domain model, export schema and encrypted store. Spikes 1B and 1C are done; 1A (Google Pay) is still
+Phase 2 contracts: steps 2.0a (domain and data contract), 2.0b (app shell) and 3A (release pipeline, ADR 0070) are
+merged. Feature lanes 2A-2F and 3B run in parallel; 2D adds the app lock; 2A (Google Pay capture, ADR 0080) is built,
+its 7-day phone trial waits for the 1A log pull. Spikes 1B and 1C are done; 1A (Google Pay) is still
 logging payments. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
 kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
 so the repository stays self-contained.
@@ -25,6 +25,7 @@ so the repository stays self-contained.
 | `:shared` `domain/` | The domain contract (ADR 0050): `Money`, `Occurrence`, `Expense`, `Category`, `Account`, `Attachment`, `Budget`, the frozen repository interfaces, and the export layout types (ADR 0051) |
 | `:capture` | Google Pay capture logic (ADR 0080), common code only: `WalletRules` (the `wallet` part of `rules/rules.json`), `WalletParser`, `WalletCapture` (notification → draft expense, deduplicated by `sourceRef`). Host tests run every 1A fixture against the bundled rules file |
 | `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
+| `:security` | The app lock (ADR 0110) behind `:shared` `ui/lock/AppLock`: `LockController` (password check, back-off, auto-lock, fingerprint fallback, host-tested with fakes), `PasswordHash` (PBKDF2) and `AndroidAppLock` (SharedPreferences, Keystore key, framework `BiometricPrompt`) |
 | `:androidApp` | Android shell: `MainActivity`, manifest, `AppData` (the one store per process, shared by UI and listener), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test. `src/debug` holds the spike 1B scan screen (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
@@ -45,6 +46,7 @@ so the repository stays self-contained.
 | Accept new or changed screenshots from the failed CI run of HEAD (needs only `gh`) | `scripts/accept-screenshots.sh`, then review `git diff` and commit |
 | Copy OCR files from the phone (spike 1B screen) | `scripts/pull-ocr.sh <0C folder>` |
 | Receipt accuracy per country on the 0C set | `scripts/receipt-report.sh <0C folder>` (needs the Android SDK) |
+| Show a copied database cannot be opened (debug build on the phone, needs `adb` and `sqlite3`) | `scripts/check-db-copy.sh` |
 | Data device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest` |
 | Capture device test (emulator or phone over adb, debug build) | `./gradlew :androidApp:connectedDebugAndroidTest` |
 | Read the capture log on a phone (debug build) | `adb exec-out run-as app.tillroll.debug cat files/capture-log.jsonl` |
@@ -79,6 +81,9 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   AES-GCM files. Never open the database file with the framework SQLite: it deletes files it reads as corrupt.
   `TillrollData.open` returns `KeyLost` (and changes nothing) when a database exists without a working key.
   Don't use Room's `@Upsert` or `REPLACE` on tables with a second unique index or cascading children (ADR 0052).
+- App lock (ADR 0110): a UI lock; the data key never depends on the password, so background writers keep working.
+  `App(appLock)` shows only the lock screen while locked; `MainActivity` calls `onStart`/`onStop` for the 30 s
+  auto-lock. Password fields use `remember`, never `rememberSaveable` (it would put the password in the Bundle).
 - UI (ADR 0060): fixed Material 3 colours from one seed, light and dark, no dynamic colour. One back stack with
   Overview at the root; a new screen adds a `Route`, an `entry` in `TillrollApp` and a case in `ScreensTest`.
   Screens take callbacks, not the navigator. Strings live in `ui/Strings.kt`.

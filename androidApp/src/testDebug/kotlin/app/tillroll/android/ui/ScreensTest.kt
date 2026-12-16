@@ -47,6 +47,7 @@ class ScreensTest(
                     listOf(Route.Overview, Route.Expenses, Route.ExpenseDetail("e1"), Route.EditExpense("e1")),
                 "scan" to listOf(Route.Overview, Route.Expenses, Route.Scan),
                 "notification_access" to listOf(Route.Overview, Route.Settings, Route.NotificationAccess),
+                "app_lock" to listOf(Route.Overview, Route.Settings, Route.AppLock),
             )
 
         @JvmStatic

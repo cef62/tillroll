@@ -72,7 +72,7 @@ class CaptureScreenTest {
     private fun show(
         state: CaptureUi,
         dark: Boolean = false,
-    ) = compose.setContent { TillrollTheme(darkTheme = dark) { TillrollApp(Navigator(stack), state) } }
+    ) = compose.setContent { TillrollTheme(darkTheme = dark) { TillrollApp(Navigator(stack), capture = state) } }
 
     @Test
     fun accessOnLight() {
@@ -102,7 +102,8 @@ class CaptureScreenTest {
     @Test
     fun draftOpensItsDetail() {
         val navigator = Navigator(stack)
-        compose.setContent { TillrollTheme { TillrollApp(navigator, CaptureUi(granted = true, drafts = drafts)) } }
+        val state = CaptureUi(granted = true, drafts = drafts)
+        compose.setContent { TillrollTheme { TillrollApp(navigator, capture = state) } }
         compose.onNodeWithText("Burger Place").performClick()
         assertEquals(Route.ExpenseDetail("d2"), navigator.current)
     }

@@ -116,6 +116,7 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":data"))
     implementation(project(":capture"))
+    implementation(project(":security"))
     implementation(libs.androidx.activity.compose)
     // Spike 1B scan screen (src/debug): not in release builds.
     debugImplementation(libs.kotlinx.serialization.json)

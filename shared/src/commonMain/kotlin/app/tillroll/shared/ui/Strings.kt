@@ -45,4 +45,40 @@ internal object Strings {
     const val EXPENSE_DETAIL_BODY = "Amount, shop, category and the attached receipt will show here."
     const val EDIT_EXPENSE_BODY = "A form for amount, currency, date, shop and category will show here."
     const val SCAN_BODY = "The camera opens here to scan a paper receipt."
+
+    // App lock (step 2D, ADR 0110).
+    const val SETTINGS_SECURITY = "Security"
+    const val APP_LOCK = "App lock"
+    const val APP_LOCK_ON = "On: locks 30 seconds after you leave Tillroll"
+    const val APP_LOCK_OFF = "Off"
+    const val LOCKED_TITLE = "Tillroll is locked"
+    const val PASSWORD = "Password"
+    const val UNLOCK = "Unlock"
+    const val USE_FINGERPRINT = "Use fingerprint"
+    const val WRONG_PASSWORD = "Wrong password"
+    const val BIOMETRIC_INVALIDATED =
+        "Fingerprints changed on this phone, so fingerprint unlock was turned off. Unlock with your password, " +
+            "then turn it on again in Settings."
+    const val SET_PASSWORD = "Set a password"
+    const val SET_PASSWORD_BODY = "Ask for it when you open Tillroll"
+    const val CHANGE_PASSWORD = "Change password"
+    const val TURN_OFF_LOCK = "Turn off app lock"
+    const val TURN_OFF_LOCK_BODY = "Stop asking for the password"
+    const val CURRENT_PASSWORD = "Current password"
+    const val NEW_PASSWORD = "New password"
+    const val CONFIRM_PASSWORD = "Repeat new password"
+    const val PASSWORDS_DIFFER = "The two passwords differ"
+    const val FINGERPRINT_UNLOCK = "Unlock with fingerprint"
+    const val FINGERPRINT_ON = "Asks for your fingerprint first; the password always works"
+    const val FINGERPRINT_UNAVAILABLE = "Needs a password, Android 11 or later and an enrolled fingerprint"
+    const val SAVE = "Save"
+    const val CANCEL = "Cancel"
+    const val TURN_OFF = "Turn off"
+    const val APP_LOCK_NOTE =
+        "Your data is always encrypted on this phone. The app lock keeps out someone holding your unlocked phone. " +
+            "Forgot the password? There is no reset: clear Tillroll's data in Android settings and import your last export."
+
+    fun tooShort(min: Int) = "Use at least $min characters"
+
+    fun waitSeconds(seconds: Int) = "Too many wrong tries. Try again in $seconds s"
 }
