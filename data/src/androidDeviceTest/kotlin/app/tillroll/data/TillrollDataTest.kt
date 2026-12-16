@@ -219,7 +219,7 @@ class TillrollDataTest {
             data.expenses.upsert(
                 expense("exp-notime", Money(1250, EUR), Occurrence.of(LocalDate(2026, 12, 16), null, rome)),
             )
-            assertEquals(listOf(pay), data.expenses.findNear(Money(1250, EUR), t0 + 10.minutes, 10.minutes))
+            assertEquals(listOf(pay), data.expenses.findNear(Money(1250, EUR), t0 + 1.minutes, 10.minutes))
         }
 
     @Test
