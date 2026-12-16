@@ -1,0 +1,302 @@
+package app.tillroll.shared.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import app.tillroll.shared.ui.Strings
+import app.tillroll.shared.ui.components.ScreenScaffold
+import app.tillroll.shared.ui.components.SectionHeader
+import app.tillroll.shared.ui.components.TillrollIcons
+import app.tillroll.shared.ui.lock.AppLock
+import app.tillroll.shared.ui.lock.Biometric
+import app.tillroll.shared.ui.lock.LockMessage
+import app.tillroll.shared.ui.lock.MIN_PASSWORD_LENGTH
+import app.tillroll.shared.ui.lock.PasswordChange
+import kotlinx.coroutines.launch
+
+// Step 2D (ADR 0110). Password fields use plain remember, never rememberSaveable: a saved instance state would put
+// the typed password into the activity's Bundle.
+
+/** Shown instead of the app while it is locked. Opens the fingerprint prompt once on arrival when it is on. */
+@Composable
+fun LockScreen(lock: AppLock) {
+    val state by lock.state.collectAsState()
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { if (state.biometric == Biometric.On) lock.unlockWithBiometric() }
+    val submit = {
+        if (!busy && password.isNotEmpty()) {
+            busy = true
+            scope.launch {
+                lock.unlock(password)
+                password = ""
+                busy = false
+            }
+        }
+    }
+    Scaffold { padding ->
+        Column(
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                TillrollIcons.Lock,
+                contentDescription = null,
+                Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                Strings.LOCKED_TITLE,
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+            )
+            val message = state.message
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(Strings.PASSWORD) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                isError = message != null,
+                supportingText = message?.let { { Text(it.text()) } },
+            )
+            Button(
+                onClick = { submit() },
+                enabled = !busy && password.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(Strings.UNLOCK)
+            }
+            if (state.biometric == Biometric.On) {
+                OutlinedButton(onClick = lock::unlockWithBiometric, modifier = Modifier.fillMaxWidth()) {
+                    Icon(TillrollIcons.Fingerprint, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(Strings.USE_FINGERPRINT)
+                }
+            }
+        }
+    }
+}
+
+/** Settings, Security, App lock: set, change or remove the password and turn fingerprint unlock on or off. */
+@Composable
+fun AppLockScreen(
+    lock: AppLock,
+    onBack: () -> Unit,
+) {
+    val state by lock.state.collectAsState()
+    var dialog by remember { mutableStateOf<PasswordDialog?>(null) }
+    ScreenScaffold(Strings.APP_LOCK, onBack = onBack) { padding ->
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+            SectionHeader(Strings.PASSWORD)
+            if (!state.enabled) {
+                ActionRow(Strings.SET_PASSWORD, Strings.SET_PASSWORD_BODY, TillrollIcons.Lock) {
+                    dialog =
+                        PasswordDialog.Set
+                }
+            } else {
+                ActionRow(Strings.CHANGE_PASSWORD, Strings.APP_LOCK_ON, TillrollIcons.Lock) {
+                    dialog =
+                        PasswordDialog.Change
+                }
+                ActionRow(Strings.TURN_OFF_LOCK, Strings.TURN_OFF_LOCK_BODY, null) { dialog = PasswordDialog.TurnOff }
+            }
+            val on = state.biometric == Biometric.On
+            val available = state.biometric != Biometric.Unavailable
+            // Errors from turning it on show here; on the lock screen they show under the password.
+            val error =
+                state.message?.takeIf {
+                    !state.locked && it !is LockMessage.WrongPassword &&
+                        it !is LockMessage.Wait
+                }
+            ListItem(
+                headlineContent = { Text(Strings.FINGERPRINT_UNLOCK) },
+                modifier =
+                    Modifier.toggleable(
+                        value = on,
+                        enabled = available,
+                        role = Role.Switch,
+                        onValueChange = lock::setBiometric,
+                    ),
+                supportingContent = {
+                    Text(error?.text() ?: if (available) Strings.FINGERPRINT_ON else Strings.FINGERPRINT_UNAVAILABLE)
+                },
+                leadingContent = { Icon(TillrollIcons.Fingerprint, contentDescription = null) },
+                // The whole row toggles; the switch only shows the state.
+                trailingContent = { Switch(checked = on, onCheckedChange = null, enabled = available) },
+            )
+            Text(
+                Strings.APP_LOCK_NOTE,
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    dialog?.let { PasswordDialog(it, lock) { dialog = null } }
+}
+
+/** A row that runs an action in place (opens a dialog), unlike NavigationRow which opens a screen. */
+@Composable
+private fun ActionRow(
+    title: String,
+    supporting: String,
+    icon: ImageVector?,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+        supportingContent = { Text(supporting) },
+        leadingContent = icon?.let { { Icon(it, contentDescription = null) } },
+    )
+}
+
+private enum class PasswordDialog(
+    val title: String,
+    val current: Boolean,
+    val new: Boolean,
+    val confirm: String,
+) {
+    Set(Strings.SET_PASSWORD, current = false, new = true, confirm = Strings.SAVE),
+    Change(Strings.CHANGE_PASSWORD, current = true, new = true, confirm = Strings.SAVE),
+    TurnOff(Strings.TURN_OFF_LOCK, current = true, new = false, confirm = Strings.TURN_OFF),
+}
+
+@Composable
+private fun PasswordDialog(
+    kind: PasswordDialog,
+    lock: AppLock,
+    onDismiss: () -> Unit,
+) {
+    var current by remember { mutableStateOf("") }
+    var new by remember { mutableStateOf("") }
+    var repeat by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(kind.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (kind.current) PasswordField(Strings.CURRENT_PASSWORD, current) { current = it }
+                if (kind.new) {
+                    PasswordField(Strings.NEW_PASSWORD, new) { new = it }
+                    PasswordField(Strings.CONFIRM_PASSWORD, repeat) { repeat = it }
+                }
+                error?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Start,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    if (kind.new && new != repeat) {
+                        error = Strings.PASSWORDS_DIFFER
+                        return@TextButton
+                    }
+                    busy = true
+                    scope.launch {
+                        val result =
+                            when (kind) {
+                                PasswordDialog.Set -> lock.setPassword(null, new)
+                                PasswordDialog.Change -> lock.setPassword(current, new)
+                                PasswordDialog.TurnOff -> lock.turnOff(current)
+                            }
+                        busy = false
+                        error =
+                            when (result) {
+                                PasswordChange.Done -> return@launch onDismiss()
+                                PasswordChange.WrongPassword -> Strings.WRONG_PASSWORD
+                                PasswordChange.TooShort -> Strings.tooShort(MIN_PASSWORD_LENGTH)
+                                is PasswordChange.Wait -> Strings.waitSeconds(result.seconds)
+                            }
+                    }
+                },
+            ) { Text(kind.confirm) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(Strings.CANCEL) } },
+    )
+}
+
+@Composable
+private fun PasswordField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+    )
+}
+
+private fun LockMessage.text(): String =
+    when (this) {
+        LockMessage.WrongPassword -> Strings.WRONG_PASSWORD
+        is LockMessage.Wait -> Strings.waitSeconds(seconds)
+        LockMessage.BiometricInvalidated -> Strings.BIOMETRIC_INVALIDATED
+        is LockMessage.BiometricError -> text
+    }
