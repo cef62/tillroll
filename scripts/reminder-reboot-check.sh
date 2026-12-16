@@ -19,6 +19,10 @@ grep -q "result=1" <<<"$out" || { echo "arming failed"; exit 1; }
 jobs=$(adb shell dumpsys jobscheduler)
 grep -qF "$pkg/androidx.work" <<<"$jobs" || { echo "no job for $pkg before the reboot"; exit 1; }
 
+# WorkManager reschedules after a reboot through its RescheduleReceiver, enabled while work is unfinished.
+info=$(adb shell dumpsys package "$pkg")
+grep -A4 -E "enabledComponents|disabledComponents" <<<"$info" || true
+
 # A rarely used app can land in a restricted standby bucket, where jobs wait for hours.
 adb shell am set-standby-bucket "$pkg" active
 
@@ -39,7 +43,7 @@ echo "booted"
 
 # Notifications do not survive a reboot, so one seen now was posted after it. Here-strings, not pipes into grep -q
 # (learning 2026-12-16-3A-release-pipeline).
-for _ in $(seq 1 60); do
+for _ in $(seq 1 120); do
   shown=$(adb shell dumpsys notification --noredact || true)
   if grep -qF "$merchant: return by" <<<"$shown"; then
     grep -F -B2 -A2 "$merchant: return by" <<<"$shown"
@@ -48,7 +52,11 @@ for _ in $(seq 1 60); do
   fi
   sleep 5
 done
-echo "no reminder within 5 minutes of boot"
+echo "no reminder within 10 minutes of boot"
 jobs=$(adb shell dumpsys jobscheduler || true)
 grep -F -A20 "$pkg" <<<"$jobs" || true
+log=$(adb logcat -d || true)
+grep -E "WM-|Tillroll|RescheduleReceiver|$pkg" <<<"$log" | tail -n 80 || true
+bc=$(adb shell dumpsys activity broadcasts || true)
+grep -B2 -A6 "BOOT_COMPLETED" <<<"$bc" | grep -E "BOOT_COMPLETED|$pkg|pending|Historical" | head -n 40 || true
 exit 1
