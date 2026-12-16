@@ -327,5 +327,7 @@ class ReceiptParserTest {
         assertEquals("15:32", time(Country.IT, "NEGOZIO", "01/12/2026", "LUN 15:32", "TOTALE 5,00"))
         assertEquals("20:15", time(Country.US, "SHOP", "12/01/2026", "CLOSED 8:15 PM"))
         assertNull(time(Country.IT, "LUN-SAB 8:30 - 19:30", "TOTALE 5,00", "01/12/2026"))
+        assertNull(time(Country.US, "SHOP", "OPEN 7:00AM-11:00PM", "TOTAL 5.00"))
+        assertNull(time(Country.US, "MON-FRI 7:00 AM - 11:00 PM", "TOTAL 5.00"))
     }
 }
