@@ -603,4 +603,53 @@ class BackupReviewTest {
             phone.backup.export(folder)
             assertTrue("a1" in folder.text("2026/11/e1.json") && "2026/11/e1.a1.jpg" in folder.files)
         }
+
+    @Test
+    fun aCarriedPhotoThatArrivesLateInAnotherMonthIsMovedNotDeleted(): Unit =
+        runBlocking {
+            val folder = MapFolder()
+            val photo = bytes(1, 10)
+            val other = FakeStore()
+            other.expenseRepo.upsert(exp("e1", date = LocalDate(2026, 10, 5)))
+            other.attachmentRepo.add(att("e1", "a2", photo), photo)
+            other.backup.export(folder)
+            // The phone lacks a2 (its import could not add it) and the file is still syncing.
+            val held = folder.files.remove("2026/10/e1.a2.jpg")!!
+            val phone = FakeStore()
+            phone.expenseRepo.upsert(exp("e1", date = LocalDate(2026, 11, 5)).copy(updatedAt = t0 + 1.hours))
+            phone.backup.export(folder)
+            folder.files["2026/10/e1.a2.jpg"] = held
+            phone.backup.export(folder)
+
+            assertContentEquals(photo, folder.files["2026/11/e1.a2.jpg"])
+            assertTrue("2026/10/e1.a2.jpg" !in folder.files)
+            assertEquals(emptyList(), FakeStore().backup.import(folder).problems)
+        }
+
+    @Test
+    fun anOlderCopyHoldingTheOnlyPhotoKeepsItThroughTheMove(): Unit =
+        runBlocking {
+            val folder = MapFolder()
+            val photo = bytes(1, 10)
+            val other = FakeStore()
+            other.expenseRepo.upsert(exp("e1", date = LocalDate(2026, 10, 5)))
+            other.attachmentRepo.add(att("e1", "a2", photo), photo)
+            other.backup.export(folder)
+            val moved = exp("e1", date = LocalDate(2026, 11, 5)).copy(updatedAt = t0 + 1.hours)
+            folder.files["2026/11/e1.json"] =
+                ExportFormat.json
+                    .encodeToString(ExpenseFile.serializer(), ExpenseFile(1, moved, listOf(att("e1", "a2", photo))))
+                    .encodeToByteArray()
+            val phone = FakeStore()
+            phone.expenseRepo.upsert(moved)
+            phone.backup.export(folder)
+
+            assertContentEquals(photo, folder.files["2026/11/e1.a2.jpg"])
+            assertEquals(
+                setOf("2026/11/e1.json", "2026/11/e1.a2.jpg"),
+                folder.files.keys
+                    .filter { it.contains('/') }
+                    .toSet(),
+            )
+        }
 }

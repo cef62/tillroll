@@ -260,6 +260,8 @@ class Backup(
                     val mineIds = mine.mapTo(HashSet()) { it.id }
                     val carried = oldFiles[e.id]?.attachments.orEmpty().filter { it.id !in mineIds }
                     val kept = mutableListOf<Attachment>()
+                    // Attachments whose file is at its path after this export: only their copies elsewhere are stale.
+                    val placed = mutableListOf<Attachment>()
                     for (a in mine + carried) {
                         val path = ExportFormat.path(e, a)
                         // ponytail: same name and size counts as the same file, since attachment bytes never change
@@ -267,14 +269,26 @@ class Backup(
                         // reports it. Compare hashes here if that ever happens.
                         if (existing[path] == a.sizeBytes) {
                             unchanged++
+                            placed += a
                         } else if (a.id in mineIds) {
                             // Null: deleted since list(); leave it out of this export.
                             folder.write(path, attachments.read(a.id) ?: continue)
                             written++
+                            placed += a
+                        } else if (path in existing) {
+                            // Carried and damaged in place: kept as it is, import reports it.
+                            placed += a
                         } else {
-                            // Carried: if the expense moved month, copy whatever file the old folder has.
-                            val from = ExportFormat.path(oldFiles.getValue(e.id).expense, a)
-                            if (from != path) folder.read(from)?.let { folder.write(path, it) }
+                            // Carried and not at its path (the expense moved month, or the file arrived late in
+                            // another month folder): copy it from wherever the folder has it. Not found: the entry
+                            // stays and nothing named like it is deleted.
+                            val name = "/${e.id}.${a.id}.${a.extension}"
+                            val from = existing.keys.firstOrNull { it.endsWith(name) && ATTACHMENT_FILE.matches(it) }
+                            val bytes = from?.let(folder::read)
+                            if (bytes != null) {
+                                folder.write(path, bytes)
+                                placed += a
+                            }
                         }
                         kept += a
                     }
@@ -282,7 +296,7 @@ class Backup(
                     val file = ExpenseFile(ExportFormat.VERSION, e, kept.sortedBy { it.id.value })
                     val path = ExportFormat.path(file)
                     put(path, ExpenseFile.serializer(), file)
-                    kept.forEach {
+                    placed.forEach {
                         wanted += ExportFormat.path(e, it)
                         exportedAttachments += "${e.id}.${it.id}"
                     }

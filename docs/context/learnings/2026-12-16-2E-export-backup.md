@@ -32,6 +32,10 @@
 - Review round 3 failed on 1 Major: export read the old folder but ignored read errors, so one provider hiccup
   on `categories.json` or an expense JSON overwrote data found nowhere else. Rule: when a write depends on what was
   read first, a failed read blocks that write; it never counts as "empty".
+- Review round 4 (the hard maximum) failed on 1 Critical from the round 1-2 carry logic: a carried attachment
+  counted as "placed" even when its file was not at the new path, so a photo arriving late in the old month folder
+  was swept as a stale copy. Fixed with two tests; the owner decides how to close the review. Rule: mark a file as
+  moved only after checking that the new copy exists; a list entry is not a file.
 - Estimate vs actual: estimated half a day; about 4 hours of agent time over four review rounds, five CI rounds (one ktlint
   difference between the CLI and the Gradle plugin). The emulator run measured export 10.1 s and erase + restore
   6.1 s for 500 receipts (~107 MB).

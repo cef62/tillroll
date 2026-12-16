@@ -29,11 +29,12 @@ A new `:backup` module (lane 2E) over the frozen repository interfaces, with `Ba
   folder's entries whose id the store lacks (the store wins for ids it has), except a budget for a category and
   currency the store already has a budget for (the folder's is the replaced one); an expense's JSON keeps every
   attachment the folder's JSON lists for it but the store lacks (an import that could not add it, a file still
-  syncing), even when the file is missing or damaged, and the file is copied along when the expense moved month. Root lists are sorted by id, so an unchanged store writes the same bytes. For each expense it writes
+  syncing), even when the file is missing or damaged; a carried file not at its path is copied there from any
+  month folder that has it. Root lists are sorted by id, so an unchanged store writes the same bytes. For each expense it writes
   the attachments, then the JSON, so a cut-short export never lists a file it has not written. An attachment already
   in the folder with the same name and size is not rewritten: its bytes never change for an id. The only files
-  deleted are old copies of what this export wrote at another path: the JSON and attachments of an expense that
-  moved month. An expense whose attachment cannot be read is left out and reported (`ExportReport.problems`); its
+  deleted are old copies of what this export placed at another path: the JSON of an expense that moved month, and
+  an attachment file only once the same attachment is at its new path. An expense whose attachment cannot be read is left out and reported (`ExportReport.problems`); its
   old files stay. A root or expense JSON in the folder that cannot be read or used (provider error, damaged file,
   a newer version, a name that disagrees with its content) is neither overwritten nor deleted: the export reports
   it and leaves out the expense of that file name until a later export can read it.
