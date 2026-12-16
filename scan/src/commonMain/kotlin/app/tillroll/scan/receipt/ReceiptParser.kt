@@ -1,4 +1,4 @@
-package app.tillroll.shared.receipt
+package app.tillroll.scan.receipt
 
 enum class Country { IT, US }
 
@@ -8,6 +8,13 @@ data class ReceiptDate(
     val day: Int,
 ) {
     override fun toString() = "$year-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
+}
+
+data class ReceiptTime(
+    val hour: Int,
+    val minute: Int,
+) {
+    override fun toString() = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
 }
 
 /** A parsed field plus why the parser chose it, so failures can be grouped by cause. */
@@ -21,6 +28,8 @@ data class ParsedReceipt(
     /** Amount paid in minor units (cents) of the country's currency. */
     val total: Found<Long>,
     val date: Found<ReceiptDate>,
+    /** Time printed on the receipt, local to the shop: matches the scan to a Google Pay payment (step 2B). */
+    val time: Found<ReceiptTime> = Found(null, "not read"),
     val shop: Found<String>,
 ) {
     val currency: String? get() = country.value?.let { if (it == Country.IT) "EUR" else "USD" }
@@ -38,10 +47,12 @@ object ReceiptParser {
         // Reading order: top to bottom by box centre. Lines without boxes keep their order (stable sort).
         val lines = ocr.lines.filter { it.text.isNotBlank() }.sortedBy { it.top + it.bottom }
         val country = countryHint?.let { Found(it, "hint") } ?: detectCountry(lines)
+        val (date, dateLine) = findDateLine(lines, country.value ?: Country.IT)
         return ParsedReceipt(
             country = country,
             total = findTotal(lines, country.value ?: Country.IT),
-            date = findDate(lines, country.value ?: Country.IT),
+            date = date,
+            time = findTime(lines, dateLine, country.value ?: Country.IT),
             shop = findShop(lines),
         )
     }
@@ -243,8 +254,14 @@ object ReceiptParser {
     internal fun findDate(
         lines: List<OcrLine>,
         country: Country,
-    ): Found<ReceiptDate> {
-        val found = mutableListOf<Pair<ReceiptDate, String>>()
+    ): Found<ReceiptDate> = findDateLine(lines, country).first
+
+    /** The date and the line it was read from (where its time usually is). */
+    private fun findDateLine(
+        lines: List<OcrLine>,
+        country: Country,
+    ): Pair<Found<ReceiptDate>, OcrLine?> {
+        val found = mutableListOf<Triple<ReceiptDate, String, OcrLine>>()
         for (line in lines) {
             val text = line.text.uppercase()
             if (expiry.containsMatchIn(text)) continue
@@ -252,8 +269,7 @@ object ReceiptParser {
             val tag = if (withTime) "with time" else "alone"
             isoDate.findAll(text).forEach { m ->
                 valid(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())?.let {
-                    found +=
-                        it to "iso $tag"
+                    found += Triple(it, "iso $tag", line)
                 }
             }
             (numericDate.findAll(text) + gluedDate.findAll(text)).forEach { m ->
@@ -269,9 +285,9 @@ object ReceiptParser {
                 val (day, month) = if (country == Country.IT) a.toInt() to b.toInt() else b.toInt() to a.toInt()
                 val date = valid(year, month, day)
                 when {
-                    date != null -> found += date to "numeric $tag"
+                    date != null -> found += Triple(date, "numeric $tag", line)
                     // The other order is valid: e.g. a US-format date on a receipt detected as Italian.
-                    else -> valid(year, day, month)?.let { found += it to "numeric swapped $tag" }
+                    else -> valid(year, day, month)?.let { found += Triple(it, "numeric swapped $tag", line) }
                 }
             }
             val named = if (country == Country.IT) itNamed else usNamed
@@ -283,12 +299,61 @@ object ReceiptParser {
                     } else {
                         valid(g[3].toInt(), usMonths.indexOf(g[1]) + 1, g[2].toInt())
                     }
-                date?.let { found += it to "named $tag" }
+                date?.let { found += Triple(it, "named $tag", line) }
             }
         }
         // A date printed next to a time is the transaction date; others may be expiry or loyalty dates.
         val pick = found.firstOrNull { it.second.endsWith("with time") } ?: found.firstOrNull()
-        return pick?.let { Found(it.first, it.second) } ?: Found(null, "no date")
+        val date: Found<ReceiptDate> = pick?.let { Found(it.first, it.second) } ?: Found(null, "no date")
+        return date to pick?.third
+    }
+
+    // ---- time ----
+
+    // 15:32, 15:32:07, "17: 46" (OCR space), 5:32 PM. Seconds are dropped.
+    private val clock = Regex("""(?<![\d:])(\d{1,2}):\s?(\d{2})(?::\d{2})?(?![\d:])\s*([AP]\.?M\.?)?""")
+
+    // Italy also prints 15.32: right after the date, before it, or after ORE (the shapes dottedTime skips).
+    private val dottedAfterDate = Regex(numericDate.pattern + """\s+(\d{1,2})\.(\d{2})(?!\d)""")
+    private val dottedBeforeDate = Regex("""(?<![\d.,])(\d{1,2})\.(\d{2})\s+""" + numericDate.pattern)
+    private val oreClock = Regex("""\bORE\s+(\d{1,2})[.:](\d{2})(?!\d)""")
+
+    /**
+     * The time on the date's line, else the first time anywhere (some receipts print it on its own line). Lines
+     * with an expiry word are skipped, as for dates. 12 AM is 00, 12 PM is 12.
+     */
+    internal fun findTime(
+        lines: List<OcrLine>,
+        dateLine: OcrLine?,
+        country: Country,
+    ): Found<ReceiptTime> {
+        fun read(line: OcrLine): ReceiptTime? {
+            val text = line.text.uppercase()
+            if (expiry.containsMatchIn(text)) return null
+            clock.findAll(text).forEach { m ->
+                var h = m.groupValues[1].toInt()
+                val min = m.groupValues[2].toInt()
+                val half = m.groupValues[3].firstOrNull()
+                if (half != null) {
+                    if (h !in 1..12) return@forEach
+                    h = h % 12 + if (half == 'P') 12 else 0
+                }
+                if (h in 0..23 && min in 0..59) return ReceiptTime(h, min)
+            }
+            if (country == Country.IT) {
+                val dotted =
+                    dottedAfterDate.find(text)?.groupValues?.takeLast(2)
+                        ?: dottedBeforeDate.find(text)?.groupValues?.slice(1..2)
+                        ?: oreClock.find(text)?.groupValues?.slice(1..2)
+                dotted?.let { (h, min) ->
+                    if (h.toInt() in 0..23 && min.toInt() in 0..59) return ReceiptTime(h.toInt(), min.toInt())
+                }
+            }
+            return null
+        }
+        dateLine?.let(::read)?.let { return Found(it, "date line") }
+        for (line in lines) read(line)?.let { return Found(it, "own line") }
+        return Found(null, "no time")
     }
 
     private fun valid(

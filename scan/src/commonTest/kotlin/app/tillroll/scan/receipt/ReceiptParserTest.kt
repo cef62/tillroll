@@ -1,4 +1,4 @@
-package app.tillroll.shared.receipt
+package app.tillroll.scan.receipt
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -261,5 +261,50 @@ class ReceiptParserTest {
                     Country.IT,
                 ).total.value,
         )
+    }
+
+    // ---- time (step 2B): links a scan to a Google Pay payment ----
+
+    private fun time(
+        country: Country,
+        vararg lines: String,
+    ) = ReceiptParser
+        .parse(ocr(*lines), country)
+        .time.value
+        ?.toString()
+
+    @Test
+    fun timeIsReadNextToTheDateInBothCountries() {
+        assertEquals("15:32", time(Country.IT, "BOTTEGA VERDI", "TOTALE 12,00", "08-12-2026 15:32"))
+        assertEquals("15:32", time(Country.IT, "08/12/2026 15.32"))
+        assertEquals("15:32", time(Country.IT, "15.32 08/12/2026"))
+        assertEquals("09:05", time(Country.IT, "DATA 08/12/2026", "ORE 9.05"))
+        assertEquals("17:46", time(Country.IT, "08.12.2026 17: 46"))
+        assertEquals("17:32", time(Country.US, "12/01/2026 5:32 PM"))
+        assertEquals("00:05", time(Country.US, "12/01/2026 12:05 AM"))
+        assertEquals("12:05", time(Country.US, "12/01/2026 12:05 P.M."))
+        assertEquals("09:41", time(Country.US, "12/01/2026 09:41:17"))
+    }
+
+    @Test
+    fun timeOnTheDateLineBeatsOneElsewhere() {
+        // An opening-hours line above, the transaction's date and time below.
+        assertEquals(
+            "18:20",
+            time(Country.IT, "APERTO 08:00 20:00", "TOTALE 12,00", "08/12/2026 18:20"),
+        )
+        // The date alone on its line: the time comes from its own line.
+        assertEquals("18:20", time(Country.US, "12/08/2026", "TIME 18:20"))
+    }
+
+    @Test
+    fun timeIsNotInventedFromAmountsCodesOrExpiryLines() {
+        // In the US 5.00 next to a date is a balance, never a time.
+        assertNull(time(Country.US, "12/01/2026 5.00", "TOTAL 5.00"))
+        assertNull(time(Country.IT, "SCADENZA 31/12/2026 23:59", "TOTALE 3,00"))
+        assertNull(time(Country.IT, "TOTALE 12,00", "08/12/2026"))
+        assertNull(time(Country.US, "12/01/2026 25:61"))
+        assertNull(time(Country.US, "12/01/2026 13:05 PM"))
+        assertNull(time(Country.IT, "1:23:45:67"))
     }
 }

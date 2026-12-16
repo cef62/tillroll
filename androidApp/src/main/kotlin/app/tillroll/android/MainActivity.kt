@@ -11,6 +11,6 @@ class MainActivity : ComponentActivity() {
         // System bar icons follow the system dark setting, as the app theme does.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { App() }
+        setContent { App(scan = { ScanEntry(it) }) }
     }
 }

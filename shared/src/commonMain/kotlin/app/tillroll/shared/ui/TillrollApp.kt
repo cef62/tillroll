@@ -28,9 +28,15 @@ import app.tillroll.shared.ui.screens.SettingsScreen
 /**
  * The app shell: the navigation graph and, on top-level screens, the navigation bar. Each screen draws its own top
  * app bar, so this outer scaffold takes no window insets of its own.
+ *
+ * [scan] draws the scan flow; its feature module lives above :shared, so the Android app passes it in (step 2B).
+ * The default is the empty placeholder.
  */
 @Composable
-fun TillrollApp(navigator: Navigator) {
+fun TillrollApp(
+    navigator: Navigator,
+    scan: @Composable (onClose: () -> Unit) -> Unit = { ScanScreen(it) },
+) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -67,7 +73,7 @@ fun TillrollApp(navigator: Navigator) {
                             isNew = it.expenseId == null,
                         ) { navigator.backFrom(it) }
                     }
-                    entry<Route.Scan> { ScanScreen { navigator.backFrom(it) } }
+                    entry<Route.Scan> { route -> scan { navigator.backFrom(route) } }
                     entry<Route.NotificationAccess> { NotificationAccessScreen { navigator.backFrom(it) } }
                 },
         )
