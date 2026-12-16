@@ -20,8 +20,10 @@ import app.tillroll.shared.ui.components.ExpenseRow
 import app.tillroll.shared.ui.components.NavigationRow
 import app.tillroll.shared.ui.components.SectionHeader
 import app.tillroll.shared.ui.components.TillrollIcons
+import app.tillroll.shared.ui.screens.SettingsScreen
 import app.tillroll.shared.ui.theme.TillrollTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +54,23 @@ class ComponentsTest {
             }
         }
         compose.onNodeWithText(body).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScrollsWhenItDoesNotFit() {
+        compose.setContent {
+            TillrollTheme {
+                Box(
+                    Modifier.size(width = 300.dp, height = 140.dp),
+                ) { SettingsScreen {} }
+            }
+        }
+        compose.onNodeWithText("Google Wallet", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun backArrowMirrorsInRightToLeftLayouts() {
+        assertTrue(TillrollIcons.Back.autoMirror)
     }
 
     private fun gallery(dark: Boolean) {

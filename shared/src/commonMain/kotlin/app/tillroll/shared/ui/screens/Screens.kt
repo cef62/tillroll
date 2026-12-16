@@ -2,6 +2,8 @@ package app.tillroll.shared.ui.screens
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,7 +76,7 @@ fun BudgetsScreen() {
 @Composable
 fun SettingsScreen(onGooglePayCapture: () -> Unit) {
     ScreenScaffold(Strings.SETTINGS) { padding ->
-        Column(Modifier.padding(padding)) {
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
             SectionHeader(Strings.SETTINGS_CAPTURE)
             NavigationRow(
                 Strings.GOOGLE_PAY_CAPTURE,

@@ -38,7 +38,7 @@ object TillrollIcons {
     }
     val Add: ImageVector by lazy { symbol("add", "M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z") }
     val Back: ImageVector by lazy {
-        symbol("arrow_back", "m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z")
+        symbol("arrow_back", "m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z", autoMirror = true)
     }
     val Scan: ImageVector by lazy {
         symbol(
@@ -58,10 +58,17 @@ object TillrollIcons {
 private fun symbol(
     name: String,
     pathData: String,
+    autoMirror: Boolean = false,
 ): ImageVector =
     ImageVector
-        .Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 960f, viewportHeight = 960f)
-        .addGroup(translationY = 960f)
+        .Builder(
+            name = name,
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 960f,
+            viewportHeight = 960f,
+            autoMirror = autoMirror,
+        ).addGroup(translationY = 960f)
         .addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black))
         .clearGroup()
         .build()
