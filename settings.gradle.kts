@@ -16,4 +16,4 @@ dependencyResolutionManagement {
     }
 }
 
-include(":shared", ":data", ":spending", ":androidApp")
+include(":shared", ":data", ":security", ":spending", ":androidApp")

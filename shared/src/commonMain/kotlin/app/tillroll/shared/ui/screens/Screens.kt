@@ -73,8 +73,13 @@ fun BudgetsScreen() {
     }
 }
 
+// onGooglePayCapture stays last, so existing `SettingsScreen { }` calls keep compiling.
 @Composable
-fun SettingsScreen(onGooglePayCapture: () -> Unit) {
+fun SettingsScreen(
+    appLockOn: Boolean = false,
+    onAppLock: () -> Unit = {},
+    onGooglePayCapture: () -> Unit,
+) {
     ScreenScaffold(Strings.SETTINGS) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
             SectionHeader(Strings.SETTINGS_CAPTURE)
@@ -83,6 +88,13 @@ fun SettingsScreen(onGooglePayCapture: () -> Unit) {
                 Strings.GOOGLE_PAY_CAPTURE_BODY,
                 TillrollIcons.Notifications,
                 onClick = onGooglePayCapture,
+            )
+            SectionHeader(Strings.SETTINGS_SECURITY)
+            NavigationRow(
+                Strings.APP_LOCK,
+                if (appLockOn) Strings.APP_LOCK_ON else Strings.APP_LOCK_OFF,
+                TillrollIcons.Lock,
+                onClick = onAppLock,
             )
         }
     }

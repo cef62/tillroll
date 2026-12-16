@@ -107,6 +107,7 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":security"))
     // Step 2C screens: tested here until the app shell wires them in (step 2Z).
     testImplementation(project(":spending"))
     implementation(libs.androidx.activity.compose)
