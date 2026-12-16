@@ -1,0 +1,8 @@
+<resources>
+    <!-- Window background before Compose draws: the theme's surface colour, so launch does not flash (ADR 0060). -->
+    <style name="Theme.Tillroll" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
+    </style>
+
+    <color name="surface">#F5FBF7</color>
+</resources>

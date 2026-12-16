@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.ktlint) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.sqldelight) apply false
+    alias(libs.plugins.roborazzi) apply false
 }
 
 // allprojects so the root build scripts are linted too.
