@@ -6,6 +6,21 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
+// Release version comes from the tag: release.yml passes -Ptillroll.version=1.2.3 (ADR 0070).
+// versionCode must only grow, or Android refuses the update: major * 1_000_000 + minor * 1_000 + patch.
+val appVersion = providers.gradleProperty("tillroll.version").getOrElse("0.0.1")
+val versionParts =
+    // No leading zeros: v0.01.0 and v0.1.0 would share a versionCode.
+    Regex("""(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})""")
+        .matchEntire(appVersion)
+        ?.groupValues
+        ?.drop(1)
+        ?.map(String::toInt)
+        ?: error("tillroll.version must be MAJOR.MINOR.PATCH, got '$appVersion'")
+
+// Keys never live in the repository (ADR 0070): CI writes them from secrets and passes their paths here.
+fun env(name: String): String? = providers.environmentVariable(name).orNull
+
 android {
     namespace = "app.tillroll.android"
     compileSdk {
@@ -32,8 +47,44 @@ android {
             libs.versions.targetSdk
                 .get()
                 .toInt()
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
+        versionName = appVersion
+    }
+
+    signingConfigs {
+        env("TILLROLL_RELEASE_KEYSTORE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                // PKCS12 keystores (scripts/make-signing-keys.sh) use one password for the store and the key.
+                storePassword = env("TILLROLL_RELEASE_KEYSTORE_PASSWORD")
+                keyPassword = env("TILLROLL_RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = "tillroll"
+            }
+        }
+        // Fixed debug key, so a newer CI debug build installs over an older one (ADR 0071).
+        // Without it (local builds, forks) AGP's per-machine debug key is used.
+        env("TILLROLL_DEBUG_KEYSTORE")?.let { path ->
+            getByName("debug") {
+                storeFile = file(path)
+                storePassword = "android"
+                keyPassword = "android"
+                keyAlias = "androiddebugkey"
+            }
+        }
+    }
+
+    buildTypes {
+        // Debug and release install side by side; debug data never mixes with real data (ADR 0071).
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // Unsigned when no release key is present: only release.yml builds installable release APKs.
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     buildFeatures {

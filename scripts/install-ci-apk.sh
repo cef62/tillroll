@@ -9,5 +9,6 @@ run=$(gh run list -R cef62/tillroll -w CI -b "$branch" -s success -L 1 --json da
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 gh run download -R cef62/tillroll "$run" -n tillroll-debug-apk -D "$dir"
-# Each CI run signs with a new debug key, so an update can fail; then uninstall first (app data is lost).
-adb install -r "$dir"/*.apk || { echo "If INSTALL_FAILED_UPDATE_INCOMPATIBLE: adb uninstall app.tillroll, then rerun."; exit 1; }
+# Debug builds install as app.tillroll.debug with a fixed CI key (ADR 0071). An update still fails if the installed
+# copy has another key (a build from before the fixed key, or a fork PR); then uninstall first (its data is lost).
+adb install -r "$dir"/*.apk || { echo "If INSTALL_FAILED_UPDATE_INCOMPATIBLE: adb uninstall app.tillroll.debug, then rerun."; exit 1; }
