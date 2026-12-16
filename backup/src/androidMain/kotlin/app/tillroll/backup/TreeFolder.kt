@@ -137,6 +137,8 @@ class TreeFolder(
         check(existing == null || !existing.isDir) { "a folder is in the way of $path" }
         val id = existing?.id ?: create(dirId, name)
         // "wt": truncate, or a shorter file would keep the old tail.
+        // ponytail: written in place, so a failure mid-write (disk full) leaves a damaged file; the root files can hold
+        // entries that exist nowhere else (ADR 0120). Write to a temporary name and swap if that is ever seen.
         checkNotNull(resolver.openOutputStream(uri(id), "wt")) { "cannot write $path" }.use { it.write(bytes) }
         siblings[name] = Entry(id, false, bytes.size.toLong())
     }

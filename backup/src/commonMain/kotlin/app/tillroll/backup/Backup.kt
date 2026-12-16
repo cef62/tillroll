@@ -59,6 +59,8 @@ class Scan internal constructor(
     val budgets: List<Budget>,
     val expenses: List<ExpenseFile>,
     val problems: List<Problem>,
+    /** The same expenses with every attachment their JSON lists, present or not: export carries these. */
+    internal val listed: List<ExpenseFile> = expenses,
 ) {
     val isEmpty: Boolean get() = categories.isEmpty() && accounts.isEmpty() && budgets.isEmpty() && expenses.isEmpty()
 }
@@ -121,6 +123,7 @@ private fun read(
     val budgets = root(BUDGETS, BudgetsFile.serializer(), { it.budgets }, { it.id })
 
     val found = LinkedHashMap<ExpenseId, Pair<String, ExpenseFile>>()
+    val listed = HashMap<ExpenseId, ExpenseFile>()
     for (path in listing.keys.filter { EXPENSE_FILE.matches(it) }.sorted()) {
         val read = decode(path, ExpenseFile.serializer()) ?: continue
         // A file whose name or folder disagrees with its content would be duplicated by the next export.
@@ -147,11 +150,13 @@ private fun read(
         if (other == null || file.expense.updatedAt > other.second.expense.updatedAt) {
             other?.let { problems += Problem(it.first, "older copy of expense ${file.expense.id}: skipped") }
             found[file.expense.id] = path to file
+            listed[file.expense.id] = read
         } else {
             problems += Problem(path, "older copy of expense ${file.expense.id}: skipped")
         }
     }
-    return Scan(categories, accounts, budgets, found.values.map { it.second }, problems)
+    val expenses = found.values.map { it.second }
+    return Scan(categories, accounts, budgets, expenses, problems, expenses.map { listed.getValue(it.expense.id) })
 }
 
 /**
@@ -178,17 +183,24 @@ class Backup(
             // Root files keep the folder's entries the store lacks (a fresh install exporting into the old folder
             // must not drop the categories its old expenses point at); the store wins for ids it has. Sorted by id,
             // so an unchanged store writes the same bytes and a synced folder sees no change.
-            fun <T, K : Comparable<K>> merge(
+            // [key] is any other unique key: a folder entry that clashes with the store on it (a budget replaced by
+            // one with another id for the same category and currency) is the store's old version, so it is dropped.
+            fun <T> merge(
                 store: List<T>,
                 folder: List<T>,
-                id: (T) -> K,
+                id: (T) -> String,
+                key: (T) -> Any = id,
             ): List<T> {
                 val ids = store.mapTo(HashSet(), id)
-                return (store + folder.filter { id(it) !in ids }).sortedBy(id)
+                val keys = store.mapTo(HashSet(), key)
+                return (store + folder.filter { id(it) !in ids && key(it) !in keys }).sortedBy(id)
             }
-            val cats = merge(categories.observeAll().first(), old.categories) { it.id.value }
-            val accs = merge(accounts.observeAll().first(), old.accounts) { it.id.value }
-            val buds = merge(budgets.observeAll().first(), old.budgets) { it.id.value }
+            val cats = merge(categories.observeAll().first(), old.categories, { it.id.value })
+            val accs = merge(accounts.observeAll().first(), old.accounts, { it.id.value })
+            val buds =
+                merge(budgets.observeAll().first(), old.budgets, { it.id.value }) {
+                    it.categoryId to it.monthlyLimit.currency
+                }
 
             fun <F> put(
                 path: String,
@@ -199,7 +211,7 @@ class Backup(
             put(ACCOUNTS, AccountsFile.serializer(), AccountsFile(ExportFormat.VERSION, accs))
             put(BUDGETS, BudgetsFile.serializer(), BudgetsFile(ExportFormat.VERSION, buds))
 
-            val oldFiles = old.expenses.associateBy { it.expense.id }
+            val oldFiles = old.listed.associateBy { it.expense.id }
             val all = expenses.all()
             val wanted = HashSet<String>()
             // "<expense id>.<attachment id>" written by this export: an old file of one at another path is stale.
@@ -211,7 +223,8 @@ class Backup(
                 attempt(problems, ExportFormat.folder(e.occurrence) + "/${e.id}.json") {
                     val mine = attachments.list(e.id).sortedBy { it.id.value }
                     // Attachments the folder lists for this expense but the store lacks (an import that could not
-                    // add them, disk full): carried over, so an export never drops the only copy of a photo.
+                    // add them, disk full, a file still syncing): carried over with their entry even when the file
+                    // is missing or damaged, so an export never drops the only copy of a photo; import reports them.
                     // ponytail: an attachment deleted on the phone is carried too and comes back on import, like a
                     // deleted expense; tombstones fix both.
                     val mineIds = mine.mapTo(HashSet()) { it.id }
@@ -224,18 +237,14 @@ class Backup(
                         // reports it. Compare hashes here if that ever happens.
                         if (existing[path] == a.sizeBytes) {
                             unchanged++
-                        } else {
-                            val bytes =
-                                if (a.id in mineIds) {
-                                    // Null: deleted since list(); leave it out of this export.
-                                    attachments.read(a.id)
-                                } else {
-                                    // Carried and the expense moved month: copy it from where the old JSON was.
-                                    val from = oldFiles.getValue(e.id)
-                                    folder.read(ExportFormat.path(from.expense, a))
-                                } ?: continue
-                            folder.write(path, bytes)
+                        } else if (a.id in mineIds) {
+                            // Null: deleted since list(); leave it out of this export.
+                            folder.write(path, attachments.read(a.id) ?: continue)
                             written++
+                        } else {
+                            // Carried: if the expense moved month, copy whatever file the old folder has.
+                            val from = ExportFormat.path(oldFiles.getValue(e.id).expense, a)
+                            if (from != path) folder.read(from)?.let { folder.write(path, it) }
                         }
                         kept += a
                     }

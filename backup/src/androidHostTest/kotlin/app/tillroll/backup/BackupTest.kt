@@ -457,4 +457,81 @@ class BackupReviewTest {
             // The failed expense's old file stays.
             assertTrue("2026/12/e1.json" in folder.files)
         }
+
+    @Test
+    fun aReplacedBudgetDoesNotComeBackFromTheFolder(): Unit =
+        runBlocking {
+            val s = FakeStore()
+            s.budgetRepo.upsert(Budget(BudgetId("bud-a"), null, Money(100, Currency.EUR)))
+            val folder = MapFolder()
+            s.backup.export(folder)
+            s.budgetRepo.delete(BudgetId("bud-a"))
+            s.budgetRepo.upsert(Budget(BudgetId("bud-z"), null, Money(999, Currency.EUR)))
+            s.backup.export(folder)
+
+            val restored = FakeStore()
+            assertEquals(emptyList(), restored.backup.import(folder).problems)
+            assertEquals(s.budgets, restored.budgets)
+        }
+
+    @Test
+    fun anAttachmentMissingAtImportKeepsItsEntryThroughTheNextExport(): Unit =
+        runBlocking {
+            val old = FakeStore()
+            old.expenseRepo.upsert(exp("e1"))
+            val photo = bytes(1, 1000)
+            old.attachmentRepo.add(att("e1", "a1", photo), photo)
+            val folder = MapFolder()
+            old.backup.export(folder)
+            // Still syncing: the photo is not in the folder yet.
+            folder.files.remove("2026/12/e1.a1.jpg")
+            val restored = FakeStore()
+            assertEquals(
+                listOf("2026/12/e1.a1.jpg"),
+                restored.backup
+                    .import(folder)
+                    .problems
+                    .map { it.path },
+            )
+            restored.backup.export(folder)
+            assertTrue("a1" in folder.text("2026/12/e1.json"))
+
+            folder.files["2026/12/e1.a1.jpg"] = photo
+            val again = FakeStore()
+            assertEquals(emptyList(), again.backup.import(folder).problems)
+            assertContentEquals(photo, again.attachments.getValue(AttachmentId("a1")).second)
+        }
+
+    @Test
+    fun aDamagedCarriedAttachmentMovesWithItsExpense(): Unit =
+        runBlocking {
+            val old = FakeStore()
+            old.expenseRepo.upsert(exp("e1"))
+            val photo = bytes(1, 1000)
+            old.attachmentRepo.add(att("e1", "a1", photo), photo)
+            val folder = MapFolder()
+            old.backup.export(folder)
+            folder.files["2026/12/e1.a1.jpg"] = photo.copyOf(500)
+            val restored = FakeStore()
+            restored.backup.import(folder)
+            restored.expenseRepo.upsert(exp("e1", date = LocalDate(2026, 11, 3)).copy(updatedAt = t0 + 1.hours))
+            restored.backup.export(folder)
+
+            assertEquals(
+                setOf("2026/11/e1.json", "2026/11/e1.a1.jpg"),
+                folder.files.keys
+                    .filter { it.contains('/') }
+                    .toSet(),
+            )
+            assertTrue("a1" in folder.text("2026/11/e1.json"))
+            // Still reported on import, so the user can put the right file back.
+            assertEquals(
+                listOf("2026/11/e1.a1.jpg"),
+                FakeStore()
+                    .backup
+                    .import(folder)
+                    .problems
+                    .map { it.path },
+            )
+        }
 }

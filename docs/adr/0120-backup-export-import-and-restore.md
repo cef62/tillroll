@@ -26,9 +26,10 @@ A new `:backup` module (lane 2E) over the frozen repository interfaces, with `Ba
 `Backup.import` and `restore`.
 
 - **Export never drops data the store lacks.** It first reads the folder's current export. Root files keep the
-  folder's entries whose id the store lacks (the store wins for ids it has); an expense's JSON keeps the attachments
-  the folder lists for it but the store lacks (an import that could not add them), copied along when the expense
-  moved month. Root lists are sorted by id, so an unchanged store writes the same bytes. For each expense it writes
+  folder's entries whose id the store lacks (the store wins for ids it has), except a budget for a category and
+  currency the store already has a budget for (the folder's is the replaced one); an expense's JSON keeps every
+  attachment the folder's JSON lists for it but the store lacks (an import that could not add it, a file still
+  syncing), even when the file is missing or damaged, and the file is copied along when the expense moved month. Root lists are sorted by id, so an unchanged store writes the same bytes. For each expense it writes
   the attachments, then the JSON, so a cut-short export never lists a file it has not written. An attachment already
   in the folder with the same name and size is not rewritten: its bytes never change for an id. The only files
   deleted are old copies of what this export wrote at another path: the JSON and attachments of an expense that
@@ -60,5 +61,7 @@ A new `:backup` module (lane 2E) over the frozen repository interfaces, with `Ba
 - The app still needs the UI: a folder picker with `takePersistableUriPermission`, an export action, and a restore
   screen on `KeyLost` that asks before erasing. That wiring is integration step 2Z's; the owner's phone check with
   the system picker and a real provider waits for it.
+- Folder files are written in place: a failure mid-write (disk full) damages that file, and root files may hold
+  entries found nowhere else (marked `ponytail:` in `TreeFolder`; swap a temporary file in if that is seen).
 - The device test runs `TreeFolder` through a test documents provider, not a cloud provider; Drive and others may be
   slower than the measured times.

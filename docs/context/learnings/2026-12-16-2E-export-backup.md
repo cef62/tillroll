@@ -23,6 +23,12 @@
   when `add` fails (disk full), so the only copy of the photo went. Two Minors fixed too: one unreadable attachment
   aborted the whole export; a cancelled restore left a partial store that opened as normal. Rule: an export reads
   the folder first and only ever adds to it; it deletes nothing but its own older copy of a file it just rewrote.
+- Review round 2 failed on 2 Major in the round 1 fixes: a merged `budgets.json` kept a replaced budget that
+  clashed with its successor on category and currency, so a restore kept the old one; and carrying attachments from
+  the checked scan dropped the ones whose file was missing (still syncing), orphaning the photo with no warning.
+  Rule: when carrying data from the folder, carry what the file says (not what passed checks), and drop what clashes
+  with the store on any unique key, not only on id. A Minor was deferred: in-place writes can damage a root file
+  on disk full.
 - Estimate vs actual: estimated half a day; about 3 hours of agent time to round 2, three CI rounds (one ktlint
   difference between the CLI and the Gradle plugin). The emulator run measured export 10.1 s and erase + restore
   6.1 s for 500 receipts (~107 MB).
