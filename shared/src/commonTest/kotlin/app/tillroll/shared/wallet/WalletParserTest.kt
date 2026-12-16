@@ -14,6 +14,8 @@ class WalletParserTest {
             Triple("MARKETMARKET", "€16.32 with my debit", WalletPayment(1632, "EUR", "MARKETMARKET")),
             Triple("RAIL - TICKETS", "€134.80 with credito blu", WalletPayment(13480, "EUR", "RAIL - TICKETS")),
             Triple("SumUp  *corner kiosk", "€7.40 with my debit", WalletPayment(740, "EUR", "SumUp  *corner kiosk")),
+            // USD as Wallet's activity list shows it with an English UI; not yet seen in a notification.
+            Triple("Burger Place", "US$18.30 with my debit", WalletPayment(1830, "USD", "Burger Place")),
         )
 
     @Test

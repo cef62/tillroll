@@ -84,7 +84,15 @@ Diagnostics to record in the PR: `adb shell appops get app.tillroll ACCESS_RESTR
 Parser change: none needed; all 5 real shapes pass. Fixtures are in `WalletParserTest.real`, anonymised (merchant
 names and card nicknames replaced, amounts and spacing kept).
 
-Open for the gate: 10+ payments (5 logged), US/USD payments (none yet), capture rate against Wallet's activity list.
+Capture rate against Wallet's activity list (owner's screenshots of 4 cards, 2026-12-16): Wallet lists 6 payments
+from 2026-12-08 18:54 to 2026-12-15 10:55; the log has 5 (83%). Missed: one supermarket payment of 2026-12-12 with no
+notification in the log and no listener disconnect logged. Cause not yet known.
+
+USD format, from the same activity list (not from notifications): English UI shows USD as `US$18.30` and EUR as
+`€16.10`. A US merchant can also charge in EUR (currency conversion at the terminal), so the currency comes from the
+amount, never from the merchant's country.
+
+Open for the gate: 10+ payments (5 logged), a USD notification (none expected soon), 90%+ capture (83%).
 
 ## Consequences
 
