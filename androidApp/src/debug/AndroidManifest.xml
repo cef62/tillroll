@@ -2,6 +2,9 @@
 <!-- Debug builds only: spike 1B scan screen with its own launcher icon (ADR 0020). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Step 2A device test: the debug app posts fake Wallet notifications on its test channel (ADR 0080). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application>
         <activity
             android:name="app.tillroll.android.spike.ScanSpikeActivity"

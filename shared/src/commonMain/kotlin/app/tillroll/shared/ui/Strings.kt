@@ -22,6 +22,24 @@ internal object Strings {
     const val SETTINGS_CAPTURE = "Capture"
     const val GOOGLE_PAY_CAPTURE = "Google Pay payments"
     const val GOOGLE_PAY_CAPTURE_BODY = "Read payment notifications from Google Wallet"
+    const val CAPTURE_ON = "Capture is on"
+    const val CAPTURE_OFF = "Capture is off"
+    const val CAPTURE_WHAT =
+        "After you pay with your phone, Google Wallet shows a notification. Tillroll reads it and keeps the amount, " +
+            "the shop and the card nickname as a draft for you to confirm. Nothing leaves your phone."
+    const val CAPTURE_TURN_ON = "Turn on notification access"
+    const val CAPTURE_MANAGE = "Notification access settings"
+    const val CAPTURE_RESTRICTED_TITLE = "If the switch is greyed out"
+    const val CAPTURE_RESTRICTED_STEPS =
+        "Android blocks this setting for apps installed from a file. To allow it:\n" +
+            "1. Open App info.\n" +
+            "2. Tap ⋮ at the top right, then Allow restricted settings, and confirm.\n" +
+            "3. Come back here and turn on notification access."
+    const val CAPTURE_APP_INFO = "Open App info"
+    const val CAPTURE_DRAFTS = "Captured payments"
+    const val CAPTURE_NO_DRAFTS = "No payments captured yet."
+    const val CAPTURE_STORE_UNAVAILABLE =
+        "Tillroll's storage is not available, so captured payments wait on this phone and are saved once it opens."
 
     const val EXPENSE = "Expense"
     const val EDIT_EXPENSE = "Edit expense"
@@ -29,8 +47,6 @@ internal object Strings {
     const val EXPENSE_DETAIL_BODY = "Amount, shop, category and the attached receipt will show here."
     const val EDIT_EXPENSE_BODY = "A form for amount, currency, date, shop and category will show here."
     const val SCAN_BODY = "The camera opens here to scan a paper receipt."
-    const val NOTIFICATION_ACCESS_BODY =
-        "This screen will explain why Tillroll reads Google Wallet notifications and open the system setting."
 
     // App lock (step 2D, ADR 0110).
     const val SETTINGS_SECURITY = "Security"
