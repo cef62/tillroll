@@ -11,6 +11,7 @@ import app.tillroll.shared.domain.Attachment
 import app.tillroll.shared.domain.AttachmentId
 import app.tillroll.shared.domain.AttachmentKind
 import app.tillroll.shared.domain.AttachmentRepository
+import app.tillroll.shared.domain.CategoryId
 import app.tillroll.shared.domain.Currency
 import app.tillroll.shared.domain.Expense
 import app.tillroll.shared.domain.ExpenseId
@@ -256,6 +257,18 @@ class ScanTest {
                 .single()
                 .first.expenseId,
         )
+    }
+
+    @Test
+    fun anExpenseWithoutCategoryGetsTheSuggestedOneAndADraftKeepsItsOwn() {
+        val suggest: suspend (String) -> CategoryId? = { if (it == "Bottega Verdi") CategoryId("cat-food") else null }
+        val expenses = FakeExpenses(listOf(payment("p", printed).copy(categoryId = CategoryId("cat-mine"))))
+        val attachments = FakeAttachments(expenses)
+        val saver = ScanSaver(expenses, attachments, suggest) { now }
+        val newId = runBlocking { saver.save(form, rome, scan, null) }
+        assertEquals(CategoryId("cat-food"), expenses.byId.getValue(newId).categoryId)
+        val linked = runBlocking { saver.save(form, rome, scan, expenses.byId.getValue(ExpenseId("p"))) }
+        assertEquals(CategoryId("cat-mine"), expenses.byId.getValue(linked).categoryId)
     }
 
     @Test

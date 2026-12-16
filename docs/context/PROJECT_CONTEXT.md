@@ -10,8 +10,9 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 
 ## Status
 
-Phase 2 feature lanes are running; step 2B (scan and confirm, ADR 0090) adds the `:scan` module. Phase 2 contracts: step 2.0b (app shell) and 3A (release pipeline, ADR 0070) are merged; 2.0a (domain and data
-contract) adds the domain model, export schema and encrypted store. Spikes 1B and 1C are done; 1A (Google Pay) is still
+Phase 2 contracts: steps 2.0a (domain and data contract), 2.0b (app shell) and 3A (release pipeline, ADR 0070) are
+merged. Feature lanes 2A-2F and 3B run in parallel; 2D adds the app lock; 2B (scan and confirm, ADR 0090)
+adds the `:scan` module. Spikes 1B and 1C are done; 1A (Google Pay) is still
 logging payments. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
 kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
 so the repository stays self-contained.
@@ -22,8 +23,10 @@ so the repository stays self-contained.
 |---|---|
 | `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests; JVM-only tests (file access) go in `androidHostTest`. `ui/` holds the app shell (ADR 0060): `theme/`, `navigation/` (`Route`, `Navigator`), `components/`, `screens/` and `TillrollApp` |
 | `:shared` `domain/` | The domain contract (ADR 0050): `Money`, `Occurrence`, `Expense`, `Category`, `Account`, `Attachment`, `Budget`, the frozen repository interfaces, and the export layout types (ADR 0051) |
+| `:spending` | Step 2C (ADR 0100, 0101): `CategoryLearner` (category from the latest confirmed choice per shop), budget logic (`budgetStatuses`, levels at 80 % and 100 %, `raisedAlerts`, `limitSave`), `MonthSummary`, money and month display, the stateless `MonthScreen` and `LimitsScreen`, and `OverviewRoute` / `LimitsRoute` wired to the repositories. The shell switches its Overview and Budgets entries to the routes at step 2Z |
 | `:scan` | Step 2B scan and confirm (ADR 0090): `receipt/` (OCR JSON format and parser, ADR 0020), `Scan.kt` (matching a scan to a Google Pay draft, the form, saving), `ui/` (`ScanFlow`, `ConfirmScanScreen`), `androidMain` ML Kit scanner. Real-set accuracy test in `androidHostTest` (ADR 0091) |
 | `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
+| `:security` | The app lock (ADR 0110) behind `:shared` `ui/lock/AppLock`: `LockController` (password check, back-off, auto-lock, fingerprint fallback, host-tested with fakes), `PasswordHash` (PBKDF2) and `AndroidAppLock` (SharedPreferences, Keystore key, framework `BiometricPrompt`) |
 | `:androidApp` | Android shell: `MainActivity`, manifest, `AppData` (opens the store once per process; fills the scan slot), later the notification listener service and platform integrations. `src/debug` holds the spike 1B scan screen (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
@@ -45,6 +48,7 @@ so the repository stays self-contained.
 | Copy OCR files from the phone (spike 1B screen) | `scripts/pull-ocr.sh <0C folder>` |
 | Receipt accuracy per country on the 0C set, with failures | `scripts/receipt-report.sh <0C folder>` (needs the Android SDK) |
 | Put the 0C set in CI (owner; after the set or its CSV changes) | `scripts/set-receipt-secret.sh <0C folder>` (needs only `gh`) |
+| Show a copied database cannot be opened (debug build on the phone, needs `adb` and `sqlite3`) | `scripts/check-db-copy.sh` |
 | Data device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on JDK 21 on every PR and uploads the debug APK as an artifact, signed
@@ -65,6 +69,8 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
 - Package root `app.tillroll`. Application id `app.tillroll`; debug builds `app.tillroll.debug` (ADR 0071). minSdk 26,
   compileSdk 37.1, targetSdk 36. Version from the release tag (`-Ptillroll.version`), default `0.0.1`.
 - Signing keys only in GitHub secrets and the owner's backup, never in the repository (ADR 0070).
+- Budgets count every expense dated in the month (drafts too, refunds subtract) in the limit's currency; alerts at
+  80 % and 100 % in integer arithmetic. Category suggestions come from stored expenses, never a rules table (ADR 0100).
 - Money as integer minor units plus an ISO 4217 currency (`EUR`, `USD`), never floating point, bounded to ±2^53−1
   (`Money`, ADR 0050). Totals and budgets stay per currency, never converted; totals use the charged amount.
 - An expense's month and export folder come from the local date at the place of purchase (`Occurrence.date`), not
@@ -75,6 +81,9 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   AES-GCM files. Never open the database file with the framework SQLite: it deletes files it reads as corrupt.
   `TillrollData.open` returns `KeyLost` (and changes nothing) when a database exists without a working key.
   Don't use Room's `@Upsert` or `REPLACE` on tables with a second unique index or cascading children (ADR 0052).
+- App lock (ADR 0110): a UI lock; the data key never depends on the password, so background writers keep working.
+  `App(appLock)` shows only the lock screen while locked; `MainActivity` calls `onStart`/`onStop` for the 30 s
+  auto-lock. Password fields use `remember`, never `rememberSaveable` (it would put the password in the Bundle).
 - UI (ADR 0060): fixed Material 3 colours from one seed, light and dark, no dynamic colour. One back stack with
   Overview at the root; a new screen adds a `Route`, an `entry` in `TillrollApp` and a case in `ScreensTest`.
   Screens take callbacks, not the navigator. Strings live in `ui/Strings.kt`.

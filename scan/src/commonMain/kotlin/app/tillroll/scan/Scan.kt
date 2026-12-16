@@ -7,6 +7,7 @@ import app.tillroll.shared.domain.Attachment
 import app.tillroll.shared.domain.AttachmentId
 import app.tillroll.shared.domain.AttachmentKind
 import app.tillroll.shared.domain.AttachmentRepository
+import app.tillroll.shared.domain.CategoryId
 import app.tillroll.shared.domain.Currency
 import app.tillroll.shared.domain.Expense
 import app.tillroll.shared.domain.ExpenseId
@@ -142,6 +143,8 @@ data class ScanForm(
 class ScanSaver(
     private val expenses: ExpenseRepository,
     private val attachments: AttachmentRepository,
+    /** The category to give an expense that has none, from its shop name (step 2C's learner in the app). */
+    private val suggestCategory: suspend (merchant: String) -> CategoryId? = { null },
     private val now: () -> Instant,
 ) {
     /**
@@ -180,6 +183,7 @@ class ScanSaver(
             val confirmed =
                 draft.copy(
                     merchant = form.shop.trim(),
+                    categoryId = draft.categoryId ?: suggestCategory(form.shop.trim()),
                     status = ExpenseStatus.CONFIRMED,
                     returnBy = form.returnByDate(),
                     warrantyUntil = form.warrantyDate(),
@@ -197,7 +201,7 @@ class ScanSaver(
                 converted = null,
                 occurrence = occurrence,
                 merchant = form.shop.trim(),
-                categoryId = null,
+                categoryId = suggestCategory(form.shop.trim()),
                 accountId = null,
                 source = Source.SCAN,
                 sourceRef = null,

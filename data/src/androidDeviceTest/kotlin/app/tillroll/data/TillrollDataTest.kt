@@ -1,6 +1,7 @@
 package app.tillroll.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.tillroll.shared.domain.Account
@@ -32,6 +33,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.YearMonth
+import net.zetetic.database.sqlcipher.driver.SQLCipherDriver
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -328,6 +330,44 @@ class TillrollDataTest {
             data.close()
             val header = context.getDatabasePath(name).readBytes().copyOf(16)
             assertFalse(header.contentEquals("SQLite format 3\u0000".encodeToByteArray()), "plaintext database")
+            data = open()
+        }
+
+    @Test
+    fun aCopiedDatabaseFileCannotBeOpened(): Unit =
+        runBlocking {
+            // Step 2D gate: someone who copies tillroll.db off the phone gets nothing without this phone's Keystore.
+            data.expenses.upsert(expense("exp-1"))
+            data.close()
+            val copy = File(context.cacheDir, "copied-$name")
+            context.getDatabasePath(name).copyTo(copy, overwrite = true)
+            try {
+                // Plain SQLite, as the sqlite3 tool on a computer: refused. A no-op error handler, because the
+                // default one deletes a file it reads as corrupt (ADR 0040).
+                assertFails {
+                    SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READONLY) {}.use { db ->
+                        db.rawQuery("SELECT count(*) FROM sqlite_master", null).use { it.moveToFirst() }
+                    }
+                }
+                // SQLCipher with any other key, as on another phone with another Keystore key: refused.
+                val otherKey = ("x'" + "00".repeat(32) + "'").encodeToByteArray()
+                assertFails {
+                    val connection = SQLCipherDriver(otherKey, null, null).open(copy.path)
+                    try {
+                        val statement = connection.prepare("SELECT count(*) FROM sqlite_master")
+                        try {
+                            statement.step()
+                        } finally {
+                            statement.close()
+                        }
+                    } finally {
+                        connection.close()
+                    }
+                }
+                assertTrue(copy.exists(), "probing must not delete the file")
+            } finally {
+                copy.delete()
+            }
             data = open()
         }
 

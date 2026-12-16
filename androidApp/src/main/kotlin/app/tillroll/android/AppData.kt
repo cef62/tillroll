@@ -13,7 +13,9 @@ import app.tillroll.scan.ui.ScanFlow
 import app.tillroll.shared.ui.components.EmptyState
 import app.tillroll.shared.ui.components.ScreenScaffold
 import app.tillroll.shared.ui.components.TillrollIcons
+import app.tillroll.spending.CategoryLearner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -39,7 +41,7 @@ object AppData {
         }
 }
 
-/** The scan flow on the real store and the ML Kit scanner. */
+/** The scan flow on the real store and the ML Kit scanner. Budget alerts after a save are left to step 2Z. */
 @Composable
 fun ScanEntry(onClose: () -> Unit) {
     val context = LocalContext.current
@@ -47,7 +49,17 @@ fun ScanEntry(onClose: () -> Unit) {
     val opened by produceState<TillrollData.Opened?>(null) { value = AppData.open(context) }
     when (val o = opened) {
         null -> Unit
-        is TillrollData.Opened.Ready -> ScanFlow(scanner, o.data.expenses, o.data.attachments, onClose)
+        is TillrollData.Opened.Ready ->
+            ScanFlow(scanner, o.data.expenses, o.data.attachments, onClose, suggestCategory = { merchant ->
+                // Category from the user's past choices for this shop (step 2C, ADR 0100).
+                CategoryLearner
+                    .learn(
+                        o.data.expenses.all(),
+                        o.data.categories
+                            .observeAll()
+                            .first(),
+                    ).suggest(merchant)
+            })
         // KeyLost changed nothing (ADR 0040); saying so is all this screen can do until restore (2E) exists.
         else ->
             ScreenScaffold("Scan receipt", onBack = onClose) { padding ->

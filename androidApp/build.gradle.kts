@@ -109,6 +109,9 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":scan"))
     implementation(project(":data"))
+    implementation(project(":security"))
+    // Step 2C: the scan flow uses its category learner; its screens are wired into the shell at step 2Z.
+    implementation(project(":spending"))
     implementation(libs.androidx.activity.compose)
     // Spike 1B scan screen (src/debug): not in release builds. It reads photos through ML Kit directly.
     debugImplementation(libs.kotlinx.serialization.json)

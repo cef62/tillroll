@@ -42,6 +42,9 @@ opened the encrypted store yet (ADR 0052).
   linked, a new `SCAN` expense, confirmed. Expense and attachment are stored together or not at all: the second step
   undoes the first on failure or cancellation. The draft is read again before saving; if it was confirmed or deleted
   meanwhile, the scan is saved as a new expense rather than overwrite the user's edit.
+- **Category.** An expense saved without a category gets step 2C's suggestion for its shop (`CategoryLearner`,
+  ADR 0100), passed in by `:androidApp`; a linked draft keeps a category it already has. Budget alerts after a save
+  are left to step 2Z.
 - **Return-by and warranty dates** are optional fields of the form and saved on the expense, so step 2F's reminders
   have data from scanned purchases.
 - **Store holder.** `AppData` in `:androidApp` opens `TillrollData` once per process for the first screen that needs
@@ -64,4 +67,7 @@ opened the encrypted store yet (ADR 0052).
 - A receipt scanned long after paying, or in another zone than the payment, will not link; the user saves it as a new
   expense. If that turns out to be common, a same-day fallback with exactly one candidate is the next step.
 - The manual add/edit form is not built here; it should reuse `ScanForm`'s validation when it is.
+- The app lock (ADR 0110) removes the whole app from the composition while locked. The scanner is another activity,
+  so a scan that keeps the scanner open past the auto-lock delay comes back to a locked app and starts over. If
+  that bites, the flow's state moves to a holder outside the composition.
 - `configChanges` is app-wide: a screen that relies on the activity being recreated (none today) must not.
