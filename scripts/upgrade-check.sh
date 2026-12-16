@@ -43,8 +43,12 @@ from=${from%% *} # "2 minSdk=26 targetSdk=36"
 
 # -r keeps data; Android refuses it (INSTALL_FAILED_UPDATE_INCOMPATIBLE) if the signing keys differ.
 adb install -r "$new" || fail "new APK does not install over the old one"
-[ "$(dev cat "$data")" = "$token" ] || fail "app data lost across the update"
 [ "$(info firstInstallTime)" = "$first" ] || fail "app was reinstalled, not updated"
-launch
 to=$(info versionCode)
-echo "UPGRADE OK: versionCode $from -> ${to%% *}, data kept, app starts"
+to=${to%% *}
+# An APK with another application id would install beside the old app and leave it untouched.
+[ "$to" -gt "$from" ] || fail "versionCode did not grow ($from -> $to): not an update of $pkg"
+launch
+# After the first start too: the new build must not drop data while it opens.
+[ "$(dev cat "$data")" = "$token" ] || fail "app data lost across the update"
+echo "UPGRADE OK: versionCode $from -> $to, data kept, app starts"

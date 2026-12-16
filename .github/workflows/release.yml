@@ -60,23 +60,25 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      - name: Signing key
+      # The real key reaches tag runs only; PR runs never resolve the secrets.
+      # The password goes to a file read only by the two Gradle steps: later steps (emulator, publish) never see it.
+      - name: Release signing key
+        if: env.IS_TAG == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
         run: |
-          key="$RUNNER_TEMP/release.p12"
-          if [ "$IS_TAG" = true ]; then
-            [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] || { echo "::error::release key secrets are not set (scripts/make-signing-keys.sh)"; exit 1; }
-            base64 -d <<<"$KEYSTORE_BASE64" >"$key"
-            password="$KEYSTORE_PASSWORD"
-          else
-            scripts/make-signing-keys.sh --throwaway "$RUNNER_TEMP"
-            password=throwaway
-          fi
-          # Password in a file, read only by the two Gradle steps: later steps (emulator, publish) never see it.
-          printf '%s' "$password" >"$RUNNER_TEMP/release-password"
-          echo "TILLROLL_RELEASE_KEYSTORE=$key" >>"$GITHUB_ENV"
+          [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] || { echo "::error::release key secrets are not set (scripts/make-signing-keys.sh)"; exit 1; }
+          base64 -d <<<"$KEYSTORE_BASE64" >"$RUNNER_TEMP/release.p12"
+          printf '%s' "$KEYSTORE_PASSWORD" >"$RUNNER_TEMP/release-password"
+          echo "TILLROLL_RELEASE_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
+
+      - name: Throwaway signing key
+        if: env.IS_TAG != 'true'
+        run: |
+          scripts/make-signing-keys.sh --throwaway "$RUNNER_TEMP"
+          printf throwaway >"$RUNNER_TEMP/release-password"
+          echo "TILLROLL_RELEASE_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
 
       # The build to update from: the latest published release, or, before the first one, this commit at 0.0.1
       # signed with the same key.

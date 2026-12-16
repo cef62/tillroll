@@ -20,4 +20,8 @@
   workflow's path filter missed `gradle.properties`, `gradlew` and `spikes/**`; the keystore password sat in
   `GITHUB_ENV` for every later step; tags with leading zeros could share a versionCode. Rule: a check that compares
   values parsed from tool output fails when the value is empty, and is tested on the real output line.
+- Copilot review then found 4 more, all fixed: PR runs resolved the release secrets before the tag check, so PR code
+  could read them; `--throwaway` could overwrite an existing key file; the data check ran only before the first
+  start of the new build; an APK with another application id would "pass" the update check. Rule: secrets go in a
+  step that only tag runs reach, and an update check asserts that the update actually happened (versionCode grew).
 - Estimate vs actual: planned at about 1 day of agent work; about 2 hours to the PR, CI and review still to run.

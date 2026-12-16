@@ -10,6 +10,8 @@ repo=cef62/tillroll
 # make_key <file> <alias> <common name>; password in $KEYPASS (env:, so it never shows in the process list).
 # PBE-SHA1-3DES: LibreSSL's default (RC2) and OpenSSL 3's default (AES) differ; Java reads 3DES from both.
 make_key() {
+  # Never overwrite a key file, whichever mode or folder: a lost release key ends all updates.
+  if [ -e "$1" ]; then echo "$1 already exists; not touching it."; exit 1; fi
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT # the unencrypted key.pem must not outlive a failed openssl step
   openssl req -x509 -newkey rsa:4096 -nodes -sha256 -days 10950 -subj "/CN=$3" \
