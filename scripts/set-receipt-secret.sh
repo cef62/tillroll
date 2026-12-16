@@ -7,9 +7,13 @@ dir="$(cd "${1:?usage: scripts/set-receipt-secret.sh <0C folder>}" && pwd)"
 cd "$dir"
 [ -f receipts.csv ] || { echo "no receipts.csv in $dir"; exit 1; }
 files=()
-# First column of every row after the header; CR from Excel stripped.
-while IFS=, read -r image _; do
-  [ -f "$image.ocr.json" ] && files+=("$image.ocr.json") || echo "warning: no $image.ocr.json"
+# First column of every row after the header: CR from Excel and quotes stripped; the last row may lack a newline.
+# A missing OCR file stops the script: CI would count that receipt as a parser failure.
+while IFS=, read -r image _ || [ -n "$image" ]; do
+  image="${image//\"/}"
+  [ -n "$image" ] || continue
+  [ -f "$image.ocr.json" ] || { echo "no $image.ocr.json in $dir"; exit 1; }
+  files+=("$image.ocr.json")
 done < <(tail -n +2 receipts.csv | tr -d '\r')
 [ ${#files[@]} -gt 0 ] || { echo "no OCR files for the rows of receipts.csv"; exit 1; }
 packed="$(tar -cJf - receipts.csv "${files[@]}" | base64 | tr -d '\n')"

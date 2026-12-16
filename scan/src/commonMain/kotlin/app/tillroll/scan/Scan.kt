@@ -92,11 +92,12 @@ data class ScanForm(
                 1900..9999
         }
 
-    fun localTime(): LocalTime? =
-        time.trim().takeIf { it.isNotEmpty() }?.let { t ->
-            // LocalTime.parse wants two-digit hours; receipts and people write 9:05 too.
-            runCatching { LocalTime.parse(if (t.length == 4) "0$t" else t) }.getOrNull()
-        }
+    /** `15:32`, `9:05`, `15.32` or `1532` (the number keyboard has no colon); minutes only, no seconds. */
+    fun localTime(): LocalTime? {
+        val m = Regex("""(\d{1,2})[:.]?(\d{2})""").matchEntire(time.trim()) ?: return null
+        val (h, min) = m.destructured
+        return if (h.toInt() in 0..23 && min.toInt() in 0..59) LocalTime(h.toInt(), min.toInt()) else null
+    }
 
     val timeValid: Boolean get() = time.isBlank() || localTime() != null
     val shopValid: Boolean get() = shop.isNotBlank()
@@ -105,9 +106,14 @@ data class ScanForm(
     val isValid: Boolean
         get() = money() != null && localDate() != null && timeValid && shopValid && returnByValid && warrantyValid
 
-    /** When and where: the printed date and time in [zone], the phone's zone at scan time (ADR 0050). */
-    fun occurrence(zone: TimeZone): Occurrence? =
-        localDate()?.takeIf { timeValid }?.let { Occurrence.of(it, localTime(), zone) }
+    /**
+     * When and where: the printed date and time in [zone], the phone's zone at scan time (ADR 0050). Null when the
+     * date or time is not valid, or the instant falls outside the domain's years (1 January 1900, 00:30 in Rome).
+     */
+    fun occurrence(zone: TimeZone): Occurrence? {
+        val date = localDate()?.takeIf { timeValid } ?: return null
+        return runCatching { Occurrence.of(date, localTime(), zone) }.getOrNull()
+    }
 
     companion object {
         /** Pre-fills the form from the parser; a field the parser did not find is left for the user. */
@@ -138,7 +144,18 @@ class ScanSaver(
     private val attachments: AttachmentRepository,
     private val now: () -> Instant,
 ) {
+    /**
+     * Not cancellable: Back during a save must not leave half of it (Room commits before the cancellation shows),
+     * and the save is short.
+     */
     suspend fun save(
+        form: ScanForm,
+        zone: TimeZone,
+        scan: ScannedReceipt,
+        payment: Expense?,
+    ): ExpenseId = withContext(NonCancellable) { store(form, zone, scan, payment) }
+
+    private suspend fun store(
         form: ScanForm,
         zone: TimeZone,
         scan: ScannedReceipt,
@@ -149,11 +166,16 @@ class ScanSaver(
         require(form.shopValid) { "blank shop" }
         require(form.returnByValid && form.warrantyValid) { "invalid return or warranty date" }
         val time = now().toMillis()
-        // Re-read: the draft may have been confirmed or deleted since the form showed it.
+        // Re-read: the draft may have been confirmed or deleted since the form showed it, and the form may have
+        // changed since the match was looked up. The link must still hold the matching rule.
         val draft =
             payment
                 ?.let { expenses.get(it.id) }
                 ?.takeIf { it.source == Source.GOOGLE_PAY && it.status == ExpenseStatus.DRAFT && it.amount == amount }
+                ?.takeIf { d ->
+                    val printed = occurrence.at ?: return@takeIf false
+                    d.occurrence.at?.let { (it - printed).absoluteValue <= MATCH_WINDOW } == true
+                }
         if (draft != null) {
             val confirmed =
                 draft.copy(
@@ -206,7 +228,7 @@ class ScanSaver(
         addedAt = at,
     )
 
-    /** Runs [step]; if it fails or is cancelled, runs [undo] (not cancellable) and rethrows the original failure. */
+    /** Runs [step]; if it fails, runs [undo] and rethrows the original failure. */
     private suspend fun undoOnFailure(
         undo: suspend () -> Unit,
         step: suspend () -> Unit,
@@ -214,7 +236,7 @@ class ScanSaver(
         try {
             step()
         } catch (e: Throwable) {
-            withContext(NonCancellable) { runCatching { undo() }.exceptionOrNull()?.let(e::addSuppressed) }
+            runCatching { undo() }.exceptionOrNull()?.let(e::addSuppressed)
             throw e
         }
     }

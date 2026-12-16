@@ -13,8 +13,10 @@ import app.tillroll.scan.ui.ScanFlow
 import app.tillroll.shared.ui.components.EmptyState
 import app.tillroll.shared.ui.components.ScreenScaffold
 import app.tillroll.shared.ui.components.TillrollIcons
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The encrypted store, opened once per process and kept open (step 2B; the first screen that needs it opens it).
@@ -30,7 +32,10 @@ object AppData {
     suspend fun open(context: Context): TillrollData.Opened =
         lock.withLock {
             data?.let { return@withLock TillrollData.Opened.Ready(it) }
-            TillrollData.open(context).also { if (it is TillrollData.Opened.Ready) data = it.data }
+            // Keystore unwrap, file reads and loading SQLCipher's native library: never on the main thread.
+            withContext(Dispatchers.IO) { TillrollData.open(context) }.also {
+                if (it is TillrollData.Opened.Ready) data = it.data
+            }
         }
 }
 

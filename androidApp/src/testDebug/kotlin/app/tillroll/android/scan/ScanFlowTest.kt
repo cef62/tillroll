@@ -118,6 +118,19 @@ class ScanFlowTest {
     }
 
     @Test
+    fun saveOnAnInvalidFormSavesNothingAndShowsWhy() {
+        start()
+        field("Amount").performTextReplacement("")
+        compose.onNodeWithText("Enter the amount paid, like 23.45").assertExists()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Confirm receipt").assertExists()
+        compose.runOnIdle {
+            assertEquals(listOf(DRAFT), expenses.byId.values.toList())
+            assertEquals(0, attachments.stored.size)
+        }
+    }
+
+    @Test
     fun closingTheScannerReturnsToExpensesWithNothingSaved() {
         val scanner = start(scanned = null)
         compose.onNodeWithText("No expenses yet").assertExists()

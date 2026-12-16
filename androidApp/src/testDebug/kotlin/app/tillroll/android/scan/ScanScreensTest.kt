@@ -45,6 +45,7 @@ class ScanScreensTest(
                     onLinkedChange = {},
                     saving = false,
                     saveFailed = false,
+                    scanFailed = false,
                     onSave = {},
                     onScanAgain = {},
                     onBack = {},

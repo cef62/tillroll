@@ -31,5 +31,6 @@ internal object ScanStrings {
 
     const val SAVE = "Save"
     const val SCAN_AGAIN = "Scan again"
+    const val RESCAN_FAILED = "The new scan could not be read. The receipt below is kept."
     const val SAVE_FAILED = "Could not save. Nothing was changed; try again."
 }

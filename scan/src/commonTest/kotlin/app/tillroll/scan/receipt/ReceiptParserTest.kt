@@ -307,4 +307,16 @@ class ReceiptParserTest {
         assertNull(time(Country.US, "12/01/2026 13:05 PM"))
         assertNull(time(Country.IT, "1:23:45:67"))
     }
+
+    // Review round 1 (PR 26): opening hours beat a labelled time; "AM" inside "AMEX" made a 24-hour time unreadable.
+    @Test
+    fun labelledTimeBeatsOpeningHoursAndCardNamesAreNotAmPm() {
+        assertEquals("18:20", time(Country.IT, "ORARIO 7:30-20:00", "TOTALE 12,00", "08/12/2026", "ORE 18.20"))
+        assertEquals("15:45", time(Country.US, "12/01/2026 15:45 AMEX"))
+        assertEquals("15:45", time(Country.US, "12/01/2026 3:45 PM AMEX"))
+        // Opening hours alone are never the purchase time.
+        assertNull(time(Country.US, "HOURS MON-FRI 9:00 - 21:00", "TOTAL 3.00", "12/01/2026"))
+        // A labelled time still loses to the time on the date's line.
+        assertEquals("18:25", time(Country.IT, "ORE 18.20", "08/12/2026 18:25"))
+    }
 }

@@ -109,6 +109,7 @@ fun ScanFlow(
                 onFormChange = {
                     form = it
                     saveFailed = false
+                    failed = false
                 },
                 payment = payment,
                 linked = payment != null && payment?.id !in unlinked,
@@ -116,9 +117,16 @@ fun ScanFlow(
                     payment?.id?.let { unlinked = if (on) unlinked - it else unlinked + it }
                 },
                 saving = saving,
-                saveFailed = saveFailed || failed,
+                saveFailed = saveFailed,
+                scanFailed = failed,
                 onSave = {
                     val receipt = scan ?: return@ConfirmScanScreen
+                    if (saving) return@ConfirmScanScreen
+                    // A date and time valid as text can still fall outside the domain's years in this zone.
+                    if (current.occurrence(zone) == null) {
+                        saveFailed = true
+                        return@ConfirmScanScreen
+                    }
                     val link = payment?.takeIf { it.id !in unlinked }
                     saving = true
                     scope.launch {

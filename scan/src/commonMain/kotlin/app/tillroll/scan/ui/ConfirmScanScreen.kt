@@ -16,6 +16,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -38,8 +39,8 @@ import kotlinx.datetime.toLocalDateTime
 
 /**
  * The pre-filled expense form after a scan (step 2B). Stateless: [ScanFlow] owns the state, so each state can be
- * shown and screenshot-tested alone. A field shows its error only once it holds text, except the amount and shop,
- * which a save needs.
+ * shown and screenshot-tested alone. Errors show under each invalid field. Save stays enabled (a disabled button's
+ * text fails the contrast check and tells nothing); [onSave] is called only for a valid form.
  */
 @Composable
 fun ConfirmScanScreen(
@@ -50,6 +51,7 @@ fun ConfirmScanScreen(
     onLinkedChange: (Boolean) -> Unit,
     saving: Boolean,
     saveFailed: Boolean,
+    scanFailed: Boolean,
     onSave: () -> Unit,
     onScanAgain: () -> Unit,
     onBack: () -> Unit,
@@ -120,9 +122,12 @@ fun ConfirmScanScreen(
             if (saveFailed) {
                 Text(ScanStrings.SAVE_FAILED, color = MaterialTheme.colorScheme.error)
             }
+            if (scanFailed) {
+                Text(ScanStrings.RESCAN_FAILED, color = MaterialTheme.colorScheme.error)
+            }
             Button(
-                onClick = onSave,
-                enabled = form.isValid && !saving,
+                onClick = { if (form.isValid) onSave() },
+                enabled = !saving,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(ScanStrings.SAVE) }
             OutlinedButton(
@@ -150,6 +155,13 @@ private fun Field(
         label = { Text(label) },
         placeholder = hint?.let { { Text(it) } },
         isError = error != null,
+        // The default unfocused label (onSurfaceVariant) is 4.29:1 on the light surface, under the 4.5:1 minimum.
+        colors =
+            OutlinedTextFieldDefaults.colors(
+                unfocusedLabelColor = MaterialTheme.colorScheme.onSurface,
+                focusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
+            ),
         supportingText = error?.let { { Text(it) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),

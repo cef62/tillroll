@@ -311,7 +311,11 @@ object ReceiptParser {
     // ---- time ----
 
     // 15:32, 15:32:07, "17: 46" (OCR space), 5:32 PM. Seconds are dropped.
-    private val clock = Regex("""(?<![\d:])(\d{1,2}):\s?(\d{2})(?::\d{2})?(?![\d:])\s*([AP]\.?M\.?)?""")
+    private val clock = Regex("""(?<![\d:])(\d{1,2}):\s?(\d{2})(?::\d{2})?(?![\d:])\s*([AP]\.?M\b\.?)?""")
+
+    // A time line of its own ("ORE 18.20", "TIME 18:20") beats any other; opening hours are never the purchase time.
+    private val timeLabel = Regex("""\b(ORE|ORA|TIME)\b""")
+    private val openingHours = Regex("""\b(ORARIO|ORARI|APERTO|APERTI|CHIUSO|HOURS|OPEN|CLOSED|MON|LUN)\b""")
 
     // Italy also prints 15.32: right after the date, before it, or after ORE (the shapes dottedTime skips).
     private val dottedAfterDate = Regex(numericDate.pattern + """\s+(\d{1,2})\.(\d{2})(?!\d)""")
@@ -352,7 +356,11 @@ object ReceiptParser {
             return null
         }
         dateLine?.let(::read)?.let { return Found(it, "date line") }
-        for (line in lines) read(line)?.let { return Found(it, "own line") }
+        val candidates = lines.filterNot { openingHours.containsMatchIn(it.text.uppercase()) }
+        for (line in candidates.filter { timeLabel.containsMatchIn(it.text.uppercase()) }) {
+            read(line)?.let { return Found(it, "time line") }
+        }
+        for (line in candidates) read(line)?.let { return Found(it, "own line") }
         return Found(null, "no time")
     }
 

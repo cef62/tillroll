@@ -19,8 +19,10 @@ import app.tillroll.shared.domain.ExpenseStatus
 import app.tillroll.shared.domain.Money
 import app.tillroll.shared.domain.Occurrence
 import app.tillroll.shared.domain.Source
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -162,6 +164,28 @@ class ScanTest {
         assertNull(noTime.occurrence(rome)?.at)
     }
 
+    // Review round 1 (PR 26): the number keyboard has no colon; seconds and out-of-range instants crashed the form.
+    @Test
+    fun timeTypedWithoutAColonIsReadAndSecondsAreRefused() {
+        val form = ScanForm("3", Currency.EUR, "2026-12-08", "1532", "Bar")
+        assertEquals(LocalTime(15, 32), form.localTime())
+        assertEquals(LocalTime(15, 32), form.copy(time = "15.32").localTime())
+        assertEquals(LocalTime(9, 5), form.copy(time = "905").localTime())
+        assertNull(form.copy(time = "15:32:07").localTime())
+        assertNull(form.copy(time = "15:32:07.1234").localTime())
+        assertNull(form.copy(time = "2460").localTime())
+        assertFalse(form.copy(time = "15:32:07.1234").isValid)
+    }
+
+    @Test
+    fun anInstantOutsideTheDomainYearsMakesTheFormInvalidNotACrash() {
+        val early = ScanForm("3", Currency.EUR, "1900-01-01", "00:30", "Bar")
+        assertNull(early.occurrence(rome))
+        val late = early.copy(date = "9999-12-31", time = "23:30")
+        assertNull(late.occurrence(TimeZone.of("America/New_York")))
+        assertTrue(early.copy(time = "").occurrence(rome) != null)
+    }
+
     @Test
     fun typedValuesAreReadOrRefused() {
         val form = ScanForm("23,45", Currency.EUR, "2026-12-08", "9:05", "Bar")
@@ -243,6 +267,41 @@ class ScanTest {
         assertTrue(id != draft.id)
         assertEquals("Edited", expenses.byId.getValue(draft.id).merchant)
         assertEquals(Source.SCAN, expenses.byId.getValue(id).source)
+    }
+
+    // Review round 1 (PR 26): Back during the save cancelled it after Room had committed the draft.
+    @Test
+    fun aSaveRunsToTheEndEvenWhenItsCallerIsCancelled() {
+        val draft = payment("p", printed)
+        val expenses = FakeExpenses(listOf(draft))
+        val attachments = FakeAttachments(expenses)
+        runBlocking {
+            val job =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    ScanSaver(expenses, attachments) { now }.save(form, rome, scan, draft)
+                }
+            job.cancel()
+            job.join()
+        }
+        assertEquals(ExpenseStatus.CONFIRMED, expenses.byId.getValue(draft.id).status)
+        assertEquals(
+            draft.id,
+            attachments.stored.values
+                .single()
+                .first.expenseId,
+        )
+    }
+
+    @Test
+    fun aMatchThatNoLongerFitsTheFormIsNotLinked() {
+        // The match was looked up at 15:32; the user then changed the time to 16:32 and saved at once.
+        val draft = payment("p", printed)
+        val expenses = FakeExpenses(listOf(draft))
+        val attachments = FakeAttachments(expenses)
+        val id =
+            runBlocking { ScanSaver(expenses, attachments) { now }.save(form.copy(time = "16:32"), rome, scan, draft) }
+        assertTrue(id != draft.id)
+        assertEquals(ExpenseStatus.DRAFT, expenses.byId.getValue(draft.id).status)
     }
 
     @Test
