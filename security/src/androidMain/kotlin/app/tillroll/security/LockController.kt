@@ -225,7 +225,11 @@ class LockController(
         val record = store.password ?: return Check.Ok
         // After a reboot the stored retryAt belongs to the old boot's clock and may lie days ahead: restart the wait
         // from now, or the right password would be refused until the new uptime caught up (review round 1, M1).
-        if (store.retryAt - now() > Throttle.delay(store.failures)) store.retryAt = now() + Throttle.delay(store.failures)
+        if (store.retryAt - now() >
+            Throttle.delay(store.failures)
+        ) {
+            store.retryAt = now() + Throttle.delay(store.failures)
+        }
         Throttle.remaining(store.failures, store.retryAt, now()).let { if (it > 0) return Check.Wait(it.toSeconds()) }
         if (withContext(compute) { hasher.verify(password, record) }) {
             resetFailures()
