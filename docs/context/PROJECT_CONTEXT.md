@@ -22,6 +22,7 @@ so the repository stays self-contained.
 |---|---|
 | `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests; JVM-only tests (file access) go in `androidHostTest`. `receipt/` holds the OCR JSON format and parser v0 (ADR 0020). `ui/` holds the app shell (ADR 0060): `theme/`, `navigation/` (`Route`, `Navigator`), `components/`, `screens/` and `TillrollApp` |
 | `:shared` `domain/` | The domain contract (ADR 0050): `Money`, `Occurrence`, `Expense`, `Category`, `Account`, `Attachment`, `Budget`, the frozen repository interfaces, and the export layout types (ADR 0051) |
+| `:spending` | Step 2C (ADR 0100, 0101): `CategoryLearner` (category from the latest confirmed choice per shop), budget logic (`budgetStatuses`, levels at 80 % and 100 %, `raisedAlerts`, `limitSave`), `MonthSummary`, money and month display, the stateless `MonthScreen` and `LimitsScreen`, and `OverviewRoute` / `LimitsRoute` wired to the repositories. The shell switches its Overview and Budgets entries to the routes at step 2Z |
 | `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
 | `:security` | The app lock (ADR 0110) behind `:shared` `ui/lock/AppLock`: `LockController` (password check, back-off, auto-lock, fingerprint fallback, host-tested with fakes), `PasswordHash` (PBKDF2) and `AndroidAppLock` (SharedPreferences, Keystore key, framework `BiometricPrompt`) |
 | `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations. `src/debug` holds the spike 1B scan screen (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
@@ -63,6 +64,8 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
 - Package root `app.tillroll`. Application id `app.tillroll`; debug builds `app.tillroll.debug` (ADR 0071). minSdk 26,
   compileSdk 37.1, targetSdk 36. Version from the release tag (`-Ptillroll.version`), default `0.0.1`.
 - Signing keys only in GitHub secrets and the owner's backup, never in the repository (ADR 0070).
+- Budgets count every expense dated in the month (drafts too, refunds subtract) in the limit's currency; alerts at
+  80 % and 100 % in integer arithmetic. Category suggestions come from stored expenses, never a rules table (ADR 0100).
 - Money as integer minor units plus an ISO 4217 currency (`EUR`, `USD`), never floating point, bounded to ±2^53−1
   (`Money`, ADR 0050). Totals and budgets stay per currency, never converted; totals use the charged amount.
 - An expense's month and export folder come from the local date at the place of purchase (`Occurrence.date`), not
