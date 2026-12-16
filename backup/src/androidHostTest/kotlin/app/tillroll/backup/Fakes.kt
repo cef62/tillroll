@@ -97,8 +97,8 @@ class FakeStore {
             override suspend fun upsert(expense: Expense) {
                 val clash =
                     expenses.values.any {
-                        it.id != expense.id && expense.sourceRef != null && it.source == expense.source &&
-                            it.sourceRef == expense.sourceRef
+                        val sameRef = expense.sourceRef != null && it.sourceRef == expense.sourceRef
+                        it.id != expense.id && it.source == expense.source && sameRef
                     }
                 require(!clash) { "UNIQUE constraint failed: expense.source, expense.sourceRef" }
                 expenses[expense.id] = expense
@@ -167,8 +167,8 @@ class FakeStore {
             override suspend fun upsert(budget: Budget) {
                 val clash =
                     budgets.values.any {
-                        it.id != budget.id && it.categoryId == budget.categoryId &&
-                            it.monthlyLimit.currency == budget.monthlyLimit.currency
+                        val sameCurrency = it.monthlyLimit.currency == budget.monthlyLimit.currency
+                        it.id != budget.id && it.categoryId == budget.categoryId && sameCurrency
                     }
                 require(!clash) { "UNIQUE constraint failed: budget.categoryKey, budget.currency" }
                 budgets[budget.id] = budget
