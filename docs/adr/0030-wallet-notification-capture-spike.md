@@ -92,7 +92,7 @@ USD format, from the same activity list (not from notifications): English UI sho
 `€16.10`. A US merchant can also charge in EUR (currency conversion at the terminal), so the currency comes from the
 amount, never from the merchant's country.
 
-Open for the gate: 10+ payments (5 logged), a USD notification (none expected soon), 90%+ capture (83%).
+Open for the gate: 10+ payments (5 logged), 90%+ capture (83%). The USD notification is waived (ADR 0031).
 
 ## Consequences
 
