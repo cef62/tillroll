@@ -35,6 +35,7 @@ object Reminders {
     private const val PREFS = "reminders"
     private const val SENT = "sent"
     private const val TAG = "TillrollReminders"
+    private const val MAX_ACTIVE = 40
     private const val PUBLIC_TITLE = "Return or warranty reminder"
 
     /** Starts the daily check unless it is already queued. Call on every app start: it revives a broken chain. */
@@ -131,6 +132,8 @@ object Reminders {
             Log.i(TAG, "notifications off (channel blocked: $blocked), ${reminder.kind} reminder waits")
             return false
         }
+        // Android drops posts silently past about 50 active notifications per app: keep the rest unsent for a later day.
+        if (manager.activeNotifications.size >= MAX_ACTIVE) return false
         val open =
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
