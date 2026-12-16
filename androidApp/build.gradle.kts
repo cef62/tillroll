@@ -49,7 +49,12 @@ android {
                 .toInt()
         versionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
         versionName = appVersion
+        // Device tests in src/androidTest (step 2A capture, ADR 0080), run by the capture-device workflow.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    // rules/rules.json ships as the asset rules.json: the Wallet rules (ADR 0080); step 3B adds its refresh.
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("rules"))
 
     signingConfigs {
         env("TILLROLL_RELEASE_KEYSTORE")?.let { path ->
@@ -107,6 +112,8 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":data"))
+    implementation(project(":capture"))
     implementation(libs.androidx.activity.compose)
     // Spike 1B scan screen (src/debug): not in release builds.
     debugImplementation(libs.kotlinx.serialization.json)
@@ -121,4 +128,8 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.accessibility.check)
     testImplementation(libs.androidx.compose.ui.test.junit4)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.kotlin.test)
 }

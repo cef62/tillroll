@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "version": 1,
+  "wallet": {
+    "packages": ["com.google.android.apps.walletnfcrel"],
+    "ignoredChannels": ["wallet.silent_notifications"],
+    "currencies": {"€": "EUR", "EUR": "EUR", "US$": "USD", "$": "USD", "USD": "USD"},
+    "templates": [
+      {"name": "amount-with-card", "title": "(?<merchant>.*\\S.*)", "text": "(?<amount>.+?) (?:with|con) (?<card>.+)"},
+      {"name": "amount-in-text", "title": "(?<merchant>.*\\S.*)", "text": "(?<amount>.+)"},
+      {"name": "amount-at-merchant-in-title", "title": "(?<amount>.+?) (?:at|presso) (?<merchant>.+)", "text": ".*"},
+      {"name": "amount-in-title", "title": "(?<amount>.+)", "text": "(?:at |presso )?(?<merchant>.*\\S.*)"}
+    ]
+  }
+}
