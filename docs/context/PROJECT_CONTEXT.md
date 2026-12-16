@@ -10,8 +10,9 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 
 ## Status
 
-Phase 1 (Spikes): 1A Google Pay listener, 1B scan pipeline, 1C storage and security run in parallel. 0A and 0B
-are done; the 0C receipt set is still open (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
+Phase 2 contracts: step 2.0a (domain and data contract) adds the domain model, export schema and encrypted store;
+2.0b (app shell) and 3A (release pipeline) run beside it. Spikes 1B and 1C are done; 1A (Google Pay) is still
+logging payments. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
 kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
 so the repository stays self-contained.
 
@@ -20,8 +21,9 @@ so the repository stays self-contained.
 | Module | What lives there |
 |---|---|
 | `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests; JVM-only tests (file access) go in `androidHostTest`. `receipt/` holds the OCR JSON format and parser v0 (ADR 0020) |
+| `:shared` `domain/` | The domain contract (ADR 0050): `Money`, `Occurrence`, `Expense`, `Category`, `Account`, `Attachment`, `Budget`, the frozen repository interfaces, and the export layout types (ADR 0051) |
+| `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
 | `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations. `src/debug` holds the spike 1B scan screen (debug builds only) |
-| `:spikes:storage` | Spike 1C, throwaway: Room 3 and SQLDelight on SQLCipher, Keystore-wrapped key, export. Delete in step 2.0a |
 
 ## Commands
 
@@ -37,20 +39,27 @@ so the repository stays self-contained.
 | Docs and retro shape | `scripts/check-docs.sh` |
 | Copy OCR files from the phone (spike 1B screen) | `scripts/pull-ocr.sh <0C folder>` |
 | Receipt accuracy per country on the 0C set | `scripts/receipt-report.sh <0C folder>` (needs the Android SDK) |
-| Spike 1C device proof (emulator or phone; reboots it; downloads the APK from CI without a local build, needs `gh`) | `scripts/spike-1c-device.sh` |
+| Data device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
-`.github/workflows/spike-1c.yml` runs the spike 1C device proof on an emulator when `spikes/storage` changes.
+`.github/workflows/data-device.yml` runs the `:data` device tests on an emulator when `data/` or the domain changes.
+The gate fails when the build changes `data/schemas/`: a schema change needs a new version and a migration test.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
 
 ## Conventions
 
 - Versions only in `gradle/libs.versions.toml`. GitHub Actions pinned by commit SHA with the version in a comment.
 - Package root `app.tillroll`. Application id `app.tillroll`. minSdk 26, compile and target SDK 36.
-- Money as integer minor units plus an ISO 4217 currency (`EUR`, `USD`), never floating point (ADR 0013, enforced
-  in step 2.0a). Receipts and payments come from Italy and the US.
+- Money as integer minor units plus an ISO 4217 currency (`EUR`, `USD`), never floating point, bounded to ±2^53−1
+  (`Money`, ADR 0050). Totals and budgets stay per currency, never converted; totals use the charged amount.
+- An expense's month and export folder come from the local date at the place of purchase (`Occurrence.date`), not
+  from the phone's current zone. Instants are millisecond precision.
+- Repository interfaces in `shared/domain/Repositories.kt` and the export schema `docs/export/export-v1.schema.json`
+  are frozen: changing either needs an ADR.
 - Storage (ADR 0040): Room 3 on SQLCipher's `androidx.sqlite` driver; a Keystore key wraps the data key; images are
   AES-GCM files. Never open the database file with the framework SQLite: it deletes files it reads as corrupt.
+  `TillrollData.open` returns `KeyLost` (and changes nothing) when a database exists without a working key.
+  Don't use Room's `@Upsert` or `REPLACE` on tables with a second unique index or cascading children (ADR 0052).
 - Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
   `.opencode/`). Process: `CONTRIBUTING.md`.
 

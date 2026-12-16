@@ -101,7 +101,7 @@ class TillrollDataTest {
         assertIs<TillrollData.Opened.Ready>(TillrollData.open(context, name)).data
 
     @Before
-    fun setUp() = runBlocking { data = open() }
+    fun setUp(): Unit = runBlocking { data = open() }
 
     @After
     fun tearDown() {
@@ -111,7 +111,7 @@ class TillrollDataTest {
     }
 
     @Test
-    fun everyEntityRoundTripsThroughTheDatabaseAndAReopen() =
+    fun everyEntityRoundTripsThroughTheDatabaseAndAReopen(): Unit =
         runBlocking {
             val category = Category(CategoryId("cat-1"), "Spesa", 0xFF4CAF50, false)
             val account = Account(AccountId("acc-1"), "Visa", AccountKind.CARD, EUR, "Visa •• 1234", false)
@@ -155,7 +155,7 @@ class TillrollDataTest {
         }
 
     @Test
-    fun updatingAnExpenseKeepsItsAttachments() =
+    fun updatingAnExpenseKeepsItsAttachments(): Unit =
         runBlocking {
             data.expenses.upsert(expense("exp-1"))
             data.attachments.add(attachment("att-1", "exp-1"), bytes)
@@ -172,7 +172,7 @@ class TillrollDataTest {
         }
 
     @Test
-    fun aSecondCopyOfTheSameWalletNotificationFails() =
+    fun aSecondCopyOfTheSameWalletNotificationFails(): Unit =
         runBlocking {
             val ref = "wallet:key-1:1798759800000"
             val first = expense("exp-1", source = Source.GOOGLE_PAY, sourceRef = ref, status = ExpenseStatus.DRAFT)
@@ -187,7 +187,7 @@ class TillrollDataTest {
         }
 
     @Test
-    fun monthsFollowTheLocalDateAtThePlaceOfPurchase() =
+    fun monthsFollowTheLocalDateAtThePlaceOfPurchase(): Unit =
         runBlocking {
             // 21:00 in Los Angeles on 31 Dec is already 1 Jan in Rome and in UTC; 00:30 on 1 Jan in Rome is 31 Dec UTC.
             val la =
@@ -209,7 +209,7 @@ class TillrollDataTest {
         }
 
     @Test
-    fun findNearMatchesExactAmountAndCurrencyWithinTheWindow() =
+    fun findNearMatchesExactAmountAndCurrencyWithinTheWindow(): Unit =
         runBlocking {
             val pay = expense("exp-pay", Money(1250, EUR), Occurrence.of(t0, rome), Source.GOOGLE_PAY, "wallet:k:1")
             data.expenses.upsert(pay)
@@ -223,7 +223,7 @@ class TillrollDataTest {
         }
 
     @Test
-    fun deletingAnExpenseDeletesItsAttachmentRowsAndFiles() =
+    fun deletingAnExpenseDeletesItsAttachmentRowsAndFiles(): Unit =
         runBlocking {
             data.expenses.upsert(expense("exp-1"))
             data.attachments.add(attachment("att-1", "exp-1"), bytes)
@@ -237,7 +237,7 @@ class TillrollDataTest {
         }
 
     @Test
-    fun attachmentsAreCheckedAndEncrypted() =
+    fun attachmentsAreCheckedAndEncrypted(): Unit =
         runBlocking {
             data.expenses.upsert(expense("exp-1"))
             // Wrong hash, wrong size, missing expense: nothing is stored.
@@ -257,7 +257,7 @@ class TillrollDataTest {
         }
 
     @Test
-    fun oneBudgetPerCategoryAndCurrency() =
+    fun oneBudgetPerCategoryAndCurrency(): Unit =
         runBlocking {
             val overall = Budget(BudgetId("bud-1"), null, Money(500_00, EUR))
             data.budgets.upsert(overall)
@@ -279,7 +279,7 @@ class TillrollDataTest {
         }
 
     @Test
-    fun theDatabaseFileIsEncrypted() =
+    fun theDatabaseFileIsEncrypted(): Unit =
         runBlocking {
             data.expenses.upsert(expense("exp-1"))
             data.close()
@@ -289,7 +289,7 @@ class TillrollDataTest {
         }
 
     @Test
-    fun aLostKeyIsReportedAndTheDatabaseIsLeftUntouched() =
+    fun aLostKeyIsReportedAndTheDatabaseIsLeftUntouched(): Unit =
         runBlocking {
             data.expenses.upsert(expense("exp-1"))
             data.close()
