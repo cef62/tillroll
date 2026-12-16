@@ -18,9 +18,6 @@ class TillrollData private constructor(
     private val db: TillrollDb,
     vault: AttachmentVault,
 ) : AutoCloseable {
-    // One lock for every change that touches attachment files and rows together, so no interleaving can leave a
-    // row without its file or remove a file another call just wrote.
-    private val files = Mutex()
     val expenses: ExpenseRepository = RoomExpenseRepository(db, vault, files)
     val attachments: AttachmentRepository = RoomAttachmentRepository(db, vault, files)
     val categories: CategoryRepository = RoomCategoryRepository(db)
@@ -53,6 +50,10 @@ class TillrollData private constructor(
         const val DB_NAME = "tillroll.db"
 
         private val opening = Mutex()
+
+        // One lock for every change that touches attachment files and rows together, so no interleaving can leave a
+        // row without its file or remove a file another call just wrote. Process-wide: all handles share one folder.
+        private val files = Mutex()
 
         private var sqlcipherLoaded = false
 
