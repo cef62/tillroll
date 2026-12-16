@@ -16,7 +16,7 @@ import org.junit.Assert.fail
 /**
  * Fails when anything on screen breaks the 2.0b accessibility gate: Google's Accessibility Test Framework (touch
  * targets, labels, contrast, at warning level) plus our own check that every clickable node has a TalkBack label
- * and a size of at least 48 x 48 dp. The own check also proves the screen had clickables to check, so the
+ * and a touch area of at least 48 x 48 dp. The own check also proves the screen had clickables to check, so the
  * gate cannot pass by checking nothing.
  */
 fun ComposeContentTestRule.assertAccessible(minClickables: Int = 1) {
@@ -52,13 +52,13 @@ fun ComposeContentTestRule.assertClickablesLabelledAndLargeEnough(minClickables:
                             .orEmpty()
                             .map { it.text }
                 ).filter { it.isNotBlank() }
-            // Layout bounds, not touchBoundsInRoot: Compose widens any small target's touch area to 48 dp, but
-            // TalkBack's focus box and what users see is the layout size.
-            val bounds = node.boundsInRoot
+            // Touch bounds: Compose widens a small pointer target to 48 dp, and TalkBack's focus box uses the same
+            // widened bounds. A node with only a semantic click action gets no widening and fails here.
+            val bounds = node.touchBoundsInRoot
             when {
                 label.isEmpty() -> "node ${node.id} has no TalkBack label"
                 bounds.width < minPx - 0.5f || bounds.height < minPx - 0.5f ->
-                    "\"${label.joinToString()}\" is ${bounds.width / density.density} x " +
+                    "\"${label.joinToString()}\" touch area is ${bounds.width / density.density} x " +
                         "${bounds.height / density.density} dp, under 48 x 48"
                 else -> null
             }

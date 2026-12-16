@@ -31,7 +31,6 @@ import app.tillroll.shared.ui.screens.SettingsScreen
  */
 @Composable
 fun TillrollApp(navigator: Navigator) {
-    val back: () -> Unit = { navigator.back() }
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -45,7 +44,7 @@ fun TillrollApp(navigator: Navigator) {
         NavDisplay(
             backStack = navigator.backStack,
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-            onBack = back,
+            onBack = { navigator.back() },
             entryProvider =
                 entryProvider {
                     entry<Route.Overview> { OverviewScreen() }
@@ -61,10 +60,15 @@ fun TillrollApp(navigator: Navigator) {
                             onGooglePayCapture = { navigator.open(Route.NotificationAccess) },
                         )
                     }
-                    entry<Route.ExpenseDetail> { ExpenseDetailScreen(back) }
-                    entry<Route.EditExpense> { EditExpenseScreen(isNew = it.expenseId == null, onBack = back) }
-                    entry<Route.Scan> { ScanScreen(back) }
-                    entry<Route.NotificationAccess> { NotificationAccessScreen(back) }
+                    // Back buttons pop only their own screen (see Navigator.backFrom).
+                    entry<Route.ExpenseDetail> { ExpenseDetailScreen { navigator.backFrom(it) } }
+                    entry<Route.EditExpense> {
+                        EditExpenseScreen(
+                            isNew = it.expenseId == null,
+                        ) { navigator.backFrom(it) }
+                    }
+                    entry<Route.Scan> { ScanScreen { navigator.backFrom(it) } }
+                    entry<Route.NotificationAccess> { NotificationAccessScreen { navigator.backFrom(it) } }
                 },
         )
     }

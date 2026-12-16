@@ -45,6 +45,12 @@ class Navigator(
         return true
     }
 
+    /**
+     * Pops [route] only if it is still on top. A screen's Back button stays tappable while its pop animation runs;
+     * without this guard a double tap would pop the screen below as well.
+     */
+    fun backFrom(route: Route): Boolean = current == route && back()
+
     companion object {
         private val routes = ListSerializer(Route.serializer())
 

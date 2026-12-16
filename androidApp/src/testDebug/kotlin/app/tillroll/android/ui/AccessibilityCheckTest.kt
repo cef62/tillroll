@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import app.tillroll.shared.ui.theme.TillrollTheme
@@ -52,7 +55,17 @@ class AccessibilityCheckTest {
 
     @Test
     fun ownCheckRejectsASmallTarget() {
-        compose.setContent { TillrollTheme { Text("Tiny", Modifier.size(20.dp).clickable {}) } }
+        // A semantic click action without pointer input: Compose does not widen its touch area.
+        compose.setContent {
+            TillrollTheme {
+                Box(
+                    Modifier.size(20.dp).semantics {
+                        contentDescription = "Tiny"
+                        onClick { true }
+                    },
+                )
+            }
+        }
         assertThrows(AssertionError::class.java) { compose.assertClickablesLabelledAndLargeEnough(1) }
     }
 

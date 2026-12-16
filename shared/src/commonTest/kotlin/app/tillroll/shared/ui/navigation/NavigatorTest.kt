@@ -56,6 +56,16 @@ class NavigatorTest {
     }
 
     @Test
+    fun aSecondBackTapFromTheSameScreenDoesNothing() {
+        val nav = Navigator()
+        nav.select(Tab.Settings)
+        nav.open(Route.NotificationAccess)
+        assertTrue(nav.backFrom(Route.NotificationAccess))
+        assertFalse(nav.backFrom(Route.NotificationAccess), "the screen is gone; Settings must stay")
+        assertEquals(listOf(Route.Overview, Route.Settings), nav.backStack)
+    }
+
+    @Test
     fun tabsCannotBePushed() {
         assertFailsWith<IllegalArgumentException> { Navigator().open(Route.Expenses) }
     }
