@@ -55,6 +55,8 @@ fun ComposeContentTestRule.assertClickablesLabelledAndLargeEnough(minClickables:
             // Size of the layout node that owns the click: it includes Material's minimumInteractiveComponentSize
             // padding (an icon button draws 40 dp inside a 48 dp node), but not Compose's automatic touch widening,
             // which SemanticsNode.touchBoundsInRoot always reports as 48 dp and so cannot catch a small target.
+            // ponytail: a small click target placed off-centre inside a 48 dp node would pass; no screen does that.
+            // If one ever does, compare the clickable's own bounds against the node's instead.
             val width = node.layoutInfo.width.toFloat()
             val height = node.layoutInfo.height.toFloat()
             when {
