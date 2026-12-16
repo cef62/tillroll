@@ -39,6 +39,8 @@ data class WalletRules(
         require(currencies.keys.none { it.any(Char::isDigit) }) { "a currency token cannot contain digits" }
         require(templates.isNotEmpty()) { "no templates" }
         templates.forEach { t ->
+            t.titleRegex
+            t.textRegex
             // Compiles both now, so a broken file fails at load time, not on the first payment. Groups are checked on
             // the compiled patterns: a text scan is fooled by an escaped paren or a character class (review R1-m2).
             listOf("amount", "merchant").forEach { name ->
@@ -74,10 +76,11 @@ data class WalletRules(
             return file.wallet
         }
 
-        // `(?:p)|` always matches "" through its empty branch; asking it for an undefined group throws.
+        // `(?:p)|` always matches "" through its empty branch; asking it for an undefined group throws. The newline
+        // ends a trailing `(?x)` comment, which would otherwise swallow the wrapper.
         private fun hasGroup(
             regex: Regex,
             name: String,
-        ) = runCatching { Regex("(?:${regex.pattern})|").matchEntire("")!!.groups[name] }.isSuccess
+        ) = runCatching { Regex("(?:${regex.pattern}\n)|").matchEntire("")!!.groups[name] }.isSuccess
     }
 }

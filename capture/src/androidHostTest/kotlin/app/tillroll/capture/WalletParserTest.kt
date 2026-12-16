@@ -77,6 +77,11 @@ class WalletParserTest {
             Triple("Shop €12.34", "Visa •••• 1234", pay(1234, EUR, "Shop")),
             Triple("Shop €12.34", null, pay(1234, EUR, "Shop")),
             Triple("Parking 2€/h", "Visa •••• 1234", pay(200, EUR, "Parking")),
+            // 2A review round 2 (R2-m2): space-grouped thousands stay whole; a title with no letters before the amount
+            // is all amount; a flight number stays in the merchant.
+            Triple("1 234,56€", "Shop", pay(123456, EUR, "Shop")),
+            Triple("Shop 1 234,56€", null, pay(123456, EUR, "Shop")),
+            Triple("Volo AZ 123 €45,00", "Visa •••• 1234", pay(4500, EUR, "Volo AZ 123")),
             // 2A: a text wrapped over two lines still reads.
             Triple("PIZZERIA CORSO", "€33.50 with\ncredito blu", pay(3350, EUR, "PIZZERIA CORSO", "credito blu")),
         )
@@ -110,6 +115,12 @@ class WalletParserTest {
         // An unknown currency.
         assertFailsWith<IllegalArgumentException> { WalletRules.parse(ok.replace("\"USD\"}", "\"GBP\"}")) }
         assertFailsWith<IllegalArgumentException> { WalletRules.parse("""{"format":1,"version":1,"wallet":{}}""") }
+        // Review R2-m1: a text pattern that does not compile, in a template whose groups are all in the title.
+        assertFailsWith<IllegalArgumentException> {
+            WalletRules.parse(
+                ok.replace("\"text\": \".*\"}", "\"text\": \"(\"}"),
+            )
+        }
         // Review R1-m2: text that looks like a group but compiles to none (escaped paren, character class).
         assertFailsWith<IllegalArgumentException> { WalletRules.parse(ok.replace(AMOUNT_TEXT, ESCAPED)) }
         assertFailsWith<IllegalArgumentException> { WalletRules.parse(ok.replace(AMOUNT_TEXT, IN_CLASS)) }

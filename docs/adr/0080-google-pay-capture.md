@@ -65,6 +65,9 @@ Step 3B owns the signed, refreshable copy of the rules file.
   when Wallet was used but nothing was captured (ADR 0005) is not built yet.
 - If Wallet ever re-posts one payment's notification (same key, new post time), it makes a second draft. The 1A log
   shows one notification per payment; the 7-day trial watches for doubles (review R1-m3, deferred).
+- A rules file that does not load makes the listener read nothing (logged as `rules-error`, without the payment).
+  The bundled file is tested; 3B's refresh must run `WalletRules.parse` on a downloaded file before it replaces the
+  current one (review R2-m3, deferred to 3B).
 - The amount reading assumes 2 minor digits; a currency with another number of digits needs a code change.
 - Debug builds hold `POST_NOTIFICATIONS` for the device test.
 - If step 2D makes the store open only after the user unlocks the app, the listener cannot write in the background:
