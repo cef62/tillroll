@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Step 3B gate (ADR 0140, 0141): on an emulator, the app updates itself from version N to N+1 through its own
+# updater and the system installer, keeps its data, refuses an APK whose hash does not match, and refuses a tampered
+# rules file while it accepts a signed one. Both APKs must be built with -Ptillroll.updateBaseUrl=http://10.0.2.2:8765/
+# and signed with <release.p12>, which also signs the rules (password in $KEYPASS). Needs adb root (google_apis).
+#   KEYPASS=… scripts/self-update-check.sh <old.apk> <new.apk> <new version> <release.p12>
+set -euo pipefail
+old="${1:?usage: scripts/self-update-check.sh <old.apk> <new.apk> <new version> <release.p12>}"
+new="${2:?}"
+version="${3:?}"
+p12="${4:?}"
+pkg=app.tillroll
+port=8765
+here="$(cd "$(dirname "$0")" && pwd)"
+fail() {
+  echo "SELF-UPDATE FAIL: $*" >&2
+  adb logcat -d -s TillrollUpdater:* >&2 || true
+  exit 1
+}
+dev() { adb shell "$@" | tr -d '\r'; }
+info() { dev dumpsys package "$pkg" | grep -m1 -E "^ *$1=" | sed -E "s/^ *$1=//; s/ .*//"; }
+
+# The fake release server: the same paths as https://github.com/cef62/tillroll/releases/.
+srv=$(mktemp -d)
+mkdir -p "$srv/latest/download" "$srv/download/v$version" "$srv/download/rules"
+cp "$new" "$srv/download/v$version/tillroll-$version.apk"
+python3 -m http.server "$port" --bind 0.0.0.0 --directory "$srv" >/dev/null 2>&1 &
+server=$!
+trap 'kill $server 2>/dev/null || true; rm -rf "$srv"' EXIT
+
+# update_file <sha256>: what release.yml publishes as update.json.
+update_file() {
+  local code size
+  code=$(aapt2_dump_code "$new")
+  size=$(wc -c <"$new" | tr -d ' ')
+  printf '{"version":"%s","versionCode":%s,"url":"http://10.0.2.2:%s/download/v%s/tillroll-%s.apk","sha256":"%s","size":%s}\n' \
+    "$version" "$code" "$port" "$version" "$version" "$1" "$size" >"$srv/latest/download/update.json"
+}
+aapt2_dump_code() {
+  local aapt2
+  aapt2=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2
+  "$aapt2" dump badging "$1" | sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p" | head -1
+}
+
+# UI driving through uiautomator: Compose exposes its text to accessibility, so the dump shows it.
+dump() {
+  for _ in 1 2 3 4 5; do
+    if adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
+      adb shell cat /sdcard/ui.xml
+      return
+    fi
+    sleep 1
+  done
+}
+# find <text> [exact]: centre of the first node whose text or description contains (or equals) <text>.
+find_node() {
+  python3 -I -c '
+import re, sys, xml.etree.ElementTree as ET
+want, exact = sys.argv[1], sys.argv[2] == "exact"
+for n in ET.fromstring(sys.stdin.read()).iter("node"):
+    for v in (n.get("text", ""), n.get("content-desc", "")):
+        if (v == want) if exact else (want in v):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            sys.exit(0)
+sys.exit(1)' "$1" "${2:-contains}"
+}
+wait_for() {
+  local xy
+  for _ in $(seq 1 "${3:-30}"); do
+    if xy=$(dump | find_node "$1" "${2:-contains}"); then
+      echo "$xy"
+      return
+    fi
+    sleep 1
+  done
+  dump >&2
+  fail "no '$1' on screen"
+}
+tap() {
+  local xy
+  xy=$(wait_for "$@")
+  # shellcheck disable=SC2086 # "x y"
+  adb shell input tap $xy
+}
+open_settings() {
+  adb shell am force-stop "$pkg"
+  dev am start -W -n "$pkg/app.tillroll.android.MainActivity" >/dev/null
+  tap Settings exact
+  wait_for "App updates" >/dev/null
+}
+
+# Rules: version 2, signed; the tampered copy has its payload changed after signing.
+rules="$srv/download/rules/rules.json"
+printf '{"format":1,"version":2,"wallet":{"check":"signed"}}\n' >"$rules"
+"$here/sign-rules.sh" "$p12" "$rules" >/dev/null
+sed -i 's/signed/tamper/' "$rules"
+update_file "$(printf '0%.0s' $(seq 1 64))" # an APK whose hash does not match
+
+adb root >/dev/null
+adb wait-for-device
+adb uninstall "$pkg" >/dev/null 2>&1 || true
+adb install "$old" >/dev/null || fail "old APK does not install"
+# What the user grants on the "Install unknown apps" screen the first time.
+adb shell appops set "$pkg" REQUEST_INSTALL_PACKAGES allow
+data="/data/data/$pkg/files/self-update-check"
+token="$(date +%s)-$RANDOM"
+owner=$(dev stat -c %u "/data/data/$pkg")
+dev "mkdir -p /data/data/$pkg/files && echo $token > $data && chown -R $owner:$owner /data/data/$pkg/files && restorecon -R /data/data/$pkg/files"
+first=$(info firstInstallTime)
+from=$(info versionCode)
+[ -n "$first" ] && [ -n "$from" ] || fail "no package info for $pkg"
+
+echo "1. Tampered rules and an APK with the wrong hash are refused"
+open_settings
+tap "App updates"
+wait_for "Version $version is ready" >/dev/null
+dump | find_node "Version 1" exact >/dev/null || fail "tampered rules file was accepted"
+tap "App updates"
+wait_for "failed its security check" >/dev/null 60
+[ "$(info versionCode)" = "$from" ] || fail "an APK with the wrong hash was installed"
+
+echo "2. Signed rules are taken; the update installs over the old version"
+printf '{"format":1,"version":2,"wallet":{"check":"signed"}}\n' >"$rules"
+"$here/sign-rules.sh" "$p12" "$rules" >/dev/null
+update_file "$(sha256sum "$new" | cut -d' ' -f1)"
+tap "App updates"
+wait_for "Version $version is ready" >/dev/null
+wait_for "Version 2" exact >/dev/null
+tap "App updates"
+# The system installer asks to confirm the update.
+tap Update exact 60
+for _ in $(seq 1 60); do
+  [ "$(info versionCode)" != "$from" ] && break
+  sleep 1
+done
+to=$(info versionCode)
+[ "$to" -gt "$from" ] || fail "versionCode did not grow ($from -> $to)"
+[ "$(info firstInstallTime)" = "$first" ] || fail "app was reinstalled, not updated"
+[ "$(dev cat "$data")" = "$token" ] || fail "app data lost across the update"
+
+echo "3. The new version starts and keeps the signed rules"
+open_settings
+wait_for "Version $version. Tap to check" >/dev/null
+wait_for "Version 2" exact >/dev/null
+echo "SELF-UPDATE OK: versionCode $from -> $to through the app, data kept, bad APK and tampered rules refused"

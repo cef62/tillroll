@@ -18,6 +18,11 @@ val versionParts =
         ?.map(String::toInt)
         ?: error("tillroll.version must be MAJOR.MINOR.PATCH, got '$appVersion'")
 
+// Self-updater source (ADR 0140): the repository's releases. scripts/self-update-check.sh builds against a local
+// server instead (http://10.0.2.2:8765/), which is the only case that allows cleartext traffic.
+val updateBaseUrl =
+    providers.gradleProperty("tillroll.updateBaseUrl").getOrElse("https://github.com/cef62/tillroll/releases/")
+
 // Keys never live in the repository (ADR 0070): CI writes them from secrets and passes their paths here.
 fun env(name: String): String? = providers.environmentVariable(name).orNull
 
@@ -49,7 +54,15 @@ android {
                 .toInt()
         versionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
         versionName = appVersion
+        buildConfigField("String", "UPDATE_BASE_URL", "\"$updateBaseUrl\"")
+        manifestPlaceholders["cleartext"] = updateBaseUrl.startsWith("http://").toString()
     }
+
+    // The parsing rules (ADR 0141) ship as the asset rules.json; lane 2A reads the same file.
+    sourceSets
+        .getByName("main")
+        .assets.directories
+        .add("../rules")
 
     signingConfigs {
         env("TILLROLL_RELEASE_KEYSTORE")?.let { path ->
@@ -89,6 +102,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // Screenshot, navigation and accessibility tests run on the JVM with Robolectric (ADR 0061).
@@ -107,6 +121,7 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":updater"))
     implementation(libs.androidx.activity.compose)
     // Spike 1B scan screen (src/debug): not in release builds.
     debugImplementation(libs.kotlinx.serialization.json)

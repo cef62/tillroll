@@ -12,6 +12,8 @@ on:
       - shared/**
       - gradle/**
       - data/**
+      - updater/**
+      - rules/**
       - "*.gradle.kts"
       - gradle.properties
       - gradlew*
@@ -111,6 +113,14 @@ jobs:
           cert=$("$apksigner" verify --print-certs "$apk" | grep -m1 'certificate SHA-256 digest' | cut -d' ' -f6)
           [ -n "$cert" ] || { echo "::error::APK is not signed"; exit 1; }
           (cd "$RUNNER_TEMP" && sha256sum "tillroll-$VERSION.apk" >"tillroll-$VERSION.apk.sha256")
+          # The self-updater's version file (ADR 0140), read from releases/latest/download/update.json.
+          code=$("$(dirname "$apksigner")/aapt2" dump badging "$apk" | sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p")
+          [ -n "$code" ] || { echo "::error::no versionCode in the APK"; exit 1; }
+          jq -n --arg v "$VERSION" --argjson code "$code" --arg sha "$(cut -d' ' -f1 <"$apk.sha256")" \
+            --argjson size "$(wc -c <"$apk")" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/tillroll-$VERSION.apk" \
+            '{version: $v, versionCode: $code, url: $url, sha256: $sha, size: $size}' >"$RUNNER_TEMP/update.json"
+          cat "$RUNNER_TEMP/update.json"
           { echo "NEW_APK=$apk"; echo "CERT=$cert"; } >>"$GITHUB_ENV"
           echo "Signing certificate SHA-256: $cert" >>"$GITHUB_STEP_SUMMARY"
 
@@ -137,4 +147,4 @@ jobs:
         run: |
           { cat "$RUNNER_TEMP/notes.md"; echo; echo "Signing certificate SHA-256: \`$CERT\`"; } >"$RUNNER_TEMP/body.md"
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "Tillroll $VERSION" \
-            --notes-file "$RUNNER_TEMP/body.md" "$NEW_APK" "$NEW_APK.sha256"
+            --notes-file "$RUNNER_TEMP/body.md" "$NEW_APK" "$NEW_APK.sha256" "$RUNNER_TEMP/update.json"

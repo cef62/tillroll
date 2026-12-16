@@ -9,6 +9,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
@@ -24,13 +26,19 @@ import app.tillroll.shared.ui.screens.NotificationAccessScreen
 import app.tillroll.shared.ui.screens.OverviewScreen
 import app.tillroll.shared.ui.screens.ScanScreen
 import app.tillroll.shared.ui.screens.SettingsScreen
+import app.tillroll.shared.update.AppUpdates
 
 /**
  * The app shell: the navigation graph and, on top-level screens, the navigation bar. Each screen draws its own top
  * app bar, so this outer scaffold takes no window insets of its own.
  */
 @Composable
-fun TillrollApp(navigator: Navigator) {
+fun TillrollApp(
+    navigator: Navigator,
+    updates: AppUpdates = AppUpdates.Fixed(appVersion = "0.0.1"),
+) {
+    val update by updates.state.collectAsState()
+    val rulesVersion by updates.rulesVersion.collectAsState()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -58,6 +66,11 @@ fun TillrollApp(navigator: Navigator) {
                     entry<Route.Settings> {
                         SettingsScreen(
                             onGooglePayCapture = { navigator.open(Route.NotificationAccess) },
+                            appVersion = updates.appVersion,
+                            update = update,
+                            rulesVersion = rulesVersion,
+                            onCheckUpdate = updates::check,
+                            onInstallUpdate = updates::install,
                         )
                     }
                     // Back buttons pop only their own screen (see Navigator.backFrom).
