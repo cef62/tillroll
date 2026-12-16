@@ -155,9 +155,11 @@ private fun Field(
         label = { Text(label) },
         placeholder = hint?.let { { Text(it) } },
         isError = error != null,
-        // The default unfocused label (onSurfaceVariant) is 4.29:1 on the light surface, under the 4.5:1 minimum.
+        // ATF reads the default outline colour around a filled field's label as text: 4.29:1 on the light surface,
+        // under the 4.5:1 minimum. A darker border and label pass in both themes.
         colors =
             OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 unfocusedLabelColor = MaterialTheme.colorScheme.onSurface,
                 focusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
                 unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurface,
