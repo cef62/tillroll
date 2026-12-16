@@ -1,0 +1,18 @@
+# 2026-12-16 · Step 3A · Signing and release pipeline
+
+- Expected: make the release keystore with `keytool`, store it in GitHub secrets, build on a tag.
+- Happened: the owner has no JDK, so no `keytool`. `openssl` makes a PKCS12 keystore that AGP reads, so the key is
+  made and uploaded on the owner's Mac by one script and never passes through the agent sandbox. The agent sandbox
+  cannot build Android (learning 2026-12-07-0A-scaffold), so the signing config, R8 and the update check run in CI
+  only.
+- Root cause: the plan named a JDK tool for a machine that only has `openssl`, `adb` and `gh`
+  (learning 2026-12-08-1C-phone-run-needs-no-jdk).
+- Rule from now on:
+  - Make key material on the owner's machine with tools it already has; the agent writes the script, never the key.
+  - Default encryption of PKCS12 differs between macOS LibreSSL (RC2) and OpenSSL 3 (AES): set `PBE-SHA1-3DES`
+    explicitly so Java reads the file from either.
+  - A guard that must stop a destructive step never reads a pipe into `grep -q`: with `pipefail` an early grep exit
+    fails the pipe and the guard passes. Use a here-string.
+  - An update check needs data the old build wrote and the new build must still see; on an emulator, `adb root` can
+    plant it in a non-debuggable release build.
+- Estimate vs actual: planned at about 1 day of agent work; about 2 hours to the PR, CI and review still to run.

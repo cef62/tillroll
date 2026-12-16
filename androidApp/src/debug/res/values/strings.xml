@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds install next to the release build (ADR 0071): tell the two launcher icons apart. -->
+<resources>
+    <string name="app_name">Tillroll debug</string>
+</resources>

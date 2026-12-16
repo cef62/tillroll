@@ -11,7 +11,8 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 ## Status
 
 Phase 1 (Spikes): 1A Google Pay listener, 1B scan pipeline, 1C storage and security run in parallel. 0A and 0B
-are done; the 0C receipt set is still open (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
+are done; the 0C receipt set is still open (ADR 0012). Step 3A (signing and release pipeline, ADR 0070) runs ahead
+of Phase 2. The delivery plan (phases, steps and their gate criteria) is
 kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
 so the repository stays self-contained.
 
@@ -31,6 +32,8 @@ so the repository stays self-contained.
 | Unit tests only | `./gradlew :shared:testAndroidHostTest` |
 | Format Kotlin | `./gradlew ktlintFormat` |
 | Debug APK | `./gradlew :androidApp:assembleDebug` → `androidApp/build/outputs/apk/debug/` |
+| Release | add a `## [X.Y.Z]` section to `CHANGELOG.md`, merge, then tag `main` with `vX.Y.Z` and push the tag (ADR 0070) |
+| Make the signing keys (owner, once; needs `openssl` and `gh`) | `scripts/make-signing-keys.sh` → `~/tillroll-keys`, back it up |
 | Install on a phone (USB debugging on) | `./gradlew :androidApp:installDebug` |
 | Install the latest green CI APK (no local build; needs `gh` and `adb`) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
 | Check and pin the receipt set (0C) | `scripts/check-receipts.py <folder> [--write]`, see `test-fixtures/README.md` |
@@ -39,14 +42,20 @@ so the repository stays self-contained.
 | Receipt accuracy per country on the 0C set | `scripts/receipt-report.sh <0C folder>` (needs the Android SDK) |
 | Spike 1C device proof (emulator or phone; reboots it; downloads the APK from CI without a local build, needs `gh`) | `scripts/spike-1c-device.sh` |
 
-CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
+CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact, signed with the
+fixed debug key from the `DEBUG_KEYSTORE_BASE64` secret (ADR 0071).
+`.github/workflows/release.yml` on a `vX.Y.Z` tag builds the signed R8 APK, checks on an emulator that it updates the
+previous release with data kept (`scripts/upgrade-check.sh`) and publishes a GitHub Release; on PRs it runs the same
+checks with a throwaway key.
 `.github/workflows/spike-1c.yml` runs the spike 1C device proof on an emulator when `spikes/storage` changes.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
 
 ## Conventions
 
 - Versions only in `gradle/libs.versions.toml`. GitHub Actions pinned by commit SHA with the version in a comment.
-- Package root `app.tillroll`. Application id `app.tillroll`. minSdk 26, compile and target SDK 36.
+- Package root `app.tillroll`. Application id `app.tillroll`; debug builds `app.tillroll.debug` (ADR 0071). minSdk 26,
+  compileSdk 37.1, targetSdk 36. Version from the release tag (`-Ptillroll.version`), default `0.0.1`.
+- Signing keys only in GitHub secrets and the owner's backup, never in the repository (ADR 0070).
 - Money as integer minor units plus an ISO 4217 currency (`EUR`, `USD`), never floating point (ADR 0013, enforced
   in step 2.0a). Receipts and payments come from Italy and the US.
 - Storage (ADR 0040): Room 3 on SQLCipher's `androidx.sqlite` driver; a Keystore key wraps the data key; images are
@@ -62,11 +71,12 @@ CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug 
 ## Device quirks
 
 - The owner's Pixel runs Android Advanced Protection, which blocks installing APK files on the phone. Install over
-  `adb` instead (commands above). Each CI build has its own debug key: if the install fails with
-  `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, run `adb uninstall app.tillroll` first (app data is lost). Fixed signing comes
-  in step 3A.
+  `adb` instead (commands above). CI debug builds share one key (ADR 0071) and update in place. An install
+  still fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` over a copy with another key (older builds, fork PRs): then
+  uninstall first (app data is lost).
+- The spike 1A logger is installed as `app.tillroll` with a one-off key: pull its log before installing a release.
 - App data is credential-encrypted: after a reboot the app can read its database only once the phone is unlocked.
 - Open question for spike 1A: whether Advanced Protection lets an `adb`-installed app get notification access.
 - Receipt scanning (spike 1B, ADR 0020): debug builds add a second launcher icon, "Tillroll scan spike". It writes
-  `<image>.ocr.json` to the app's private `files/ocr`; `scripts/pull-ocr.sh` reads it with `adb run-as`, which works
-  only on debug builds. Real OCR files are personal data and stay outside git.
+  `<image>.ocr.json` to the app's private `files/ocr`; `scripts/pull-ocr.sh` reads it with
+  `adb run-as app.tillroll.debug`, which works only on debug builds. Real OCR files are personal data and stay outside git.
