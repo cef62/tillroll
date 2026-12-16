@@ -196,7 +196,8 @@ class BackupDeviceTest {
 
             Log.i(
                 "BackupPerf",
-                "500 receipts, 575 files (~107 MB): export ${exportTime.inWholeMilliseconds} ms, erase + restore ${restoreTime.inWholeMilliseconds} ms, " +
+                "500 receipts, 575 files (~107 MB): export ${exportTime.inWholeMilliseconds} ms, " +
+                    "erase + restore ${restoreTime.inWholeMilliseconds} ms, " +
                     "export again into it ${reExportTime.inWholeMilliseconds} ms",
             )
             assertEquals(before, after)
