@@ -52,8 +52,8 @@ fun ComposeContentTestRule.assertClickablesLabelledAndLargeEnough(minClickables:
                             .orEmpty()
                             .map { it.text }
                 ).filter { it.isNotBlank() }
-            // Touch bounds: Compose widens a small pointer target to 48 dp, and TalkBack's focus box uses the same
-            // widened bounds. A node with only a semantic click action gets no widening and fails here.
+            // Touch bounds, as users and TalkBack get them: Compose widens a small target to 48 dp, but only as far
+            // as its parents allow, so a target squeezed by its container still fails here.
             val bounds = node.touchBoundsInRoot
             when {
                 label.isEmpty() -> "node ${node.id} has no TalkBack label"
