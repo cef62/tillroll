@@ -28,6 +28,11 @@ permissions:
 
 jobs:
   self-update:
+    # API 28: oldest signer-check path (signingInfo on archives); API 35: what current phones run.
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [28, 35]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -62,7 +67,7 @@ jobs:
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 35
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim

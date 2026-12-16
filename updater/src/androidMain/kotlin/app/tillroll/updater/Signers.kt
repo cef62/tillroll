@@ -57,22 +57,21 @@ private fun packageInfo(
     apk: File?,
     packageName: String?,
 ): PackageInfo? {
+    // Both flags on API 28+: if an archive comes back without signingInfo, signaturesOf uses the old field.
     val flags =
-        if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
     return if (apk != null) pm.getPackageArchiveInfo(apk.path, flags) else pm.getPackageInfo(packageName!!, flags)
 }
 
 @Suppress("DEPRECATION")
 private fun signaturesOf(info: PackageInfo?): List<Signature> {
     if (info == null) return emptyList()
-    return if (Build.VERSION.SDK_INT >= 28) {
-        info.signingInfo
-            ?.apkContentsSigners
-            ?.toList()
-            .orEmpty()
-    } else {
-        info.signatures?.toList().orEmpty()
-    }
+    val signers = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners else null
+    return (signers ?: info.signatures)?.toList().orEmpty()
 }
 
 @Suppress("DEPRECATION")

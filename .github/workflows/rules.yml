@@ -30,6 +30,11 @@ jobs:
           want="${GITHUB_REF_NAME#rules-v}"
           have=$(jq -er 'select(.format == 1) | .version' rules/rules.json) || { echo "::error::rules/rules.json is not format 1"; exit 1; }
           [ "$have" = "$want" ] || { echo "::error::rules/rules.json has version $have, tag says $want"; exit 1; }
+          # Never publish over a newer file: apps that have it keep it, but new installs would get the older one.
+          if gh release download rules -R "$GITHUB_REPOSITORY" -p rules.json -D "$RUNNER_TEMP/published" 2>/dev/null; then
+            published=$(jq -er .version "$RUNNER_TEMP/published/rules.json")
+            [ "$want" -gt "$published" ] || { echo "::error::the rules release already has version $published"; exit 1; }
+          fi
 
       - name: Sign and publish
         env:

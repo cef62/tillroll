@@ -67,7 +67,8 @@ import re, sys, xml.etree.ElementTree as ET
 want, exact = sys.argv[1], sys.argv[2] == "exact"
 for n in ET.fromstring(sys.stdin.read()).iter("node"):
     for v in (n.get("text", ""), n.get("content-desc", "")):
-        if (v == want) if exact else (want in v):
+        # Case-insensitive: older installers draw buttons in capitals ("INSTALL").
+        if (v.lower() == want.lower()) if exact else (want in v):
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
             print((x1 + x2) // 2, (y1 + y2) // 2)
             sys.exit(0)
@@ -135,9 +136,14 @@ wait_for "Version $version is ready" >/dev/null
 wait_for "Version 2" exact >/dev/null
 tap "App updates"
 # First update: Android asks the user to allow installs from Tillroll ("Install unknown apps"), then to confirm.
+# The confirm button is "Update" on recent Android and "Install" on older releases.
+confirm=""
 for _ in $(seq 1 60); do
   screen=$(dump)
-  find_node Update exact <<<"$screen" >/dev/null && break
+  for b in Update Install; do
+    find_node "$b" exact <<<"$screen" >/dev/null && confirm=$b
+  done
+  [ -n "$confirm" ] && break
   if find_node "install unknown apps" <<<"$screen" >/dev/null; then
     tap Settings exact
     tap "Allow from this source"
@@ -145,7 +151,8 @@ for _ in $(seq 1 60); do
   fi
   sleep 1
 done
-tap Update exact 30
+[ -n "$confirm" ] || { dump >&2; fail "no install confirmation dialog"; }
+tap "$confirm" exact 30
 for _ in $(seq 1 60); do
   [ "$(info versionCode)" != "$from" ] && break
   sleep 1
