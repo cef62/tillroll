@@ -47,7 +47,8 @@ class CategoryLearner private constructor(
             val byShop = latest.mapValues { it.value.category }
             val byFirstWord =
                 byShop.entries
-                    .filter { isNameWord(it.key.substringBefore(' ')) }
+                    // A shop last left without a category neither proposes nor blocks a first-word match.
+                    .filter { it.value != null && isNameWord(it.key.substringBefore(' ')) }
                     .groupBy({ it.key.substringBefore(' ') }, { it.value })
                     .mapNotNull { (word, ids) -> ids.distinct().singleOrNull()?.let { word to it } }
                     .toMap()
@@ -91,9 +92,10 @@ internal fun shopKey(merchant: String): String? =
         .map { if (it.isLetterOrDigit()) it else ' ' }
         .joinToString("")
         .split(' ')
-        .filter { it.isNotEmpty() && it.none(Char::isDigit) }
-        // Legal forms go only when a name remains: a shop may be called "Spa".
-        .let { words -> words.filter { it !in IGNORED_WORDS }.ifEmpty { words } }
+        .filter { it.isNotEmpty() }
         .let { if (it.size > 1 && it[0] in TERMINAL_PREFIXES) it.drop(1) else it }
+        // A one-word name is kept even if it is a legal form: a shop may be called "Spa".
+        .let { words -> if (words.size == 1) words else words.filter { it !in IGNORED_WORDS } }
+        .filter { it.none(Char::isDigit) }
         .joinToString(" ")
         .ifEmpty { null }

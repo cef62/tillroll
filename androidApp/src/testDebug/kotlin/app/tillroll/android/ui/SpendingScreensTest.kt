@@ -114,28 +114,9 @@ class SpendingScreensTest {
         assertEquals(listOf("Pets"), saved)
     }
 
-    @Test
-    fun theFabOpensTheLimitForm() {
-        compose.setContent {
-            TillrollTheme {
-                LimitsScreen(
-                    Demo.month,
-                    emptyList(),
-                    Demo.categories,
-                    { _, _, _ -> },
-                    {},
-                    { _, _ -> },
-                    {},
-                )
-            }
-        }
-        compose.onNodeWithContentDescription("Set limit").performClick()
-        compose.onNodeWithText("Monthly limit").assertExists()
-    }
-
     // A focused text field's cursor blinks forever, so Compose never idles under the auto-advancing test clock
-    // (AppNotIdleException). Drive the clock by hand. The forms are tested without their dialog window, whose
-    // content Robolectric did not lay out under a manual clock.
+    // (AppNotIdleException). Drive the clock by hand. The forms are tested without their dialog window: an open
+    // dialog never idles under the auto clock, and Robolectric does not lay it out under a manual one.
     private fun stopTheClock() {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false

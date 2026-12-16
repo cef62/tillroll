@@ -95,8 +95,12 @@ class CategoryLearnerTest {
         assertEquals("home depot", shopKey("The Home Depot, Inc."))
         assertEquals("caffè sport", shopKey("CAFFÈ SPORT S.R.L."))
         assertEquals("paypal", shopKey("PayPal"))
-        assertEquals("srl", shopKey("S.r.l. 12"))
+        assertNull(shopKey("S.r.l. 12"))
+        assertNull(shopKey("SRL 0042"))
         assertEquals("spa", shopKey("Spa"))
+        assertEquals("spa", shopKey("SumUp *Spa"))
+        assertEquals("sumup", shopKey("SumUp"))
+        assertNull(shopKey("PayPal *The Co"))
         assertNull(shopKey("1234 / 56"))
     }
 
@@ -108,6 +112,17 @@ class CategoryLearnerTest {
                 expense(eur("1"), null, merchant = "Bar X", updatedAt = "2026-12-05T10:00:00Z"),
             )
         assertNull(learner.suggest("Bar X"))
+    }
+
+    @Test
+    fun aShopWithNoCategoryDoesNotBlockTheFirstWordMatch() {
+        val learner =
+            learn(
+                expense(eur("1"), groceries, merchant = "Esselunga Via Roma", updatedAt = "2026-12-01T10:00:00Z"),
+                expense(eur("1"), null, merchant = "Esselunga", updatedAt = "2026-12-02T10:00:00Z"),
+            )
+        assertEquals(groceries.id, learner.suggest("Esselunga Milano"))
+        assertNull(learner.suggest("Esselunga"))
     }
 
     @Test

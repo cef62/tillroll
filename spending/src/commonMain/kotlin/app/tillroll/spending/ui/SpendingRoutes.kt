@@ -52,6 +52,11 @@ fun OverviewRoute(
     )
 }
 
+// One limit write at a time, each planned on the stored budgets, never on a screen snapshot that may not have loaded
+// yet: otherwise two saves could give one category and currency two ids, which the repository refuses. Process-wide,
+// like the writes scope, so a rotation or a new visit to the tab cannot start a second lock.
+private val limitWrites = Mutex()
+
 /**
  * The Budgets tab for [today]'s month. Writes run in [writes], a scope that outlives this screen (the app's), so
  * leaving the tab right after Save does not cancel a write whose dialog has already closed.
@@ -65,9 +70,6 @@ fun LimitsRoute(
     writes: CoroutineScope,
 ) {
     val month = today.yearMonth
-    // One limit write at a time, each planned on the stored budgets, never on a screen snapshot that may not have
-    // loaded yet: otherwise two saves could give one category and currency two ids, which the repository refuses.
-    val limitWrites = remember { Mutex() }
     val allCategories by remember { categories.observeAll() }.collectAsState(emptyList())
     val statuses by remember(month) {
         combine(expenses.observeMonth(month), budgets.observeAll()) { e, b -> budgetStatuses(month, e, b) }

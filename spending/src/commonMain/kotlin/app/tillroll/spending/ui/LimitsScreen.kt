@@ -3,6 +3,8 @@ package app.tillroll.spending.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -206,6 +208,7 @@ private fun CategoryDialog(
 ) = FormDialog(onDismiss) { CategoryForm(editing, onSave, onArchive, onDismiss) }
 
 /** Title, scrolling fields and the button row of a dialog, laid out like Material's alert dialog. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FormLayout(
     title: String,
@@ -217,7 +220,11 @@ private fun FormLayout(
         Column(Modifier.weight(1f, fill = false).padding(top = 16.dp).verticalScroll(rememberScrollState())) {
             fields()
         }
-        Row(Modifier.align(Alignment.End).padding(top = 24.dp)) { buttons() }
+        // Wraps like Material's alert dialog when large text does not fit three buttons on one line.
+        FlowRow(
+            Modifier.align(Alignment.End).padding(top = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) { buttons() }
     }
 }
 
