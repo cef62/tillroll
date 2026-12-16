@@ -582,10 +582,7 @@ class BackupReviewTest {
             phone.expenseRepo.upsert(exp("e2"))
             val report = phone.backup.export(FlakyFolder(folder, "2026/12/e1.json"))
             assertEquals(listOf("2026/12/e1.json", "2026/11/e1.json"), report.problems.map { it.path })
-            assertTrue(
-                "2026/12/e1.json" in folder.files && "2026/12/e1.a1.jpg" in folder.files &&
-                    "2026/12/e2.json" in folder.files,
-            )
+            assertTrue(folder.files.keys.containsAll(listOf("2026/12/e1.json", "2026/12/e1.a1.jpg", "2026/12/e2.json")))
             assertTrue("2026/11/e1.json" !in folder.files)
             // A newer app's file stays untouched on every export, and is reported.
             folder.files["2026/12/e2.json"] =

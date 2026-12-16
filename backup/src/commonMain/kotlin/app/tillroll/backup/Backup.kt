@@ -283,10 +283,9 @@ class Backup(
                             val name = "/${e.id}.${a.id}.${a.extension}"
                             val from =
                                 existing.entries
-                                    .firstOrNull { (p, size) ->
-                                        size == a.sizeBytes && p.endsWith(name) &&
-                                            ATTACHMENT_FILE.matches(p)
-                                    }?.key
+                                    .filter { (p, size) -> size == a.sizeBytes && p.endsWith(name) }
+                                    .firstOrNull { ATTACHMENT_FILE.matches(it.key) }
+                                    ?.key
                             val bytes = from?.let(folder::read)
                             if (bytes != null && bytes.size.toLong() == a.sizeBytes) {
                                 folder.write(path, bytes)
