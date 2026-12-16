@@ -30,7 +30,7 @@ for tests with a fake clock and a reminder that fires after a reboot. Each Phase
   phone that was off catches up while the date is still ahead. Dates that passed never remind.
 - "Shown" is kept as a set of keys `expenseId:KIND:date` in the app's private SharedPreferences (ids only, no
   personal data). A changed date has a new key and reminds again; keys of passed, changed or deleted dates drop out
-  at each check, so the set stays small. A reminder that could not be posted (notifications off) is not marked, so
+  at each check, so the set stays small. A reminder that could not be posted (notifications or the `reminders` channel off) is not marked, so
   it shows once the user allows notifications.
 - The check runs at 09:00 in the phone's current zone ("today" is the phone's date, not UTC). Each run first queues
   the next one with `APPEND_OR_REPLACE` (REPLACE would cancel the running worker, KEEP would drop the next run), then

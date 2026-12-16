@@ -146,6 +146,7 @@ class RebootArm {
     fun armRebootCheck() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("reboot") == "arm")
         plant(REBOOT_MERCHANT)
-        Reminders.enqueue(context, ExistingWorkPolicy.REPLACE, 90.seconds)
+        // Wait until WorkManager stored it: the workflow reboots right after this test.
+        Reminders.enqueue(context, ExistingWorkPolicy.REPLACE, 90.seconds).result.get()
     }
 }

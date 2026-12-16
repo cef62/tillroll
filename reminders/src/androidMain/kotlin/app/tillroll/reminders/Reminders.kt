@@ -10,6 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.tillroll.data.TillrollData
@@ -37,7 +38,9 @@ object Reminders {
     private const val PUBLIC_TITLE = "Return or warranty reminder"
 
     /** Starts the daily check unless it is already queued. Call on every app start: it revives a broken chain. */
-    fun start(context: Context) = enqueue(context, ExistingWorkPolicy.KEEP, untilNextCheck())
+    fun start(context: Context) {
+        enqueue(context, ExistingWorkPolicy.KEEP, untilNextCheck())
+    }
 
     /**
      * Queues the next check behind the running one [self]. Not REPLACE (it would cancel the running worker) and not
@@ -49,24 +52,26 @@ object Reminders {
         context: Context,
         self: UUID,
     ) {
-        val queued =
-            withContext(Dispatchers.IO) { WorkManager.getInstance(context).getWorkInfosForUniqueWork(WORK).get() }
-        if (queued.none { it.id != self && !it.state.isFinished }) {
-            enqueue(context, ExistingWorkPolicy.APPEND_OR_REPLACE, untilNextCheck())
+        withContext(Dispatchers.IO) {
+            val queued = WorkManager.getInstance(context).getWorkInfosForUniqueWork(WORK).get()
+            if (queued.none { it.id != self && !it.state.isFinished }) {
+                // Wait until stored, so the check below never runs before tomorrow's run is safe.
+                enqueue(context, ExistingWorkPolicy.APPEND_OR_REPLACE, untilNextCheck()).result.get()
+            }
         }
     }
 
-    /** For the reboot device test: a check after [delay]. */
+    /** A check after [delay]; the reboot device test uses it directly. The returned operation completes once stored. */
     fun enqueue(
         context: Context,
         policy: ExistingWorkPolicy,
         delay: Duration,
-    ) {
+    ): Operation {
         val request =
             OneTimeWorkRequestBuilder<ReminderWorker>()
                 .setInitialDelay(delay.inWholeMilliseconds.coerceAtLeast(0), TimeUnit.MILLISECONDS)
                 .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(WORK, policy, request)
+        return WorkManager.getInstance(context).enqueueUniqueWork(WORK, policy, request)
     }
 
     // ponytail: the delay is fixed when queued, so a change of time zone moves the next check by the zone
@@ -108,7 +113,9 @@ object Reminders {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Return and warranty reminders", NotificationManager.IMPORTANCE_DEFAULT),
         )
-        if (!manager.areNotificationsEnabled()) return false
+        // A blocked channel drops the post silently: treat it as off, so the reminder waits unsent.
+        val blocked = manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
+        if (!manager.areNotificationsEnabled() || blocked) return false
         val open =
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
