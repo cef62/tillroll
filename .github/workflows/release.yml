@@ -11,7 +11,10 @@ on:
       - androidApp/**
       - shared/**
       - gradle/**
+      - spikes/**
       - "*.gradle.kts"
+      - gradle.properties
+      - gradlew*
       - CHANGELOG.md
       - scripts/make-signing-keys.sh
       - scripts/upgrade-check.sh
@@ -71,7 +74,9 @@ jobs:
             scripts/make-signing-keys.sh --throwaway "$RUNNER_TEMP"
             password=throwaway
           fi
-          { echo "TILLROLL_RELEASE_KEYSTORE=$key"; echo "TILLROLL_RELEASE_KEYSTORE_PASSWORD=$password"; } >>"$GITHUB_ENV"
+          # Password in a file, read only by the two Gradle steps: later steps (emulator, publish) never see it.
+          printf '%s' "$password" >"$RUNNER_TEMP/release-password"
+          echo "TILLROLL_RELEASE_KEYSTORE=$key" >>"$GITHUB_ENV"
 
       # The build to update from: the latest published release, or, before the first one, this commit at 0.0.1
       # signed with the same key.
@@ -87,14 +92,17 @@ jobs:
             gh release download "$prev" -R "$GITHUB_REPOSITORY" -p 'tillroll-*.apk' -D "$RUNNER_TEMP/old"
           else
             echo "No earlier release: updating from this commit built as 0.0.1"
-            ./gradlew --no-daemon :androidApp:assembleRelease -Ptillroll.version=0.0.1
+            TILLROLL_RELEASE_KEYSTORE_PASSWORD=$(cat "$RUNNER_TEMP/release-password") \
+              ./gradlew --no-daemon :androidApp:assembleRelease -Ptillroll.version=0.0.1
             cp androidApp/build/outputs/apk/release/androidApp-release.apk "$RUNNER_TEMP/old/"
           fi
           echo "OLD_APK=$(ls "$RUNNER_TEMP"/old/*.apk)" >>"$GITHUB_ENV"
 
       - name: Release APK
         run: |
-          ./gradlew --no-daemon :androidApp:assembleRelease -Ptillroll.version="$VERSION"
+          TILLROLL_RELEASE_KEYSTORE_PASSWORD=$(cat "$RUNNER_TEMP/release-password") \
+            ./gradlew --no-daemon :androidApp:assembleRelease -Ptillroll.version="$VERSION"
+          rm "$RUNNER_TEMP/release-password"
           apk="$RUNNER_TEMP/tillroll-$VERSION.apk"
           cp androidApp/build/outputs/apk/release/androidApp-release.apk "$apk"
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner

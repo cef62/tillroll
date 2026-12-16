@@ -15,4 +15,9 @@
     fails the pipe and the guard passes. Use a here-string.
   - An update check needs data the old build wrote and the new build must still see; on an emulator, `adb root` can
     plant it in a non-debuggable release build.
+- Review: round 1 passed with 6 Minor findings, all fixed: `firstInstallTime` was read only up to its first space
+  (date without time) and an empty read compared equal; a failed secret upload left no recovery hint; the release
+  workflow's path filter missed `gradle.properties`, `gradlew` and `spikes/**`; the keystore password sat in
+  `GITHUB_ENV` for every later step; tags with leading zeros could share a versionCode. Rule: a check that compares
+  values parsed from tool output fails when the value is empty, and is tested on the real output line.
 - Estimate vs actual: planned at about 1 day of agent work; about 2 hours to the PR, CI and review still to run.

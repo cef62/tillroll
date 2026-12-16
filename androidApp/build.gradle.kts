@@ -9,7 +9,8 @@ plugins {
 // versionCode must only grow, or Android refuses the update: major * 1_000_000 + minor * 1_000 + patch.
 val appVersion = providers.gradleProperty("tillroll.version").getOrElse("0.0.1")
 val versionParts =
-    Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})""")
+    // No leading zeros: v0.01.0 and v0.1.0 would share a versionCode.
+    Regex("""(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})""")
         .matchEntire(appVersion)
         ?.groupValues
         ?.drop(1)

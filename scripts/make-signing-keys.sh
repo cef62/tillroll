@@ -11,6 +11,7 @@ repo=cef62/tillroll
 # PBE-SHA1-3DES: LibreSSL's default (RC2) and OpenSSL 3's default (AES) differ; Java reads 3DES from both.
 make_key() {
   tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT # the unencrypted key.pem must not outlive a failed openssl step
   openssl req -x509 -newkey rsa:4096 -nodes -sha256 -days 10950 -subj "/CN=$3" \
     -keyout "$tmp/key.pem" -out "$tmp/cert.pem" 2>/dev/null
   openssl pkcs12 -export -name "$2" -inkey "$tmp/key.pem" -in "$tmp/cert.pem" -out "$1" \
@@ -33,7 +34,13 @@ fi
 for c in openssl gh; do command -v "$c" >/dev/null || { echo "needs $c on PATH"; exit 1; }; done
 dir="$HOME/tillroll-keys"
 # Replacing the release key would stop every installed copy from updating: refuse, never overwrite.
-if [ -e "$dir/release.p12" ]; then echo "$dir/release.p12 already exists; not touching it."; exit 1; fi
+if [ -e "$dir/release.p12" ]; then
+  echo "$dir/release.p12 already exists; not touching it. If a secret upload failed, set the missing ones by hand:"
+  echo "  base64 <$dir/release.p12 | gh secret set RELEASE_KEYSTORE_BASE64 -R $repo"
+  echo "  tr -d '\n' <$dir/release-password.txt | gh secret set RELEASE_KEYSTORE_PASSWORD -R $repo"
+  echo "  base64 <$dir/debug.p12 | gh secret set DEBUG_KEYSTORE_BASE64 -R $repo"
+  exit 1
+fi
 # Here-string, not a pipe: with pipefail an early grep -q exit can fail the pipe and skip this guard.
 secrets=$(gh secret list -R "$repo")
 if grep -q '^RELEASE_KEYSTORE_BASE64' <<<"$secrets"; then
