@@ -30,6 +30,8 @@ import app.tillroll.shared.ui.components.SectionHeader
 data class CaptureUi(
     val granted: Boolean = false,
     val drafts: List<Expense> = emptyList(),
+    /** False while the encrypted store does not open: captured payments then wait on the phone, unsaved. */
+    val storeReady: Boolean = true,
     val onGrant: () -> Unit = {},
     val onAppInfo: () -> Unit = {},
 )
@@ -67,7 +69,15 @@ fun CaptureScreen(
                 OutlinedButton(state.onAppInfo, Modifier.padding(16.dp)) { Text(Strings.CAPTURE_APP_INFO) }
             }
             SectionHeader(Strings.CAPTURE_DRAFTS)
-            if (state.drafts.isEmpty()) {
+            if (!state.storeReady) {
+                Text(
+                    Strings.CAPTURE_STORE_UNAVAILABLE,
+                    Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (state.storeReady && state.drafts.isEmpty()) {
                 Text(
                     Strings.CAPTURE_NO_DRAFTS,
                     Modifier.padding(horizontal = 16.dp),

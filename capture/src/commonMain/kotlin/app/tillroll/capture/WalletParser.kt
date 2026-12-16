@@ -30,7 +30,10 @@ class WalletParser(
 
     // An integer, then a currency, then a decimal amount: the currency belongs to the decimal amount ("1234 €4,50" is
     // 4,50, not the card's 1234). A decimal amount keeps its currency ("4,50 € 12.12.2026" is 4,50).
-    private val integerThenDecimal = Regex("""(?<![\d.,])[-−]?\d+ ?$cur ?[-−]?\d[\d., ]*[.,]\d{1,2}(?!\d)""")
+    // An integer before a symbol that is attached to another number is a card or route number too ("Visa 1234 €5" is
+    // 5); with a space after the symbol it stays the amount ("12 € 3 articoli" is 12).
+    private val integerThenDecimal =
+        Regex("""(?<![\d.,])[-−]?\d+ ?$cur(?: ?[-−]?\d[\d., ]*[.,]\d{1,2}(?!\d)|[-−]?\d)""")
 
     fun parse(
         title: String?,

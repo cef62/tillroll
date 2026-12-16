@@ -6,6 +6,7 @@ import android.service.notification.StatusBarNotification
 import app.tillroll.android.AppData
 import app.tillroll.capture.WalletNotification
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 
 /**
  * Reads Google Wallet payment notifications into draft expenses (ADR 0005, 0080). The system binds it once the user
@@ -57,6 +58,8 @@ class WalletListenerService : NotificationListenerService() {
                     extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
                         ?: extras.getCharSequence(Notification.EXTRA_TEXT)
                 )?.toString(),
+            // The zone now, not at a later retry: the payment's date is where the phone was when it paid.
+            zone = TimeZone.currentSystemDefault().id,
         )
     }
 }

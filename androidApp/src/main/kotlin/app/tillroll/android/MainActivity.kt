@@ -21,6 +21,7 @@ import app.tillroll.shared.App
 import app.tillroll.shared.domain.Expense
 import app.tillroll.shared.ui.screens.CaptureUi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -40,17 +41,25 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 LaunchedEffect(state.enabled) { setRecentsScreenshotEnabled(!state.enabled) }
             }
-            val drafts by produceState(emptyList<Expense>()) {
-                val opened = withContext(Dispatchers.IO) { AppData.open(applicationContext) }
-                (opened as? TillrollData.Opened.Ready)?.data?.expenses?.observeDrafts()?.collect {
-                    value = it.take(RECENT_DRAFTS)
+            // Null until the store opens. A failed open is retried, so drafts show once the store is ready (e.g. the
+            // listener opened it meanwhile); until then the capture screen says payments cannot be saved.
+            val drafts by produceState<List<Expense>?>(null) {
+                while (true) {
+                    val opened = withContext(Dispatchers.IO) { AppData.open(applicationContext) }
+                    if (opened is TillrollData.Opened.Ready) {
+                        opened.data.expenses
+                            .observeDrafts()
+                            .collect { value = it.take(RECENT_DRAFTS) }
+                    }
+                    delay(STORE_RETRY_MS)
                 }
             }
             App(
                 appLock,
                 CaptureUi(
                     granted = accessGranted,
-                    drafts = drafts,
+                    drafts = drafts.orEmpty(),
+                    storeReady = drafts != null,
                     onGrant = { open(NotificationAccess.settingsIntent(this)) },
                     onAppInfo = { open(NotificationAccess.appInfoIntent(this)) },
                 ),
@@ -85,5 +94,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val RECENT_DRAFTS = 20
+        const val STORE_RETRY_MS = 5_000L
     }
 }

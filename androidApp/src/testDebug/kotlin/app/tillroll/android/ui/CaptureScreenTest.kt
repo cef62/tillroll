@@ -100,6 +100,13 @@ class CaptureScreenTest {
     }
 
     @Test
+    fun storeUnavailableIsSaidNotShownAsEmpty() {
+        show(CaptureUi(granted = true, storeReady = false))
+        compose.onNodeWithText("storage is not available", substring = true).assertExists()
+        compose.onNodeWithText("No payments captured yet.").assertDoesNotExist()
+    }
+
+    @Test
     fun draftOpensItsDetail() {
         val navigator = Navigator(stack)
         val state = CaptureUi(granted = true, drafts = drafts)

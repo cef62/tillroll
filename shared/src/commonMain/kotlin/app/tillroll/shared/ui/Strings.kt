@@ -38,6 +38,8 @@ internal object Strings {
     const val CAPTURE_APP_INFO = "Open App info"
     const val CAPTURE_DRAFTS = "Captured payments"
     const val CAPTURE_NO_DRAFTS = "No payments captured yet."
+    const val CAPTURE_STORE_UNAVAILABLE =
+        "Tillroll's storage is not available, so captured payments wait on this phone and are saved once it opens."
 
     const val EXPENSE = "Expense"
     const val EDIT_EXPENSE = "Edit expense"

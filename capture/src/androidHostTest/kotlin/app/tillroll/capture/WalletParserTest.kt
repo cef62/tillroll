@@ -82,6 +82,11 @@ class WalletParserTest {
             Triple("1 234,56€", "Shop", pay(123456, EUR, "Shop")),
             Triple("Shop 1 234,56€", null, pay(123456, EUR, "Shop")),
             Triple("Volo AZ 123 €45,00", "Visa •••• 1234", pay(4500, EUR, "Volo AZ 123")),
+            // PR 23 Copilot review: an integer card number before an attached symbol; spaces around the symbol in a title.
+            Triple("Bar", "Visa 1234 €5", pay(500, EUR, "Bar")),
+            Triple("Bar", "12 € 3 articoli", pay(1200, EUR, "Bar")),
+            Triple("Shop 12,34 €", "Visa •••• 1234", pay(1234, EUR, "Shop")),
+            Triple("Shop € 12.34", null, pay(1234, EUR, "Shop")),
             // 2A: a text wrapped over two lines still reads.
             Triple("PIZZERIA CORSO", "€33.50 with\ncredito blu", pay(3350, EUR, "PIZZERIA CORSO", "credito blu")),
         )

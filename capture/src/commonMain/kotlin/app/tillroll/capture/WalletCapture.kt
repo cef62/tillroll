@@ -25,6 +25,8 @@ data class WalletNotification(
     val channel: String?,
     val title: String?,
     val text: String?,
+    /** The phone's IANA zone when the notification came, so a retried payment keeps its date (null: retry's zone). */
+    val zone: String? = null,
 ) {
     /** The draft's [Expense.sourceRef]: one payment is one notification key and post time (ADR 0030). */
     val sourceRef: String get() = "wallet:$key:$postTime"
@@ -49,6 +51,8 @@ class WalletCapture(
     // The same notification arrives twice when the listener reconnects (the replay of active notifications) while a
     // post is in flight: check and insert under one lock so only one draft is made.
     private val lock = Mutex()
+
+    private fun WalletNotification.timeZone() = zone?.let { runCatching { TimeZone.of(it) }.getOrNull() }
 
     sealed interface Outcome {
         data class Created(
@@ -83,7 +87,7 @@ class WalletCapture(
                     amount = payment.amount,
                     converted = null,
                     // The post time, seen in the phone's zone: the phone is where the card was tapped.
-                    occurrence = Occurrence.of(Instant.fromEpochMilliseconds(n.postTime), zone()),
+                    occurrence = Occurrence.of(Instant.fromEpochMilliseconds(n.postTime), n.timeZone() ?: zone()),
                     merchant = payment.merchant,
                     categoryId = null,
                     accountId = payment.card?.let { accounts.findByWalletLabel(it) }?.id,

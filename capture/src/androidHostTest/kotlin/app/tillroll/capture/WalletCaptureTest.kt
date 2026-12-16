@@ -72,6 +72,20 @@ class WalletCaptureTest {
         }
 
     @Test
+    fun retryKeepsTheZoneOfTheNotification() =
+        runBlocking<Unit> {
+            // 23:30 on 31 December in New York, retried after the phone moved to Rome (already 1 January there).
+            val ny =
+                notification().copy(
+                    postTime = Instant.parse("2027-01-01T04:30:00Z").toEpochMilliseconds(),
+                    zone = "America/New_York",
+                )
+            val created = assertIs<WalletCapture.Outcome.Created>(capture().capture(ny)).expense
+            assertEquals(LocalDate(2026, 12, 31), created.occurrence.date)
+            assertEquals(TimeZone.of("America/New_York"), created.occurrence.zone)
+        }
+
+    @Test
     fun unknownCardLeavesTheAccountEmpty() =
         runBlocking<Unit> {
             val created = assertIs<WalletCapture.Outcome.Created>(capture().capture(notification())).expense
