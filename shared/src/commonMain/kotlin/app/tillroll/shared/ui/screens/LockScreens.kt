@@ -40,9 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -75,9 +78,12 @@ fun LockScreen(lock: AppLock) {
         if (!busy && password.text.isNotEmpty()) {
             busy = true
             scope.launch {
-                lock.unlock(password.text.toString())
-                password.clearText()
-                busy = false
+                try {
+                    lock.unlock(password.text.toString())
+                } finally {
+                    password.clearText()
+                    busy = false
+                }
             }
         }
     }
@@ -95,7 +101,7 @@ fun LockScreen(lock: AppLock) {
             Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
                 if (busy) {
                     CircularProgressIndicator(
-                        Modifier.fillMaxSize().semantics { contentDescription = Strings.CHECKING_PASSWORD },
+                        Modifier.fillMaxSize().semantics(properties = checking),
                     )
                 }
                 Icon(
@@ -248,10 +254,7 @@ private fun PasswordDialog(
                 }
                 if (busy) {
                     LinearProgressIndicator(
-                        Modifier.fillMaxWidth().semantics {
-                            contentDescription =
-                                Strings.CHECKING_PASSWORD
-                        },
+                        Modifier.fillMaxWidth().semantics(properties = checking),
                     )
                 }
                 error?.let {
@@ -302,6 +305,12 @@ private fun PasswordField(
     state: TextFieldState,
 ) {
     OutlinedSecureTextField(state = state, label = { Text(label) })
+}
+
+// TalkBack announces the check when it starts, without the user moving focus to the indicator.
+private val checking: SemanticsPropertyReceiver.() -> Unit = {
+    contentDescription = Strings.CHECKING_PASSWORD
+    liveRegion = LiveRegionMode.Polite
 }
 
 private fun LockMessage.text(): String =
