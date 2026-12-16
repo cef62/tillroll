@@ -1,0 +1,140 @@
+name: Release
+
+# ADR 0070. On a version tag: signed, R8-shrunk APK, checked to install over the previous release with its data
+# kept, then published as a GitHub Release with the CHANGELOG section. On PRs: the same pipeline with a throwaway
+# key and nothing published, so a broken release build or an R8 crash shows before the tag.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+    paths:
+      - androidApp/**
+      - shared/**
+      - gradle/**
+      - data/**
+      - "*.gradle.kts"
+      - gradle.properties
+      - gradlew*
+      - CHANGELOG.md
+      - scripts/make-signing-keys.sh
+      - scripts/upgrade-check.sh
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never cancel a tag run halfway through publishing.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # gh release create, tags only
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IS_TAG: ${{ github.ref_type == 'tag' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Version and changelog
+        run: |
+          if [ "$IS_TAG" = true ]; then
+            version="${GITHUB_REF_NAME#v}"
+            # The section for this version is the release notes: no section, no release.
+            awk -v h="## [$version]" 'index($0, h) == 1 {f = 1; next} /^## / {f = 0} f' CHANGELOG.md >"$RUNNER_TEMP/notes.md"
+            grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has no '## [$version]' section"; exit 1; }
+          else
+            version=0.0.2
+          fi
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # The real key reaches tag runs only; PR runs never resolve the secrets.
+      # The password goes to a file read only by the two Gradle steps: later steps (emulator, publish) never see it.
+      - name: Release signing key
+        if: env.IS_TAG == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] || { echo "::error::release key secrets are not set (scripts/make-signing-keys.sh)"; exit 1; }
+          base64 -d <<<"$KEYSTORE_BASE64" >"$RUNNER_TEMP/release.p12"
+          printf '%s' "$KEYSTORE_PASSWORD" >"$RUNNER_TEMP/release-password"
+          echo "TILLROLL_RELEASE_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
+
+      - name: Throwaway signing key
+        if: env.IS_TAG != 'true'
+        run: |
+          scripts/make-signing-keys.sh --throwaway "$RUNNER_TEMP"
+          printf throwaway >"$RUNNER_TEMP/release-password"
+          echo "TILLROLL_RELEASE_KEYSTORE=$RUNNER_TEMP/release.p12" >>"$GITHUB_ENV"
+
+      # The build to update from: the latest published release, or, before the first one, this commit at 0.0.1
+      # signed with the same key.
+      - name: Previous build
+        run: |
+          mkdir -p "$RUNNER_TEMP/old"
+          prev=""
+          if [ "$IS_TAG" = true ]; then
+            prev=$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases -L 1 --json tagName -q '.[0].tagName')
+          fi
+          if [ -n "$prev" ]; then
+            echo "Updating from $prev"
+            gh release download "$prev" -R "$GITHUB_REPOSITORY" -p 'tillroll-*.apk' -D "$RUNNER_TEMP/old"
+          else
+            echo "No earlier release: updating from this commit built as 0.0.1"
+            TILLROLL_RELEASE_KEYSTORE_PASSWORD=$(cat "$RUNNER_TEMP/release-password") \
+              ./gradlew --no-daemon :androidApp:assembleRelease -Ptillroll.version=0.0.1
+            cp androidApp/build/outputs/apk/release/androidApp-release.apk "$RUNNER_TEMP/old/"
+          fi
+          echo "OLD_APK=$(ls "$RUNNER_TEMP"/old/*.apk)" >>"$GITHUB_ENV"
+
+      - name: Release APK
+        run: |
+          TILLROLL_RELEASE_KEYSTORE_PASSWORD=$(cat "$RUNNER_TEMP/release-password") \
+            ./gradlew --no-daemon :androidApp:assembleRelease -Ptillroll.version="$VERSION"
+          rm "$RUNNER_TEMP/release-password"
+          apk="$RUNNER_TEMP/tillroll-$VERSION.apk"
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk "$apk"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          cert=$("$apksigner" verify --print-certs "$apk" | grep -m1 'certificate SHA-256 digest' | cut -d' ' -f6)
+          [ -n "$cert" ] || { echo "::error::APK is not signed"; exit 1; }
+          (cd "$RUNNER_TEMP" && sha256sum "tillroll-$VERSION.apk" >"tillroll-$VERSION.apk.sha256")
+          { echo "NEW_APK=$apk"; echo "CERT=$cert"; } >>"$GITHUB_ENV"
+          echo "Signing certificate SHA-256: $cert" >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # google_apis, not playstore: the check needs adb root to plant and read back app data.
+      - name: Update keeps data and the shrunk build starts
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: scripts/upgrade-check.sh "$OLD_APK" "$NEW_APK"
+
+      - name: Publish GitHub Release
+        if: env.IS_TAG == 'true'
+        run: |
+          { cat "$RUNNER_TEMP/notes.md"; echo; echo "Signing certificate SHA-256: \`$CERT\`"; } >"$RUNNER_TEMP/body.md"
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "Tillroll $VERSION" \
+            --notes-file "$RUNNER_TEMP/body.md" "$NEW_APK" "$NEW_APK.sha256"
