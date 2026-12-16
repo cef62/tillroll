@@ -4,9 +4,23 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-// Fixtures are SYNTHETIC until the 7-day log lands; then anonymised real notifications replace them (ADR 0030).
-// Merchant names and card digits here are invented.
+// `real` holds the shapes of real Wallet notifications from the 7-day log (ADR 0030), anonymised: merchant names and
+// card nicknames are replaced, amounts and spacing kept. `payments` are synthetic edge cases.
 class WalletParserTest {
+    private val real =
+        listOf(
+            Triple("PIZZERIA CORSO", "€33.50 with credito blu", WalletPayment(3350, "EUR", "PIZZERIA CORSO")),
+            Triple("Supermercato", "€35.07 with Anna & Bo", WalletPayment(3507, "EUR", "Supermercato")),
+            Triple("MARKETMARKET", "€16.32 with my debit", WalletPayment(1632, "EUR", "MARKETMARKET")),
+            Triple("RAIL - TICKETS", "€134.80 with credito blu", WalletPayment(13480, "EUR", "RAIL - TICKETS")),
+            Triple("SumUp  *corner kiosk", "€7.40 with my debit", WalletPayment(740, "EUR", "SumUp  *corner kiosk")),
+        )
+
+    @Test
+    fun parsesEveryRealPayment() {
+        real.forEach { (title, text, want) -> assertEquals(want, WalletParser.parse(title, text), "$title | $text") }
+    }
+
     private val payments =
         listOf<Triple<String, String?, WalletPayment>>(
             Triple("Bar Centrale", "4,50 € con Visa •••• 1234", WalletPayment(450, "EUR", "Bar Centrale")),
@@ -53,6 +67,8 @@ class WalletParserTest {
         assertNull(WalletParser.parse("Google Wallet", "Card added to Wallet"))
         assertNull(WalletParser.parse("Ticket", "Your boarding pass for gate 12 is ready"))
         assertNull(WalletParser.parse(null, null))
+        // Real Wallet notifications that are not payments (channel wallet.silent_notifications).
+        assertNull(WalletParser.parse("Preparing your receipt", "We're adding the location to your receipt"))
     }
 
     @Test

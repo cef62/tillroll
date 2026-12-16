@@ -19,5 +19,10 @@
   inputs.
 - Device result: the owner granted Notification access under Advanced Protection to the `adb` build on the first try,
   about 2 hours after the build was ready.
+- Log result: 7 days gave only 5 Wallet payments, all EUR, no US trip in the window; the 10+ and USD criteria need
+  more days. The phone language, not the merchant country, set the number format (`€33.50`). Logging Play services
+  captured the account email in a contacts-sync notification. Rule: size a capture window from the owner's real
+  payment rate and travel dates, not a fixed 7 days; log only the package you need, since a broad listener sweeps in
+  personal data.
 - Estimate vs actual: planned at 7 days of calendar time for the log; code done in about an hour, device result
   pending.

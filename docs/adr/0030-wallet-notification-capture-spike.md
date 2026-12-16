@@ -64,6 +64,28 @@ ever come from there; they do not count.
 Diagnostics to record in the PR: `adb shell appops get app.tillroll ACCESS_RESTRICTED_SETTINGS` and
 `adb shell dumpsys package app.tillroll | grep -i packageSource`.
 
+## Findings from the log (2026-12-08 to 2026-12-15)
+
+57 lines, 1 log file, phone UI in English, all purchases in Italy:
+
+- 5 payments, all EUR, all from `com.google.android.apps.walletnfcrel` on channel `tapandpay.transactions.low`,
+  notification id `1001`, one key per payment. Shape: title = merchant as the terminal sends it (often upper case,
+  truncated, e.g. `SumUp  *name`), text = `€33.50 with <card nickname>`. The card nickname is the user's own label,
+  not digits. No big text, sub text or lines.
+- Number format follows the phone language, not the merchant country: English UI prints `€33.50` with a decimal point
+  for Italian purchases. Italian UI and USD formats are not observed yet; the parser covers both from synthetic cases.
+- Wallet non-payments: `Preparing your receipt` / `We're adding the location to your receipt` on channel
+  `wallet.silent_notifications`, posted seconds before the payment it belongs to.
+- `com.google.android.gms` sent no payment: Cast media controls (most of the log), an Android update prompt,
+  contacts sync showing the account email, and a Google Pay "Complete your purchase" verification for an online
+  purchase on another device. Play services is dropped from the listener's sources.
+- Connect events show the listener came back by itself after each restart, including an OS update.
+
+Parser change: none needed; all 5 real shapes pass. Fixtures are in `WalletParserTest.real`, anonymised (merchant
+names and card nicknames replaced, amounts and spacing kept).
+
+Open for the gate: 10+ payments (5 logged), US/USD payments (none yet), capture rate against Wallet's activity list.
+
 ## Consequences
 
 The status becomes accepted, with the measured answers and the real formats, once the 7-day log is in. If only the

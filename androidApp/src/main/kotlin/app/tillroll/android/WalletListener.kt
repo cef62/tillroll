@@ -54,8 +54,9 @@ class WalletListener : NotificationListenerService() {
     }
 
     companion object {
-        // Google Wallet, plus Play services in case some payment notifications come from there (to be seen in the log).
-        val SOURCES = setOf("com.google.android.apps.walletnfcrel", "com.google.android.gms")
+        // Google Wallet only. The 7-day log showed no payment from Play services, only Cast, contacts sync (with the
+        // account email) and Google Pay verification prompts (ADR 0030).
+        val SOURCES = setOf("com.google.android.apps.walletnfcrel")
 
         fun logFile(context: Context) = File(context.filesDir, "wallet-log.jsonl")
 
