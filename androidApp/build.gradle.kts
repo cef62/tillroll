@@ -54,7 +54,7 @@ android {
     }
 
     // rules/rules.json ships as the asset rules.json: the Wallet rules (ADR 0080); step 3B adds its refresh.
-    sourceSets.getByName("main").assets.srcDir(rootProject.file("rules"))
+    sourceSets.getByName("main").assets.directories.add(rootProject.file("rules").path)
 
     signingConfigs {
         env("TILLROLL_RELEASE_KEYSTORE")?.let { path ->
