@@ -11,8 +11,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -20,7 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -41,7 +42,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.tillroll.shared.ui.Strings
@@ -55,23 +55,24 @@ import app.tillroll.shared.ui.lock.MIN_PASSWORD_LENGTH
 import app.tillroll.shared.ui.lock.PasswordChange
 import kotlinx.coroutines.launch
 
-// Step 2D (ADR 0110). Password fields use plain remember, never rememberSaveable: a saved instance state would put
-// the typed password into the activity's Bundle.
+// Step 2D (ADR 0110). Password fields are secure text fields (no copy, masked) over a TextFieldState kept with plain
+// remember, never rememberTextFieldState or rememberSaveable: a saved instance state would put the typed password into
+// the activity's Bundle.
 
 /** Shown instead of the app while it is locked. Opens the fingerprint prompt once on arrival when it is on. */
 @Composable
 fun LockScreen(lock: AppLock) {
     val state by lock.state.collectAsState()
-    var password by remember { mutableStateOf("") }
+    val password = remember { TextFieldState() }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { if (state.biometric == Biometric.On) lock.unlockWithBiometric() }
     val submit = {
-        if (!busy && password.isNotEmpty()) {
+        if (!busy && password.text.isNotEmpty()) {
             busy = true
             scope.launch {
-                lock.unlock(password)
-                password = ""
+                lock.unlock(password.text.toString())
+                password.clearText()
                 busy = false
             }
         }
@@ -98,21 +99,18 @@ fun LockScreen(lock: AppLock) {
                 style = MaterialTheme.typography.titleLarge,
             )
             val message = state.message
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
+            OutlinedSecureTextField(
+                state = password,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(Strings.PASSWORD) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
+                onKeyboardAction = { submit() },
                 isError = message != null,
                 supportingText = message?.let { { Text(it.text()) } },
             )
             Button(
                 onClick = { submit() },
-                enabled = !busy && password.isNotEmpty(),
+                enabled = !busy && password.text.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(Strings.UNLOCK)
@@ -156,8 +154,8 @@ fun AppLockScreen(
             // Errors from turning it on show here; on the lock screen they show under the password.
             val error =
                 state.message?.takeIf {
-                    !state.locked && it !is LockMessage.WrongPassword &&
-                        it !is LockMessage.Wait
+                    it is LockMessage.BiometricError ||
+                        it is LockMessage.BiometricInvalidated
                 }
             ListItem(
                 headlineContent = { Text(Strings.FINGERPRINT_UNLOCK) },
@@ -219,9 +217,9 @@ private fun PasswordDialog(
     lock: AppLock,
     onDismiss: () -> Unit,
 ) {
-    var current by remember { mutableStateOf("") }
-    var new by remember { mutableStateOf("") }
-    var repeat by remember { mutableStateOf("") }
+    val current = remember { TextFieldState() }
+    val new = remember { TextFieldState() }
+    val repeat = remember { TextFieldState() }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -230,10 +228,10 @@ private fun PasswordDialog(
         title = { Text(kind.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (kind.current) PasswordField(Strings.CURRENT_PASSWORD, current) { current = it }
+                if (kind.current) PasswordField(Strings.CURRENT_PASSWORD, current)
                 if (kind.new) {
-                    PasswordField(Strings.NEW_PASSWORD, new) { new = it }
-                    PasswordField(Strings.CONFIRM_PASSWORD, repeat) { repeat = it }
+                    PasswordField(Strings.NEW_PASSWORD, new)
+                    PasswordField(Strings.CONFIRM_PASSWORD, repeat)
                 }
                 error?.let {
                     Text(
@@ -249,7 +247,7 @@ private fun PasswordDialog(
             TextButton(
                 enabled = !busy,
                 onClick = {
-                    if (kind.new && new != repeat) {
+                    if (kind.new && new.text.toString() != repeat.text.toString()) {
                         error = Strings.PASSWORDS_DIFFER
                         return@TextButton
                     }
@@ -257,9 +255,9 @@ private fun PasswordDialog(
                     scope.launch {
                         val result =
                             when (kind) {
-                                PasswordDialog.Set -> lock.setPassword(null, new)
-                                PasswordDialog.Change -> lock.setPassword(current, new)
-                                PasswordDialog.TurnOff -> lock.turnOff(current)
+                                PasswordDialog.Set -> lock.setPassword(null, new.text.toString())
+                                PasswordDialog.Change -> lock.setPassword(current.text.toString(), new.text.toString())
+                                PasswordDialog.TurnOff -> lock.turnOff(current.text.toString())
                             }
                         busy = false
                         error =
@@ -280,17 +278,9 @@ private fun PasswordDialog(
 @Composable
 private fun PasswordField(
     label: String,
-    value: String,
-    onChange: (String) -> Unit,
+    state: TextFieldState,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-    )
+    OutlinedSecureTextField(state = state, label = { Text(label) })
 }
 
 private fun LockMessage.text(): String =
