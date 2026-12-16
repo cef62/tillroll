@@ -19,8 +19,13 @@ import org.junit.Assert.fail
  * and a touch area of at least 48 x 48 dp. The own check also proves the screen had clickables to check, so the
  * gate cannot pass by checking nothing.
  */
-@OptIn(ExperimentalRoborazziApi::class)
 fun ComposeContentTestRule.assertAccessible(minClickables: Int = 1) {
+    assertAtfPasses()
+    assertClickablesLabelledAndLargeEnough(minClickables)
+}
+
+@OptIn(ExperimentalRoborazziApi::class)
+fun ComposeContentTestRule.assertAtfPasses() {
     onRoot().checkRoboAccessibility(
         roborazziATFAccessibilityCheckOptions =
             RoborazziATFAccessibilityCheckOptions(
@@ -28,7 +33,9 @@ fun ComposeContentTestRule.assertAccessible(minClickables: Int = 1) {
                 failureLevel = RoborazziATFAccessibilityChecker.CheckLevel.Warning,
             ),
     )
+}
 
+fun ComposeContentTestRule.assertClickablesLabelledAndLargeEnough(minClickables: Int) {
     val clickables = onAllNodes(hasClickAction()).fetchSemanticsNodes()
     assertTrue(
         "expected at least $minClickables clickable nodes, found ${clickables.size}",
