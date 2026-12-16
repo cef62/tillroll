@@ -77,14 +77,17 @@ private val FUNCTION_WORDS =
 /** Whether a shop's first word is distinctive enough to match other names starting with it. */
 private fun isNameWord(word: String) = word.length >= 3 && word !in FUNCTION_WORDS
 
+// Legal forms that are never a shop's whole name (unlike `spa`, `co`, `the`).
+private val LEGAL_ONLY = setOf("srl", "srls", "snc", "sas", "inc", "llc", "ltd", "corp", "corporation", "gmbh")
+
 // Card terminals put their own name first (`SumUp *Bar Centrale`, `SQ *Coffee`): dropped when a name follows.
 private val TERMINAL_PREFIXES = setOf("sumup", "sq", "zettle", "izettle", "paypal", "nexi", "satispay")
 
 /**
  * The comparable form of a shop name: lower case, dots and apostrophes dropped (`S.p.A.` → `spa`, `McDonald's` →
- * `mcdonalds`), other punctuation as spaces; then a card terminal's leading name dropped, legal forms removed unless
- * the name is that one word (a shop called "Spa"), and words with digits (store numbers, dates) removed. Null when
- * nothing is left.
+ * `mcdonalds`), other punctuation as spaces; then a card terminal's leading name dropped, words with digits (store
+ * numbers, dates) removed, and legal forms removed unless a lone word could be the name (a shop called "Spa"). Null
+ * when nothing is left.
  */
 internal fun shopKey(merchant: String): String? =
     merchant
@@ -95,8 +98,8 @@ internal fun shopKey(merchant: String): String? =
         .split(' ')
         .filter { it.isNotEmpty() }
         .let { if (it.size > 1 && it[0] in TERMINAL_PREFIXES) it.drop(1) else it }
-        // A one-word name is kept even if it is a legal form: a shop may be called "Spa".
-        .let { words -> if (words.size == 1) words else words.filter { it !in IGNORED_WORDS } }
         .filter { it.none(Char::isDigit) }
+        // A lone word is the name unless it can only be a legal form: "Spa #77" is a shop, "SRL 0042" is not.
+        .let { words -> words.filter { it !in if (words.size == 1) LEGAL_ONLY else IGNORED_WORDS } }
         .joinToString(" ")
         .ifEmpty { null }

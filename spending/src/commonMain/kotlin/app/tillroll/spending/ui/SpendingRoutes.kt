@@ -56,6 +56,7 @@ fun OverviewRoute(
 // yet: otherwise two saves could give one category and currency two ids, which the repository refuses. Process-wide,
 // like the writes scope, so a rotation or a new visit to the tab cannot start a second lock.
 private val limitWrites = Mutex()
+private val categoryWrites = Mutex()
 
 /**
  * The Budgets tab for [today]'s month. Writes run in [writes], a scope that outlives this screen (the app's), so
@@ -90,10 +91,24 @@ fun LimitsRoute(
             }
         },
         onDeleteLimit = { writes.launch { limitWrites.withLock { budgets.delete(it) } } },
+        // Each change reads the stored category first, so archiving right after a rename keeps the new name.
         onSaveCategory = { editing, name ->
-            val category = editing?.copy(name = name) ?: Category(CategoryId(newId()), name, null, archived = false)
-            writes.launch { categories.upsert(category) }
+            writes.launch {
+                categoryWrites.withLock {
+                    if (editing == null) {
+                        categories.upsert(Category(CategoryId(newId()), name, null, archived = false))
+                    } else {
+                        categories.get(editing.id)?.let { categories.upsert(it.copy(name = name)) }
+                    }
+                }
+            }
         },
-        onArchiveCategory = { writes.launch { categories.upsert(it.copy(archived = true)) } },
+        onArchiveCategory = { category ->
+            writes.launch {
+                categoryWrites.withLock {
+                    categories.get(category.id)?.let { categories.upsert(it.copy(archived = true)) }
+                }
+            }
+        },
     )
 }
