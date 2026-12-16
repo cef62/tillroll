@@ -25,6 +25,13 @@ file,total,currency,date,shop,payment,kind
 | `payment` | `cash`, `card`, `google_pay` or `other` |
 | `kind` | `supermarket`, `pharmacy`, `restaurant`, `fuel`, `hotel` or `other` |
 
+CI runs the accuracy gate on this set from an encrypted repository secret (ADR 0091). After the set or its
+`receipts.csv` changes, refresh it (packs only `receipts.csv` and the `.ocr.json` files, never photos):
+
+```
+scripts/set-receipt-secret.sh <folder>
+```
+
 Check the set, then pin it:
 
 ```
