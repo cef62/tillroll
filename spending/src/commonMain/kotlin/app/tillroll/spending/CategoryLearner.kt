@@ -82,8 +82,9 @@ private val TERMINAL_PREFIXES = setOf("sumup", "sq", "zettle", "izettle", "paypa
 
 /**
  * The comparable form of a shop name: lower case, dots and apostrophes dropped (`S.p.A.` → `spa`, `McDonald's` →
- * `mcdonalds`), other punctuation as spaces, words with digits (store numbers, dates) and legal forms removed, and a
- * card terminal's leading name dropped. Null when nothing is left.
+ * `mcdonalds`), other punctuation as spaces; then a card terminal's leading name dropped, legal forms removed unless
+ * the name is that one word (a shop called "Spa"), and words with digits (store numbers, dates) removed. Null when
+ * nothing is left.
  */
 internal fun shopKey(merchant: String): String? =
     merchant
