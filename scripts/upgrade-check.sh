@@ -35,6 +35,9 @@ adb root >/dev/null
 adb wait-for-device
 adb uninstall "$pkg" >/dev/null 2>&1 || true
 adb install "$old" >/dev/null || fail "old APK does not install"
+# The app asks for notifications on first start (ADR 0130). The system dialog would stay on top of the task, and
+# the relaunch after the update would go to it instead of starting the app. Older releases do not declare it.
+adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 launch
 
 # Stand-in for user data until the database lands (2.0a): a file in the app's private storage.
