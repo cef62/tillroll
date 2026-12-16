@@ -1,0 +1,79 @@
+name: Reminders device tests
+
+# Step 2F (ADR 0130): the worker and its notifications on a real Android runtime, and the gate check that a
+# queued reminder fires after a reboot (scripts/reminder-reboot-check.sh).
+on:
+  pull_request:
+    paths:
+      - reminders/**
+      - data/**
+      - shared/src/commonMain/**
+      - scripts/reminder-reboot-check.sh
+      - .github/workflows/reminders-device.yml
+      - gradle/libs.versions.toml
+  push:
+    branches: [main]
+    paths:
+      - reminders/**
+      - data/**
+      - shared/src/commonMain/**
+      - scripts/reminder-reboot-check.sh
+      - .github/workflows/reminders-device.yml
+      - gradle/libs.versions.toml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # Build before the emulator starts, so its boot timeout does not include compiling.
+      - name: Build device test APK
+        run: |
+          ./gradlew --no-daemon :reminders:assembleAndroidDeviceTest
+          find reminders/build/outputs -name '*.apk'
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Device tests and reboot check on an API 35 emulator
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          # Each line runs on its own. The JUnit XML is printed on failure: report artifacts are not readable from
+          # every agent sandbox.
+          script: |
+            ./gradlew --no-daemon :reminders:connectedAndroidDeviceTest || (find reminders/build/outputs -name '*.xml' -path '*androidTest-results*' -exec cat {} + ; exit 1)
+            bash scripts/reminder-reboot-check.sh "$(find reminders/build/outputs -name '*.apk' | head -n1)"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reminders-device-reports
+          path: reminders/build/reports/
+          if-no-files-found: ignore

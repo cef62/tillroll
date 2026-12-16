@@ -107,6 +107,7 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":reminders"))
     implementation(libs.androidx.activity.compose)
     // Spike 1B scan screen (src/debug): not in release builds.
     debugImplementation(libs.kotlinx.serialization.json)

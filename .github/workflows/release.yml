@@ -12,6 +12,7 @@ on:
       - shared/**
       - gradle/**
       - data/**
+      - reminders/**
       - "*.gradle.kts"
       - gradle.properties
       - gradlew*

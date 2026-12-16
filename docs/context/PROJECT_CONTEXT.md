@@ -23,6 +23,7 @@ so the repository stays self-contained.
 | `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests; JVM-only tests (file access) go in `androidHostTest`. `receipt/` holds the OCR JSON format and parser v0 (ADR 0020). `ui/` holds the app shell (ADR 0060): `theme/`, `navigation/` (`Route`, `Navigator`), `components/`, `screens/` and `TillrollApp` |
 | `:shared` `domain/` | The domain contract (ADR 0050): `Money`, `Occurrence`, `Expense`, `Category`, `Account`, `Attachment`, `Budget`, the frozen repository interfaces, and the export layout types (ADR 0051) |
 | `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
+| `:reminders` | Return and warranty reminders (ADR 0130): `commonMain` holds the logic (`checkReminders`, `nextCheck`) with fake-clock tests; `androidMain` the daily WorkManager check (`Reminders`, `ReminderWorker`) and its notifications. Device tests and the reboot check run in the `reminders-device` workflow |
 | `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations. `src/debug` holds the spike 1B scan screen (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
@@ -44,6 +45,8 @@ so the repository stays self-contained.
 | Copy OCR files from the phone (spike 1B screen) | `scripts/pull-ocr.sh <0C folder>` |
 | Receipt accuracy per country on the 0C set | `scripts/receipt-report.sh <0C folder>` (needs the Android SDK) |
 | Data device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest` |
+| Reminder device tests | `./gradlew :reminders:connectedAndroidDeviceTest` |
+| Reminder fires after reboot (reboots the device: emulator only) | `./gradlew :reminders:assembleAndroidDeviceTest`, then `scripts/reminder-reboot-check.sh <apk>` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on JDK 21 on every PR and uploads the debug APK as an artifact, signed
 with the fixed debug key from the `DEBUG_KEYSTORE_BASE64` secret (ADR 0071). On failure it uploads the reports and new
@@ -52,6 +55,7 @@ screenshots, and prints the screenshots and full test failures to the log.
 previous release with data kept (`scripts/upgrade-check.sh`) and publishes a GitHub Release; on PRs it runs the same
 checks with a throwaway key.
 `.github/workflows/data-device.yml` runs the `:data` device tests on an emulator when `data/` or the domain changes.
+`.github/workflows/reminders-device.yml` runs the `:reminders` device tests and the reboot check on an emulator.
 The gate fails when the build changes `data/schemas/`: a schema change needs a new version and a migration test.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
 
@@ -76,6 +80,9 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   Screens take callbacks, not the navigator. Strings live in `ui/Strings.kt`.
 - Every screen has light and dark screenshots and passes the accessibility checks (ATF plus labels and 48 dp
   targets). Record references only from CI (ADR 0061).
+- Reminders (ADR 0130): one WorkManager check a day at 09:00 local, no per-reminder jobs; a worker that queues its
+  own next run uses `APPEND_OR_REPLACE` and always returns success. `MainActivity` starts it and asks for
+  `POST_NOTIFICATIONS`.
 - Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
   `.opencode/`). Process: `CONTRIBUTING.md`.
 
