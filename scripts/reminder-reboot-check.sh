@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
-# Gate 2F (ADR 0130): a queued reminder fires after a reboot. Installs the :reminders device test APK, arms a check
-# 90 s out (RebootArm), reboots the device and waits for the notification. It REBOOTS the device: use an emulator.
-# Usage: scripts/reminder-reboot-check.sh <reminders device test apk>
+# Gate 2F (ADR 0130): a queued reminder fires after a reboot. Installs the debug app, arms a check 90 s out with its
+# debug-only RebootArmReceiver, reboots the device and waits for the notification.
+# It REBOOTS the device and adds a test expense to the debug app: use an emulator.
+# Usage: scripts/reminder-reboot-check.sh <debug apk>
 set -euo pipefail
-apk="${1:?usage: scripts/reminder-reboot-check.sh <reminders device test apk>}"
-merchant="Reboot check shop" # REBOOT_MERCHANT in ReminderDeviceTest.kt
+apk="${1:?usage: scripts/reminder-reboot-check.sh <debug apk>}"
+pkg=app.tillroll.debug
+merchant="Reboot check shop" # RebootArmReceiver.MERCHANT
 
-adb install -r -t "$apk"
-list=$(adb shell pm list instrumentation)
-runner=$(grep -oE 'app\.tillroll\.reminders[A-Za-z0-9._]*/[A-Za-z0-9._]+' <<<"$list" | head -n1)
-[ -n "$runner" ] || { echo "no reminders instrumentation in: $list"; exit 1; }
-pkg=${runner%%/*}
+adb install -r "$apk"
+adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
+# Launching once takes the app out of the stopped state (a stopped app gets no broadcasts, not even at boot).
+adb shell am start -W -n "$pkg/app.tillroll.android.MainActivity"
 
-# --no-restart: without it the system force-stops the package when instrumentation ends, which drops its jobs.
-out=$(adb shell am instrument -w --no-restart -e reboot arm -e class app.tillroll.reminders.RebootArm "$runner")
+out=$(adb shell am broadcast -n "$pkg/app.tillroll.android.debug.RebootArmReceiver")
 echo "$out"
-grep -q "OK (1 test)" <<<"$out" || { echo "arming failed"; exit 1; }
+grep -q "result=1" <<<"$out" || { echo "arming failed"; exit 1; }
 jobs=$(adb shell dumpsys jobscheduler)
 grep -qF "$pkg/androidx.work" <<<"$jobs" || { echo "no job for $pkg before the reboot"; exit 1; }
 
-# A never-opened test package can land in a restricted standby bucket, where jobs wait for hours.
+# A rarely used app can land in a restricted standby bucket, where jobs wait for hours.
 adb shell am set-standby-bucket "$pkg" active
 
 # boot_id changes on every boot: wait for a new one, then for boot_completed (it still reads 1 from the old boot
@@ -49,6 +49,6 @@ for _ in $(seq 1 60); do
   sleep 5
 done
 echo "no reminder within 5 minutes of boot"
-jobs=$(adb shell dumpsys jobscheduler)
+jobs=$(adb shell dumpsys jobscheduler || true)
 grep -F -A20 "$pkg" <<<"$jobs" || true
 exit 1

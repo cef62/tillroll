@@ -6,7 +6,6 @@ import android.content.Context
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
@@ -23,18 +22,13 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.junit.After
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
 
 private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
-
-/** Merchant of the expense the reboot check plants; .github/workflows/reminders-device.yml looks for it. */
-const val REBOOT_MERCHANT = "Reboot check shop"
 
 /** Empties the store and the sent set, adds one expense whose return date is today, and allows notifications. */
 private fun plant(merchant: String): Unit =
@@ -132,21 +126,4 @@ class ReminderDeviceTest {
             assertIs<ListenableWorker.Result.Success>(worker.doWork())
             assertEquals(emptyList(), shownTexts())
         }
-}
-
-/** No teardown here: the queued check must outlive this test. */
-@RunWith(AndroidJUnit4::class)
-class RebootArm {
-    /**
-     * Arms the reboot check (gate: "reminder fires after reboot"). Runs only when the workflow passes
-     * `-e reboot arm`; it queues a check in 90 s, then the workflow reboots the emulator and waits for the
-     * notification. Notifications do not survive a reboot, so one seen afterwards was posted after it.
-     */
-    @Test
-    fun armRebootCheck() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("reboot") == "arm")
-        plant(REBOOT_MERCHANT)
-        // Wait until WorkManager stored it: the workflow reboots right after this test.
-        Reminders.enqueue(context, ExistingWorkPolicy.REPLACE, 90.seconds).result.get()
-    }
 }

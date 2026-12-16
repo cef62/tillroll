@@ -113,6 +113,9 @@ dependencies {
     debugImplementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.mlkit.text.recognition)
     debugImplementation(libs.mlkit.document.scanner)
+    // Reminder reboot check (src/debug, ADR 0130): plants an expense and queues a check.
+    debugImplementation(project(":data"))
+    debugImplementation(libs.androidx.work.runtime)
 
     // UI tests live in src/testDebug: the Compose test activity comes from the debug-only test manifest.
     debugImplementation(libs.androidx.compose.ui.test.manifest)

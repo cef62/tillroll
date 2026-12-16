@@ -58,4 +58,5 @@ for tests with a fake clock and a reminder that fires after a reboot. Each Phase
   stop; 2D must keep a background-readable key or change this ADR.
 - Lane 2C's budget alerts can reuse the same permission request; they need their own channel.
 - The reboot gate runs on an emulator in `.github/workflows/reminders-device.yml` via
-  `scripts/reminder-reboot-check.sh`.
+  `scripts/reminder-reboot-check.sh`, armed through `RebootArmReceiver` in the debug app (`androidApp/src/debug`,
+  guarded by the `DUMP` permission so only the adb shell can send it). Release builds do not contain it.
