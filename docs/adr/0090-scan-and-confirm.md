@@ -69,5 +69,6 @@ opened the encrypted store yet (ADR 0052).
 - The manual add/edit form is not built here; it should reuse `ScanForm`'s validation when it is.
 - The app lock (ADR 0110) removes the whole app from the composition while locked. The scanner is another activity,
   so a scan that keeps the scanner open past the auto-lock delay comes back to a locked app and starts over. If
-  that bites, the flow's state moves to a holder outside the composition.
+  that bites, the flow's state moves to a holder outside the composition. `rememberMlKitScanner(onLaunch)` is the
+  hook for the lock's `allowExternalActivity()` (2D, ADR 0111), to be wired once that lands.
 - `configChanges` is app-wide: a screen that relies on the activity being recreated (none today) must not.

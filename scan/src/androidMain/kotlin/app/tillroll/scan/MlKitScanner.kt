@@ -33,10 +33,11 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * ML Kit document scanner (full mode, one page, gallery import allowed) and bundled Latin text recognition, as in
- * spike 1B (ADR 0020). Everything runs on the phone; nothing is uploaded.
+ * spike 1B (ADR 0020). Everything runs on the phone; nothing is uploaded. [onLaunch] runs right before the scanner
+ * activity opens, e.g. to tell the app lock that this one trip away is the app's own (ADR 0111).
  */
 @Composable
-fun rememberMlKitScanner(): ReceiptScanner {
+fun rememberMlKitScanner(onLaunch: () -> Unit = {}): ReceiptScanner {
     val context = LocalContext.current
     val pending = remember { arrayOfNulls<CompletableDeferred<ActivityResult>>(1) }
     val launcher =
@@ -56,6 +57,7 @@ fun rememberMlKitScanner(): ReceiptScanner {
                     .build()
             val intent = GmsDocumentScanning.getClient(options).getStartScanIntent(activity).await()
             val result = CompletableDeferred<ActivityResult>().also { pending[0] = it }
+            onLaunch()
             launcher.launch(IntentSenderRequest.Builder(intent).build())
             val done = result.await()
             pending[0] = null
