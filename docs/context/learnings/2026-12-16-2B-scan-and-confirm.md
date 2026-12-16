@@ -35,4 +35,13 @@
     newline, and the rescan error showed as a save error. Also fixed: the store opened on the main thread.
   - Rule: pick the keyboard type from the characters the field's format needs, and test the typed form, not only
     the parsed one.
+  - Round 2 passed with six Minors, all fixed:
+    - The round-1 opening-hours fix also skipped weekday time lines (`MON 3:32 PM`). It now skips only time ranges
+      and opening-hours words.
+    - The cancelled-save test could not fail, because its fakes never suspended.
+    - A category suggested at save would have taught the learner its own guess. Scans now save no category until
+      the form can show the suggestion (2Z).
+    - Docs cited an unmerged ADR, and two fixes lacked tests.
+  - Rule: a regression test for a race must prove the race happens (assert the work is still running when it is
+    interrupted). A value the user never saw must not be stored as the user's choice.
 - Estimate vs actual: no estimate in the plan; about 3 hours of agent work to the first CI run.

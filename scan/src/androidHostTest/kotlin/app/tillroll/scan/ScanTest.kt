@@ -11,7 +11,6 @@ import app.tillroll.shared.domain.Attachment
 import app.tillroll.shared.domain.AttachmentId
 import app.tillroll.shared.domain.AttachmentKind
 import app.tillroll.shared.domain.AttachmentRepository
-import app.tillroll.shared.domain.CategoryId
 import app.tillroll.shared.domain.Currency
 import app.tillroll.shared.domain.Expense
 import app.tillroll.shared.domain.ExpenseId
@@ -25,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -260,18 +260,6 @@ class ScanTest {
     }
 
     @Test
-    fun anExpenseWithoutCategoryGetsTheSuggestedOneAndADraftKeepsItsOwn() {
-        val suggest: suspend (String) -> CategoryId? = { if (it == "Bottega Verdi") CategoryId("cat-food") else null }
-        val expenses = FakeExpenses(listOf(payment("p", printed).copy(categoryId = CategoryId("cat-mine"))))
-        val attachments = FakeAttachments(expenses)
-        val saver = ScanSaver(expenses, attachments, suggest) { now }
-        val newId = runBlocking { saver.save(form, rome, scan, null) }
-        assertEquals(CategoryId("cat-food"), expenses.byId.getValue(newId).categoryId)
-        val linked = runBlocking { saver.save(form, rome, scan, expenses.byId.getValue(ExpenseId("p"))) }
-        assertEquals(CategoryId("cat-mine"), expenses.byId.getValue(linked).categoryId)
-    }
-
-    @Test
     fun aDraftConfirmedMeanwhileIsNotOverwritten() {
         val draft = payment("p", printed)
         val expenses = FakeExpenses(listOf(draft.copy(status = ExpenseStatus.CONFIRMED, merchant = "Edited")))
@@ -293,6 +281,7 @@ class ScanTest {
                 launch(start = CoroutineStart.UNDISPATCHED) {
                     ScanSaver(expenses, attachments) { now }.save(form, rome, scan, draft)
                 }
+            assertFalse(job.isCompleted, "the save must still be running when it is cancelled")
             job.cancel()
             job.join()
         }
@@ -382,6 +371,8 @@ private class FakeExpenses(
     }
 
     override suspend fun upsert(expense: Expense) {
+        // Suspends like a real store, so a caller can be cancelled in the middle of a save.
+        yield()
         check(!failUpsert) { "disk full" }
         byId[expense.id] = expense
     }

@@ -42,9 +42,9 @@ opened the encrypted store yet (ADR 0052).
   linked, a new `SCAN` expense, confirmed. Expense and attachment are stored together or not at all: the second step
   undoes the first on failure or cancellation. The draft is read again before saving; if it was confirmed or deleted
   meanwhile, the scan is saved as a new expense rather than overwrite the user's edit.
-- **Category.** An expense saved without a category gets step 2C's suggestion for its shop (`CategoryLearner`,
-  ADR 0100), passed in by `:androidApp`; a linked draft keeps a category it already has. Budget alerts after a save
-  are left to step 2Z.
+- **No category yet.** A scanned expense is saved without a category. Step 2C's suggestion (ADR 0100) learns only
+  from categories the user chose, so a suggestion stored without being shown would teach the learner its own guess.
+  Step 2Z adds the suggested category to the form, editable, together with budget alerts after a save.
 - **Return-by and warranty dates** are optional fields of the form and saved on the expense, so step 2F's reminders
   have data from scanned purchases.
 - **Store holder.** `AppData` in `:androidApp` opens `TillrollData` once per process for the first screen that needs
@@ -70,5 +70,6 @@ opened the encrypted store yet (ADR 0052).
 - The app lock (ADR 0110) removes the whole app from the composition while locked. The scanner is another activity,
   so a scan that keeps the scanner open past the auto-lock delay comes back to a locked app and starts over. If
   that bites, the flow's state moves to a holder outside the composition. `rememberMlKitScanner(onLaunch)` is the
-  hook for the lock's `allowExternalActivity()` (2D, ADR 0111), to be wired once that lands.
+  hook for the lock's longer allowance for the scanner, proposed by 2D in pull request 28; it is wired once that
+  merges.
 - `configChanges` is app-wide: a screen that relies on the activity being recreated (none today) must not.

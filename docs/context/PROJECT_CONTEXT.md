@@ -88,8 +88,8 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   Overview at the root; a new screen adds a `Route`, an `entry` in `TillrollApp` and a case in `ScreensTest`.
   Screens take callbacks, not the navigator. Strings live in `ui/Strings.kt`.
 - `TillrollApp` takes feature flows that live above `:shared` as slots (the scan flow, ADR 0090). `MainActivity`
-  handles configuration changes except dark mode itself (`android:configChanges`), so state kept in the composition
-  survives rotation.
+  handles rotation, size, density and keyboard changes itself (`android:configChanges`), so state kept in the
+  composition survives them; dark mode, font scale and locale changes still recreate it.
 - Real receipt text never reaches the repository, a CI log or an artifact: tests print counts only (ADR 0091).
 - Every screen has light and dark screenshots and passes the accessibility checks (ATF plus labels and 48 dp
   targets). Record references only from CI (ADR 0061).

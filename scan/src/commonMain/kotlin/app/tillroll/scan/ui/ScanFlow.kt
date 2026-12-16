@@ -26,7 +26,6 @@ import app.tillroll.scan.ScannedReceipt
 import app.tillroll.scan.findPaymentFor
 import app.tillroll.scan.receipt.ReceiptParser
 import app.tillroll.shared.domain.AttachmentRepository
-import app.tillroll.shared.domain.CategoryId
 import app.tillroll.shared.domain.Expense
 import app.tillroll.shared.domain.ExpenseId
 import app.tillroll.shared.domain.ExpenseRepository
@@ -56,7 +55,6 @@ fun ScanFlow(
     onClose: () -> Unit,
     now: () -> Instant = { Clock.System.now() },
     zone: TimeZone = TimeZone.currentSystemDefault(),
-    suggestCategory: suspend (merchant: String) -> CategoryId? = { null },
 ) {
     var attempt by remember { mutableIntStateOf(0) }
     var scanning by remember { mutableStateOf(true) }
@@ -133,7 +131,7 @@ fun ScanFlow(
                     saving = true
                     scope.launch {
                         try {
-                            ScanSaver(expenses, attachments, suggestCategory, now).save(current, zone, receipt, link)
+                            ScanSaver(expenses, attachments, now).save(current, zone, receipt, link)
                             onClose()
                         } catch (e: CancellationException) {
                             throw e

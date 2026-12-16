@@ -67,13 +67,16 @@ val DRAFT =
         updatedAt = Instant.parse("2026-12-08T14:35:01Z"),
     )
 
+/** Returns [result] on the first scan; later scans return it too, or throw when [failAfterFirst]. */
 class FakeScanner(
     private val result: ScannedReceipt?,
+    private val failAfterFirst: Boolean = false,
 ) : ReceiptScanner {
     var calls = 0
 
     override suspend fun scan(): ScannedReceipt? {
         calls++
+        check(calls == 1 || !failAfterFirst) { "camera unavailable" }
         return result
     }
 }

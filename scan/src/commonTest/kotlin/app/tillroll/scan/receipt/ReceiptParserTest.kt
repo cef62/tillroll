@@ -319,4 +319,13 @@ class ReceiptParserTest {
         // A labelled time still loses to the time on the date's line.
         assertEquals("18:25", time(Country.IT, "ORE 18.20", "08/12/2026 18:25"))
     }
+
+    // Review round 2 (PR 26): the opening-hours skip must not drop a time line that only names the weekday.
+    @Test
+    fun weekdayTimeLinesAreStillRead() {
+        assertEquals("15:32", time(Country.US, "SHOP", "12/01/2026", "MON 3:32 PM", "TOTAL 5.00"))
+        assertEquals("15:32", time(Country.IT, "NEGOZIO", "01/12/2026", "LUN 15:32", "TOTALE 5,00"))
+        assertEquals("20:15", time(Country.US, "SHOP", "12/01/2026", "CLOSED 8:15 PM"))
+        assertNull(time(Country.IT, "LUN-SAB 8:30 - 19:30", "TOTALE 5,00", "01/12/2026"))
+    }
 }

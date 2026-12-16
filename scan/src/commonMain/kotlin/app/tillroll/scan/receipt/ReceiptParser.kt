@@ -315,7 +315,10 @@ object ReceiptParser {
 
     // A time line of its own ("ORE 18.20", "TIME 18:20") beats any other; opening hours are never the purchase time.
     private val timeLabel = Regex("""\b(ORE|ORA|TIME)\b""")
-    private val openingHours = Regex("""\b(ORARIO|ORARI|APERTO|APERTI|CHIUSO|HOURS|OPEN|CLOSED|MON|LUN)\b""")
+
+    // A time range ("9:00 - 21:00") or an opening-hours word; a weekday alone ("MON 3:32 PM") is a purchase time.
+    private val openingHours =
+        Regex("""\b(ORARIO|ORARI|APERTO|APERTI|HOURS)\b|\d{1,2}[:.]\d{2}\s*[-–]\s*\d{1,2}[:.]\d{2}""")
 
     // Italy also prints 15.32: right after the date, before it, or after ORE (the shapes dottedTime skips).
     private val dottedAfterDate = Regex(numericDate.pattern + """\s+(\d{1,2})\.(\d{2})(?!\d)""")

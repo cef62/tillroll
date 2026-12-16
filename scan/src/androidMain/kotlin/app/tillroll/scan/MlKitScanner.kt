@@ -34,7 +34,7 @@ import kotlin.coroutines.resumeWithException
 /**
  * ML Kit document scanner (full mode, one page, gallery import allowed) and bundled Latin text recognition, as in
  * spike 1B (ADR 0020). Everything runs on the phone; nothing is uploaded. [onLaunch] runs right before the scanner
- * activity opens, e.g. to tell the app lock that this one trip away is the app's own (ADR 0111).
+ * activity opens, e.g. to tell the app lock that this trip away is the app's own (proposed by 2D in PR 28).
  */
 @Composable
 fun rememberMlKitScanner(onLaunch: () -> Unit = {}): ReceiptScanner {

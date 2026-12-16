@@ -43,8 +43,11 @@ class ScanFlowTest {
     private val attachments = FakeAttachments()
     private val navigator = Navigator(listOf(Route.Overview, Route.Expenses))
 
-    private fun start(scanned: ScannedReceipt? = SCANNED): FakeScanner {
-        val scanner = FakeScanner(scanned)
+    private fun start(
+        scanned: ScannedReceipt? = SCANNED,
+        failAfterFirst: Boolean = false,
+    ): FakeScanner {
+        val scanner = FakeScanner(scanned, failAfterFirst)
         compose.setContent {
             TillrollTheme {
                 TillrollApp(navigator) { onClose ->
@@ -128,6 +131,16 @@ class ScanFlowTest {
             assertEquals(listOf(DRAFT), expenses.byId.values.toList())
             assertEquals(0, attachments.stored.size)
         }
+    }
+
+    // Review round 1 (PR 26): a failed rescan showed "Could not save".
+    @Test
+    fun aFailedRescanKeepsTheReceiptAndSaysSo() {
+        start(failAfterFirst = true)
+        compose.onNodeWithText("Scan again").performScrollTo().performClick()
+        compose.onNodeWithText("The new scan could not be read", substring = true).performScrollTo().assertExists()
+        compose.onNodeWithText("Could not save", substring = true).assertDoesNotExist()
+        field("Amount").assert(hasText("23.45"))
     }
 
     @Test
