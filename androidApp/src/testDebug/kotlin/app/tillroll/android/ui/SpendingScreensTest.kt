@@ -107,10 +107,13 @@ class SpendingScreensTest {
                 )
             }
         }
+        stopTheClock()
         compose.onNodeWithContentDescription("Set limit").performClick()
+        frames()
         compose.onNode(hasText("Dining") and hasAnyAncestor(isDialog())).performClick()
         compose.onNodeWithText("USD").performClick()
         compose.onNodeWithText("Monthly limit").performTextInput("99,50")
+        frames()
         compose.onNodeWithText("Save").performClick()
         assertEquals(listOf(Triple(null, Demo.dining.id, Money(9950, Currency.USD))), saved)
     }
@@ -131,11 +134,23 @@ class SpendingScreensTest {
                 )
             }
         }
+        stopTheClock()
         compose.onNodeWithText("Add category").performClick()
+        frames()
         compose.onNodeWithText("Name").performTextInput("  Pets ")
+        frames()
         compose.onNodeWithText("Save").performClick()
         assertEquals(listOf<Pair<Category?, String>>(null to "Pets"), saved)
     }
+
+    // A dialog and a focused text field run endless animations (window and cursor blink), so Compose never idles
+    // with the auto-advancing test clock (AppNotIdleException). Drive the clock by hand instead.
+    private fun stopTheClock() {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+    }
+
+    private fun frames() = compose.mainClock.advanceTimeBy(1_000)
 
     private fun month(dark: Boolean) {
         compose.setContent { TillrollTheme(darkTheme = dark) { MonthScreen(Demo.summary, Demo.categories, {}, {}) } }

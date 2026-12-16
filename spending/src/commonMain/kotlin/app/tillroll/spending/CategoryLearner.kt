@@ -11,17 +11,19 @@ import kotlin.time.Instant
  *
  * Only confirmed expenses teach it: a draft's category is the learner's own guess, and learning from it would
  * repeat a wrong guess forever. Per shop, the most recently edited expense wins, so one correction changes the next
- * suggestion. Archived categories are never suggested. Shops match on [shopKey]; a shop seen only under a longer
+ * suggestion, including a change to no category. Archived categories are never suggested. Shops match on [shopKey]; a shop seen only under a longer
  * name (`ESSELUNGA VIA ROMA MILANO` on the receipt, `Esselunga` in Google Wallet) matches on its first word when
- * every learned shop starting with that word agrees on one category.
+ * every learned shop starting with that word agrees on one category and the word is not an article.
  */
 class CategoryLearner private constructor(
-    private val byShop: Map<String, CategoryId>,
+    // A null value: the user's latest choice for this shop was no category.
+    private val byShop: Map<String, CategoryId?>,
     private val byFirstWord: Map<String, CategoryId>,
 ) {
     fun suggest(merchant: String): CategoryId? {
         val key = shopKey(merchant) ?: return null
-        return byShop[key] ?: byFirstWord[key.substringBefore(' ')]
+        if (key in byShop) return byShop[key]
+        return key.substringBefore(' ').takeIf(::isNameWord)?.let(byFirstWord::get)
     }
 
     companion object {
@@ -35,7 +37,9 @@ class CategoryLearner private constructor(
             val latest = HashMap<String, Choice>()
             for (expense in expenses) {
                 if (expense.status != ExpenseStatus.CONFIRMED) continue
-                val category = expense.categoryId?.takeIf { it in active } ?: continue
+                // No category is a choice too (clearing a wrong one sticks); an archived one is skipped.
+                val category = expense.categoryId
+                if (category != null && category !in active) continue
                 val key = shopKey(expense.merchant) ?: continue
                 val choice = Choice(expense.updatedAt, expense.id.value, category)
                 if (latest[key]?.let { choice > it } != false) latest[key] = choice
@@ -43,6 +47,7 @@ class CategoryLearner private constructor(
             val byShop = latest.mapValues { it.value.category }
             val byFirstWord =
                 byShop.entries
+                    .filter { isNameWord(it.key.substringBefore(' ')) }
                     .groupBy({ it.key.substringBefore(' ') }, { it.value })
                     .mapNotNull { (word, ids) -> ids.distinct().singleOrNull()?.let { word to it } }
                     .toMap()
@@ -54,7 +59,7 @@ class CategoryLearner private constructor(
     private data class Choice(
         val at: Instant,
         val tieBreak: String,
-        val category: CategoryId,
+        val category: CategoryId?,
     ) : Comparable<Choice> {
         override fun compareTo(other: Choice) = compareValuesBy(this, other, Choice::at, Choice::tieBreak)
     }
@@ -63,6 +68,13 @@ class CategoryLearner private constructor(
 // Words the same shop prints or omits (`S.p.A.`, `Inc.`, `The`): never part of the shop's name.
 private val IGNORED_WORDS =
     setOf("srl", "srls", "spa", "snc", "sas", "inc", "llc", "ltd", "co", "corp", "corporation", "gmbh", "the")
+
+// Articles and prepositions that start many unrelated Italian shop names (`La Rinascente`, `La Piadineria`).
+private val FUNCTION_WORDS =
+    setOf("il", "lo", "la", "le", "gli", "da", "di", "del", "dal", "dei", "della", "al", "alla")
+
+/** Whether a shop's first word is distinctive enough to match other names starting with it. */
+private fun isNameWord(word: String) = word.length >= 3 && word !in FUNCTION_WORDS
 
 // Card terminals put their own name first (`SumUp *Bar Centrale`, `SQ *Coffee`): dropped when a name follows.
 private val TERMINAL_PREFIXES = setOf("sumup", "sq", "zettle", "izettle", "paypal", "nexi", "satispay")
@@ -79,7 +91,9 @@ internal fun shopKey(merchant: String): String? =
         .map { if (it.isLetterOrDigit()) it else ' ' }
         .joinToString("")
         .split(' ')
-        .filter { it.isNotEmpty() && it.none(Char::isDigit) && it !in IGNORED_WORDS }
+        .filter { it.isNotEmpty() && it.none(Char::isDigit) }
+        // Legal forms go only when a name remains: a shop may be called "Spa".
+        .let { words -> words.filter { it !in IGNORED_WORDS }.ifEmpty { words } }
         .let { if (it.size > 1 && it[0] in TERMINAL_PREFIXES) it.drop(1) else it }
         .joinToString(" ")
         .ifEmpty { null }

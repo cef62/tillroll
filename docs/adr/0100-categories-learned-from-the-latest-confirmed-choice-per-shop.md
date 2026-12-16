@@ -22,14 +22,18 @@ different names: `Esselunga` in a Wallet notification, `ESSELUNGA S.P.A. VIA ROM
 
 Option 3, in `CategoryLearner` (`:spending`):
 
-- Only `CONFIRMED` expenses with a category teach. Drafts carry the learner's own guess and would repeat it.
+- Only `CONFIRMED` expenses teach; drafts carry the learner's own guess and would repeat it. A confirmed expense with
+  no category is a choice too, so clearing a wrong category sticks.
 - Per shop, the expense with the latest `updatedAt` wins (expense id breaks ties), so one correction changes the
   next suggestion. A most-frequent rule (option 2) would ignore a correction until it outnumbers the old choice.
 - Archived categories are never suggested; an older choice in an active category is used instead.
 - Shops match on a key: lower case; dots and apostrophes dropped; other punctuation as spaces; words with digits
-  (store numbers, dates) and legal forms (`srl`, `spa`, `inc`, `llc`, `the`, …) removed; a leading card-terminal name
+  (store numbers, dates) and legal forms (`srl`, `spa`, `inc`, `llc`, `the`, …) removed when a name remains (a shop
+  may be called "Spa"); a leading card-terminal name
   (`sumup`, `sq`, `zettle`, `paypal`, `nexi`, `satispay`) dropped when a name follows.
-- No exact key: the first word of the key matches when every learned shop starting with it agrees on one category.
+- No exact key: the first word of the key matches when every learned shop starting with it agrees on one category,
+  and the word has three letters or more and is not an Italian article or preposition (`La Rinascente` must not
+  match `La Piadineria`).
 - Nothing is stored. The capture (2A) and scan (2B) lanes build the learner from `ExpenseRepository.all()` and call
   `suggest(merchant)` when they create a draft.
 

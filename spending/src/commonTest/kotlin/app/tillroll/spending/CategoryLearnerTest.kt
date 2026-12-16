@@ -95,6 +95,30 @@ class CategoryLearnerTest {
         assertEquals("home depot", shopKey("The Home Depot, Inc."))
         assertEquals("caffè sport", shopKey("CAFFÈ SPORT S.R.L."))
         assertEquals("paypal", shopKey("PayPal"))
-        assertNull(shopKey("S.r.l. 12"))
+        assertEquals("srl", shopKey("S.r.l. 12"))
+        assertEquals("spa", shopKey("Spa"))
+        assertNull(shopKey("1234 / 56"))
+    }
+
+    @Test
+    fun clearingTheCategorySticks() {
+        val learner =
+            learn(
+                expense(eur("1"), dining, merchant = "Bar X", updatedAt = "2026-12-01T10:00:00Z"),
+                expense(eur("1"), null, merchant = "Bar X", updatedAt = "2026-12-05T10:00:00Z"),
+            )
+        assertNull(learner.suggest("Bar X"))
+    }
+
+    @Test
+    fun articlesAndShortWordsDoNotMatchByFirstWord() {
+        val learner =
+            learn(
+                expense(eur("1"), groceries, merchant = "La Rinascente"),
+                expense(eur("1"), groceries, merchant = "H&M"),
+            )
+        assertNull(learner.suggest("La Piadineria"))
+        assertNull(learner.suggest("H Mart"))
+        assertEquals(groceries.id, learner.suggest("la rinascente"))
     }
 }
