@@ -30,7 +30,10 @@ purchase date at the place of purchase. Phase 2 lanes run in parallel and each o
   (2A listener, 2B confirm, 2Z wiring) posts one system notification for each. Posting them needs the store opened
   in the app, which this step does not do.
 - **One limit per category and currency:** saving a limit onto a category and currency that already have one
-  updates that one (`limitSave`), so the repository's uniqueness rule never fails in the UI.
+  updates that one (`limitSave`), so the repository's uniqueness rule never fails in the UI. Limit writes run one at
+  a time and are planned on the stored budgets (not the screen's snapshot), in a scope the app passes in that
+  outlives the screen. A merge updates first and deletes second: interrupted, it leaves an extra limit, never a lost
+  one (the frozen repository has no transaction across both).
 - **Month view:** per currency, in `Currency` order: total, count, the all-spending limit, and one bar per category
   scaled to the largest category in that currency. A category with a limit but no spending shows at zero.
 - **Module:** `:spending` (KMP, depends on `:shared`) holds the logic, the stateless `MonthScreen` and

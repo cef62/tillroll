@@ -5,7 +5,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import app.tillroll.shared.domain.BudgetRepository
@@ -18,8 +17,12 @@ import app.tillroll.spending.MonthSummary
 import app.tillroll.spending.budgetStatuses
 import app.tillroll.spending.limitSave
 import app.tillroll.spending.observeMonthSummary
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.yearMonth
@@ -49,17 +52,22 @@ fun OverviewRoute(
     )
 }
 
-/** The Budgets tab for [today]'s month. */
+/**
+ * The Budgets tab for [today]'s month. Writes run in [writes], a scope that outlives this screen (the app's), so
+ * leaving the tab right after Save does not cancel a write whose dialog has already closed.
+ */
 @Composable
 fun LimitsRoute(
     today: LocalDate,
     expenses: ExpenseRepository,
     categories: CategoryRepository,
     budgets: BudgetRepository,
+    writes: CoroutineScope,
 ) {
     val month = today.yearMonth
-    val scope = rememberCoroutineScope()
-    val allBudgets by remember { budgets.observeAll() }.collectAsState(emptyList())
+    // One limit write at a time, each planned on the stored budgets, never on a screen snapshot that may not have
+    // loaded yet: otherwise two saves could give one category and currency two ids, which the repository refuses.
+    val limitWrites = remember { Mutex() }
     val allCategories by remember { categories.observeAll() }.collectAsState(emptyList())
     val statuses by remember(month) {
         combine(expenses.observeMonth(month), budgets.observeAll()) { e, b -> budgetStatuses(month, e, b) }
@@ -69,17 +77,21 @@ fun LimitsRoute(
         statuses = statuses,
         categories = allCategories,
         onSaveLimit = { editing, categoryId, limit ->
-            val (save, delete) = limitSave(allBudgets, editing, categoryId, limit)
-            scope.launch {
-                budgets.upsert(save)
-                delete?.let { budgets.delete(it) }
+            writes.launch {
+                limitWrites.withLock {
+                    val (save, delete) = limitSave(budgets.observeAll().first(), editing, categoryId, limit)
+                    // Update first, delete second: if the process dies in between, a merge leaves an extra limit to
+                    // delete, never a lost one. The frozen repository has no transaction across the two.
+                    budgets.upsert(save)
+                    delete?.let { budgets.delete(it) }
+                }
             }
         },
-        onDeleteLimit = { scope.launch { budgets.delete(it) } },
+        onDeleteLimit = { writes.launch { limitWrites.withLock { budgets.delete(it) } } },
         onSaveCategory = { editing, name ->
             val category = editing?.copy(name = name) ?: Category(CategoryId(newId()), name, null, archived = false)
-            scope.launch { categories.upsert(category) }
+            writes.launch { categories.upsert(category) }
         },
-        onArchiveCategory = { scope.launch { categories.upsert(it.copy(archived = true)) } },
+        onArchiveCategory = { writes.launch { categories.upsert(it.copy(archived = true)) } },
     )
 }

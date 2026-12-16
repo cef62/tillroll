@@ -1,8 +1,5 @@
 package app.tillroll.android.ui
 
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -23,6 +20,8 @@ import app.tillroll.shared.domain.Source
 import app.tillroll.shared.ui.theme.TillrollTheme
 import app.tillroll.spending.MonthSummary
 import app.tillroll.spending.budgetStatuses
+import app.tillroll.spending.ui.CategoryForm
+import app.tillroll.spending.ui.LimitForm
 import app.tillroll.spending.ui.LimitsScreen
 import app.tillroll.spending.ui.MonthScreen
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -93,34 +92,30 @@ class SpendingScreensTest {
 
     @Test
     fun settingALimitPassesTheTypedAmount() {
-        val saved = mutableListOf<Triple<BudgetId?, CategoryId?, Money>>()
-        compose.setContent {
-            TillrollTheme {
-                LimitsScreen(
-                    Demo.month,
-                    emptyList(),
-                    Demo.categories,
-                    { b, c, m -> saved += Triple(b, c, m) },
-                    {},
-                    { _, _ -> },
-                    {},
-                )
-            }
-        }
+        val saved = mutableListOf<Pair<CategoryId?, Money>>()
+        compose.setContent { TillrollTheme { LimitForm(null, Demo.categories, { c, m -> saved += c to m }, {}, {}) } }
         stopTheClock()
-        compose.onNodeWithContentDescription("Set limit").performClick()
-        frames()
-        compose.onNode(hasText("Dining") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNodeWithText("Dining").performClick()
         compose.onNodeWithText("USD").performClick()
         compose.onNodeWithText("Monthly limit").performTextInput("99,50")
         frames()
         compose.onNodeWithText("Save").performClick()
-        assertEquals(listOf(Triple(null, Demo.dining.id, Money(9950, Currency.USD))), saved)
+        assertEquals(listOf(Demo.dining.id to Money(9950, Currency.USD)), saved)
     }
 
     @Test
     fun addingACategoryPassesItsName() {
-        val saved = mutableListOf<Pair<Category?, String>>()
+        val saved = mutableListOf<String>()
+        compose.setContent { TillrollTheme { CategoryForm(null, { saved += it }, {}, {}) } }
+        stopTheClock()
+        compose.onNodeWithText("Name").performTextInput("  Pets ")
+        frames()
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(listOf("Pets"), saved)
+    }
+
+    @Test
+    fun theFabOpensTheLimitForm() {
         compose.setContent {
             TillrollTheme {
                 LimitsScreen(
@@ -129,22 +124,18 @@ class SpendingScreensTest {
                     Demo.categories,
                     { _, _, _ -> },
                     {},
-                    { c, n -> saved += c to n },
+                    { _, _ -> },
                     {},
                 )
             }
         }
-        stopTheClock()
-        compose.onNodeWithText("Add category").performClick()
-        frames()
-        compose.onNodeWithText("Name").performTextInput("  Pets ")
-        frames()
-        compose.onNodeWithText("Save").performClick()
-        assertEquals(listOf<Pair<Category?, String>>(null to "Pets"), saved)
+        compose.onNodeWithContentDescription("Set limit").performClick()
+        compose.onNodeWithText("Monthly limit").assertExists()
     }
 
-    // A dialog and a focused text field run endless animations (window and cursor blink), so Compose never idles
-    // with the auto-advancing test clock (AppNotIdleException). Drive the clock by hand instead.
+    // A focused text field's cursor blinks forever, so Compose never idles under the auto-advancing test clock
+    // (AppNotIdleException). Drive the clock by hand. The forms are tested without their dialog window, whose
+    // content Robolectric did not lay out under a manual clock.
     private fun stopTheClock() {
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
