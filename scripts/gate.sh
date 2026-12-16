@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Quality gate (CONTRIBUTING.md). Same command locally and in CI; commit only after it prints GATE OK.
+# roborazzi.test.verify: screenshot tests fail when a screen differs from androidApp/screenshots (ADR 0061).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # :data has no host tests, so `check` alone would not compile it (nor export its Room schema).
-./gradlew --no-daemon check assembleDebug :data:assemble
+./gradlew --no-daemon check assembleDebug :data:assemble -Proborazzi.test.verify=true
 
 # The build exports the Room schema (ADR 0052). A change that is not committed means the schema moved without a new
 # version and migration: print it so the diff is visible in the CI log, then fail.

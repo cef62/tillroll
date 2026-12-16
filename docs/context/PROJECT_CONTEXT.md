@@ -10,8 +10,8 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 
 ## Status
 
-Phase 2 contracts: step 2.0a (domain and data contract) adds the domain model, export schema and encrypted store;
-2.0b (app shell) and 3A (release pipeline) run beside it. Spikes 1B and 1C are done; 1A (Google Pay) is still
+Phase 2 contracts: step 2.0b (app shell) is merged; 2.0a (domain and data contract) adds the domain model, export
+schema and encrypted store; 3A (release pipeline) runs beside them. Spikes 1B and 1C are done; 1A (Google Pay) is still
 logging payments. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
 kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
 so the repository stays self-contained.
@@ -20,10 +20,10 @@ so the repository stays self-contained.
 
 | Module | What lives there |
 |---|---|
-| `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests; JVM-only tests (file access) go in `androidHostTest`. `receipt/` holds the OCR JSON format and parser v0 (ADR 0020) |
+| `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests; JVM-only tests (file access) go in `androidHostTest`. `receipt/` holds the OCR JSON format and parser v0 (ADR 0020). `ui/` holds the app shell (ADR 0060): `theme/`, `navigation/` (`Route`, `Navigator`), `components/`, `screens/` and `TillrollApp` |
 | `:shared` `domain/` | The domain contract (ADR 0050): `Money`, `Occurrence`, `Expense`, `Category`, `Account`, `Attachment`, `Budget`, the frozen repository interfaces, and the export layout types (ADR 0051) |
 | `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
-| `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations. `src/debug` holds the spike 1B scan screen (debug builds only) |
+| `:androidApp` | Android shell: `MainActivity`, manifest, later the notification listener service and platform integrations. `src/debug` holds the spike 1B scan screen (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
 
@@ -37,11 +37,14 @@ so the repository stays self-contained.
 | Install the latest green CI APK (no local build; needs `gh` and `adb`) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
 | Check and pin the receipt set (0C) | `scripts/check-receipts.py <folder> [--write]`, see `test-fixtures/README.md` |
 | Docs and retro shape | `scripts/check-docs.sh` |
+| UI tests only (screenshots verified) | `./gradlew :androidApp:testDebugUnitTest -Proborazzi.test.verify=true` |
+| Accept new or changed screenshots from the failed CI run of HEAD (needs only `gh`) | `scripts/accept-screenshots.sh`, then review `git diff` and commit |
 | Copy OCR files from the phone (spike 1B screen) | `scripts/pull-ocr.sh <0C folder>` |
 | Receipt accuracy per country on the 0C set | `scripts/receipt-report.sh <0C folder>` (needs the Android SDK) |
 | Data device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest` |
 
-CI (`.github/workflows/ci.yml`) runs the gate on every PR and uploads the debug APK as an artifact.
+CI (`.github/workflows/ci.yml`) runs the gate on JDK 21 on every PR and uploads the debug APK as an artifact. On
+failure it uploads the reports and new screenshots, and prints the screenshots and full test failures to the log.
 `.github/workflows/data-device.yml` runs the `:data` device tests on an emulator when `data/` or the domain changes.
 The gate fails when the build changes `data/schemas/`: a schema change needs a new version and a migration test.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
@@ -60,13 +63,19 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   AES-GCM files. Never open the database file with the framework SQLite: it deletes files it reads as corrupt.
   `TillrollData.open` returns `KeyLost` (and changes nothing) when a database exists without a working key.
   Don't use Room's `@Upsert` or `REPLACE` on tables with a second unique index or cascading children (ADR 0052).
+- UI (ADR 0060): fixed Material 3 colours from one seed, light and dark, no dynamic colour. One back stack with
+  Overview at the root; a new screen adds a `Route`, an `entry` in `TillrollApp` and a case in `ScreensTest`.
+  Screens take callbacks, not the navigator. Strings live in `ui/Strings.kt`.
+- Every screen has light and dark screenshots and passes the accessibility checks (ATF plus labels and 48 dp
+  targets). Record references only from CI (ADR 0061).
 - Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
   `.opencode/`). Process: `CONTRIBUTING.md`.
 
 ## Environment quirks
 
-- Cloud agent sandboxes may not reach `dl.google.com`: AGP and the Android SDK do not download there, so Android builds
-  are verified in CI only. Maven Central and the Gradle plugin portal work.
+- Cloud agent sandboxes may not reach `dl.google.com`: AGP, the Android SDK and every Compose artifact fail to
+  resolve there, so Android and UI builds are verified in CI only. Maven Central and the Gradle plugin portal work.
+  The sandbox also cannot download Actions artifacts; read job logs with `gh api` instead.
 
 ## Device quirks
 

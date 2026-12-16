@@ -32,10 +32,12 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.compose.runtime)
-            implementation(libs.compose.foundation)
-            implementation(libs.compose.material3)
-            implementation(libs.compose.ui)
+            // api: the shared UI's public functions take and return Compose types (Modifier, ImageVector, state).
+            api(libs.compose.runtime)
+            api(libs.compose.foundation)
+            api(libs.compose.material3)
+            api(libs.compose.ui)
+            implementation(libs.navigation3.ui)
             implementation(libs.kotlinx.serialization.json)
             // In the domain API (dates, Flow in the repository interfaces), so consumers get them too.
             api(libs.kotlinx.datetime)
