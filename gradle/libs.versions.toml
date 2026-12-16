@@ -5,7 +5,7 @@ agp = "9.5.3"
 kotlin = "2.4.21"
 composeMultiplatform = "1.13.0"
 androidxActivity = "1.13.0"
-ktlintGradle = "14.2.0"
+ktlintGradle = "15.0.1"
 # Step 2.0b app shell: Navigation 3 (JetBrains multiplatform build) and screenshot/UI tests on Robolectric.
 navigation3 = "1.2.0"
 roborazzi = "1.82.0"
