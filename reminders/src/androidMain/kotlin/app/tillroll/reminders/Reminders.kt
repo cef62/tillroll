@@ -45,34 +45,39 @@ object Reminders {
     /**
      * Queues the next check behind the running one [self]. Not REPLACE (it would cancel the running worker) and not
      * KEEP (it keeps the running worker and drops the next): APPEND waits for this run to end, then starts the delay.
-     * A re-run of an interrupted check finds its successor already queued and adds none, or every interruption
-     * would lengthen the chain for good and shift later checks off 09:00.
+     * A re-run of an interrupted check finds its successor already queued: it adds none (every interruption would
+     * lengthen the chain for good) and gives it a fresh delay (the old one was counted from the interrupted run).
+     * Waits until stored, so the check never runs before tomorrow's run is safe.
      */
     internal suspend fun scheduleNext(
         context: Context,
         self: UUID,
     ) {
         withContext(Dispatchers.IO) {
-            val queued = WorkManager.getInstance(context).getWorkInfosForUniqueWork(WORK).get()
-            if (queued.none { it.id != self && !it.state.isFinished }) {
-                // Wait until stored, so the check below never runs before tomorrow's run is safe.
+            val work = WorkManager.getInstance(context)
+            val next = work.getWorkInfosForUniqueWork(WORK).get().firstOrNull { it.id != self && !it.state.isFinished }
+            if (next == null) {
                 enqueue(context, ExistingWorkPolicy.APPEND_OR_REPLACE, untilNextCheck()).result.get()
+            } else {
+                work.updateWork(request(untilNextCheck(), next.id)).get()
             }
         }
     }
 
-    /** A check after [delay]; the reboot device test uses it directly. The returned operation completes once stored. */
+    /** A check after [delay]; the debug reboot check uses it directly. The operation completes once stored. */
     fun enqueue(
         context: Context,
         policy: ExistingWorkPolicy,
         delay: Duration,
-    ): Operation {
-        val request =
-            OneTimeWorkRequestBuilder<ReminderWorker>()
-                .setInitialDelay(delay.inWholeMilliseconds.coerceAtLeast(0), TimeUnit.MILLISECONDS)
-                .build()
-        return WorkManager.getInstance(context).enqueueUniqueWork(WORK, policy, request)
-    }
+    ): Operation = WorkManager.getInstance(context).enqueueUniqueWork(WORK, policy, request(delay))
+
+    private fun request(
+        delay: Duration,
+        id: UUID? = null,
+    ) = OneTimeWorkRequestBuilder<ReminderWorker>()
+        .setInitialDelay(delay.inWholeMilliseconds.coerceAtLeast(0), TimeUnit.MILLISECONDS)
+        .apply { if (id != null) setId(id) }
+        .build()
 
     // ponytail: the delay is fixed when queued, so a change of time zone moves the next check by the zone
     // difference for one day; the check after it is computed in the new zone.
@@ -154,22 +159,24 @@ class ReminderWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         // Queue first, so a crash in the check still leaves tomorrow's run queued.
-        guard("queueing the next check") { Reminders.scheduleNext(applicationContext, id) }
+        val queued = guard("queueing the next check") { Reminders.scheduleNext(applicationContext, id) }
         guard("reminder check") { Reminders.check(applicationContext) }
-        return Result.success()
+        // Never failure: a failed run fails the run queued behind it and ends the daily chain. Retry when tomorrow's
+        // run could not be queued; the sent set keeps the repeated check from showing a reminder twice.
+        return if (queued) Result.success() else Result.retry()
     }
 
-    // Never fail: a failed run fails the run queued behind it, and the daily chain ends until the app starts again.
     private suspend fun guard(
         what: String,
         block: suspend () -> Unit,
-    ) {
+    ): Boolean =
         try {
             block()
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e("TillrollReminders", "$what failed", e)
+            false
         }
-    }
 }

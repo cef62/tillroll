@@ -35,7 +35,9 @@ for tests with a fake clock and a reminder that fires after a reboot. Each Phase
 - The check runs at 09:00 in the phone's current zone ("today" is the phone's date, not UTC). Each run first queues
   the next one with `APPEND_OR_REPLACE` (REPLACE would cancel the running worker, KEEP would drop the next run), then
   checks, and always returns success, so a failure never breaks the chain. A run queues no successor when one is
-  already pending, so a re-run after an interruption (process death, a JobScheduler stop) never lengthens the chain. `MainActivity` calls `Reminders.start`
+  already pending, so a re-run after an interruption (process death, a JobScheduler stop) never lengthens the chain;
+  it refreshes that successor's delay instead (`updateWork`). A run that could not queue its successor returns
+  `retry`, never `failure`. `MainActivity` calls `Reminders.start`
   (`KEEP`) on every start, which revives the chain if it ever ended.
 - Reboot: WorkManager stores the job in its own database and reschedules it after a reboot (its JobScheduler jobs
   are persisted with `RECEIVE_BOOT_COMPLETED`). No own boot receiver. After a reboot the job runs once the user

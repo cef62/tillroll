@@ -26,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 
 private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -114,7 +115,10 @@ class ReminderDeviceTest {
 
             // Two runs (a re-run after an interruption looks the same) queue exactly one next check, not a chain.
             val queued = WorkManager.getInstance(context).getWorkInfosForUniqueWork(Reminders.WORK).get()
-            assertEquals(1, queued.count { !it.state.isFinished }, "exactly one next daily check: $queued")
+            val pending = queued.filter { !it.state.isFinished }
+            assertEquals(1, pending.size, "exactly one next daily check: $queued")
+            // Queued for the next 09:00: never more than a day (plus a daylight-saving hour) away.
+            assertTrue(pending.single().initialDelayMillis in 1..25 * 3_600_000L, "delay: $pending")
         }
 
     @Test
