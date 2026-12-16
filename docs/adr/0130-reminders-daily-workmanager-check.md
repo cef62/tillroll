@@ -30,11 +30,12 @@ for tests with a fake clock and a reminder that fires after a reboot. Each Phase
   phone that was off catches up while the date is still ahead. Dates that passed never remind.
 - "Shown" is kept as a set of keys `expenseId:KIND:date` in the app's private SharedPreferences (ids only, no
   personal data). A changed date has a new key and reminds again; keys of passed, changed or deleted dates drop out
-  at each check, so the set stays small. A reminder that could not be posted (notifications or the `reminders` channel off) is not marked, so
+  at each check, so the set stays small. A reminder that could not be posted (notifications or the `reminders` channel off, or 40 notifications of the
+  app already showing, below Android's silent limit of 50) is not marked, so
   it shows once the user allows notifications.
 - The check runs at 09:00 in the phone's current zone ("today" is the phone's date, not UTC). Each run first queues
   the next one with `APPEND_OR_REPLACE` (REPLACE would cancel the running worker, KEEP would drop the next run), then
-  checks, and always returns success, so a failure never breaks the chain. A run queues no successor when one is
+  checks, and never returns `failure` (a failed run would fail the queued successor and end the chain). A run queues no successor when one is
   already pending, so a re-run after an interruption (process death, a JobScheduler stop) never lengthens the chain;
   it refreshes that successor's delay instead (`updateWork`). A run that could not queue its successor returns
   `retry`, never `failure`. `MainActivity` calls `Reminders.start`

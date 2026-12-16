@@ -106,9 +106,12 @@ object Reminders {
         opened.data.use { data ->
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val sent = prefs.getStringSet(SENT, emptySet()).orEmpty()
+            // Android drops posts silently past about 50 active notifications per app, and the active list lags
+            // behind posts made in this run: count once, then count down, and leave the rest unsent for a later day.
+            var room = MAX_ACTIVE - NotificationManagerCompat.from(context).activeNotifications.size
             val next =
                 checkReminders(data.expenses, Clock.System, TimeZone.currentSystemDefault(), sent) { reminder, today ->
-                    show(context, reminder, today)
+                    room > 0 && show(context, reminder, today).also { if (it) room-- }
                 }
             // commit, not apply: the process may end as soon as the worker returns.
             prefs.edit().putStringSet(SENT, next).commit()
@@ -132,8 +135,6 @@ object Reminders {
             Log.i(TAG, "notifications off (channel blocked: $blocked), ${reminder.kind} reminder waits")
             return false
         }
-        // Android drops posts silently past about 50 active notifications per app: keep the rest unsent for a later day.
-        if (manager.activeNotifications.size >= MAX_ACTIVE) return false
         val open =
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)

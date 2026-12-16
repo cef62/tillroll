@@ -7,6 +7,10 @@ on:
     paths:
       - reminders/**
       - androidApp/src/debug/**
+      - androidApp/src/main/**
+      - androidApp/build.gradle.kts
+      - security/**
+      - settings.gradle.kts
       - data/**
       - shared/src/commonMain/**
       - scripts/reminder-reboot-check.sh
@@ -17,6 +21,10 @@ on:
     paths:
       - reminders/**
       - androidApp/src/debug/**
+      - androidApp/src/main/**
+      - androidApp/build.gradle.kts
+      - security/**
+      - settings.gradle.kts
       - data/**
       - shared/src/commonMain/**
       - scripts/reminder-reboot-check.sh

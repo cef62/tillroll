@@ -74,6 +74,17 @@ private fun plant(merchant: String): Unit =
         }
     }
 
+/** notify() is asynchronous: the system adds the notification a moment later. Polls until [done] or 5 s pass. */
+private fun shownTextsWhen(done: (List<String>) -> Boolean): List<String> {
+    var texts = shownTexts()
+    repeat(50) {
+        if (done(texts)) return texts
+        Thread.sleep(100)
+        texts = shownTexts()
+    }
+    return texts
+}
+
 private fun shownTexts(): List<String> =
     context
         .getSystemService(NotificationManager::class.java)
@@ -105,15 +116,18 @@ class ReminderDeviceTest {
             assertIs<ListenableWorker.Result.Success>(worker.doWork())
             assertEquals(
                 1,
-                shownTexts().count { it.startsWith("Device test shop: return by") },
+                shownTextsWhen { it.isNotEmpty() }.count { it.startsWith("Device test shop: return by") },
                 shownTexts().toString(),
             )
 
             context.getSystemService(NotificationManager::class.java).cancelAll()
             assertIs<ListenableWorker.Result.Success>(worker.doWork())
+            // Give a wrong second post time to arrive before asserting there is none.
+            Thread.sleep(1_000)
             assertEquals(emptyList(), shownTexts(), "a reminder already sent must not show again")
 
-            // Two runs (a re-run after an interruption looks the same) queue exactly one next check, not a chain.
+            // Two runs queue exactly one next check, not two. (This worker is outside WorkManager, so its successor is
+            // ENQUEUED, not BLOCKED as in production; the refresh path is the same.)
             val queued = WorkManager.getInstance(context).getWorkInfosForUniqueWork(Reminders.WORK).get()
             val pending = queued.filter { !it.state.isFinished }
             assertEquals(1, pending.size, "exactly one next daily check: $queued")

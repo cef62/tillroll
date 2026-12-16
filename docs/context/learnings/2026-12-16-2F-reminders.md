@@ -7,7 +7,7 @@
     the dates is lane 2B's; this lane ships the engine only.
   - A self-rescheduling one-time job is a trap: re-queuing it under its own unique name with `REPLACE` cancels the
     worker that is running, and `KEEP` drops the new run because the running one counts as pending. Only
-    `APPEND_OR_REPLACE` works, and only if the run always succeeds (a failed prerequisite fails the queued run).
+    `APPEND_OR_REPLACE` works, and only if the run never fails (a failed prerequisite fails the queued run).
   - "Fires after reboot" cannot be proven by an instrumented test alone: the test process dies with the reboot. The
     check is split: the debug app arms it (a debug-only receiver only the shell can call), a shell script reboots
     the emulator and polls `dumpsys notification`. Notifications do not survive a reboot, so any one seen afterwards
@@ -16,7 +16,8 @@
 - Root cause: WorkManager's unique-work policies are documented per policy, not for the case of a worker queuing its
   own successor; the plan's gate named a device event that only a script outside the app can cause.
 - Rule from now on:
-  - A worker that queues its own next run uses `APPEND_OR_REPLACE`, queues first, and always returns success.
+  - A worker that queues its own next run uses `APPEND_OR_REPLACE`, queues first, adds a successor only when none is
+    pending (else refreshes its delay with `updateWork`), and never returns `failure` (`retry` if queueing failed).
   - Keep "what is due" as pure functions over a `Clock` in `commonMain`; the Android worker only wires them up.
   - A device event (reboot, process death) is tested by a script around the real app, armed through a debug-only,
     shell-only entry point; never from an instrumented test, whose package is force-stopped when it ends.
@@ -28,4 +29,11 @@
   NullPointerException in the activity manager (it needs the target process already running). Rules: arm a device event in the real app, never
   from instrumentation, and assert the armed state (the job exists) before the event; a self-queuing worker adds a successor only when none is pending;
   wait for a new `boot_id`, not only `boot_completed`.
+- Review round 2 passed with 5 Minors, all fixed: a device test read `activeNotifications` right after `notify()`,
+  which is asynchronous, and flaked on a busy emulator; the 40-notification cap read the same lagging list; a test
+  comment, the docs' "always returns success" and the reboot workflow's path filter were stale or too narrow. Rule:
+  `notify()` is asynchronous, so poll before asserting on `activeNotifications`, and count your own posts in a run.
+- Merging main twice (2A, 2C, 2D landed meanwhile) cost two rounds: a PR with a merge conflict runs no workflows,
+  which looked like CI never starting. The permission dialog also broke the release upgrade check (the relaunch
+  after the update went to the dialog on top of the task); the check now grants the permission first.
 - Estimate vs actual: planned about a day; about 2 hours of agent time to the PR, CI and review still to run.

@@ -97,7 +97,7 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
 - Every screen has light and dark screenshots and passes the accessibility checks (ATF plus labels and 48 dp
   targets). Record references only from CI (ADR 0061).
 - Reminders (ADR 0130): one WorkManager check a day at 09:00 local, no per-reminder jobs; a worker that queues its
-  own next run uses `APPEND_OR_REPLACE` and always returns success. `MainActivity` starts it and asks for
+  own next run uses `APPEND_OR_REPLACE`, adds a successor only when none is pending, and never returns `failure`. `MainActivity` starts it and asks for
   `POST_NOTIFICATIONS`.
 - Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
   `.opencode/`). Process: `CONTRIBUTING.md`.
