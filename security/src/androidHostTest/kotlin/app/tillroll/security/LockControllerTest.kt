@@ -111,6 +111,24 @@ class LockControllerTest {
     }
 
     @Test
+    fun afterARebootTheWaitEndsAndTheRightPasswordWorks(): Unit =
+        runBlocking {
+            // Review round 1, M1: the old boot's retryAt kept every try refused until the new uptime caught up.
+            clock = 10L * 24 * 3600 * 1000
+            var lock = lockedWith("correct horse")
+            repeat(Throttle.FREE_TRIES) { lock.unlock("wrong") }
+            assertEquals(LockMessage.Wait(30), lock.state.value.message)
+
+            clock = 60_000 // reboot: elapsedRealtime restarts
+            lock = controller()
+            lock.unlock("correct horse")
+            assertEquals(LockMessage.Wait(30), lock.state.value.message, "the wait restarts at boot, no longer")
+            clock += 30_000
+            lock.unlock("correct horse")
+            assertFalse(lock.state.value.locked)
+        }
+
+    @Test
     fun locksThirtySecondsAfterLeavingTheAppAndNotBefore(): Unit =
         runBlocking {
             val lock = lockedWith("correct horse")

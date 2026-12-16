@@ -110,7 +110,8 @@ fun LockScreen(lock: AppLock) {
             )
             Button(
                 onClick = { submit() },
-                enabled = !busy && password.text.isNotEmpty(),
+                // Always enabled (submit ignores an empty field): a disabled button's text fails the contrast check.
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(Strings.UNLOCK)

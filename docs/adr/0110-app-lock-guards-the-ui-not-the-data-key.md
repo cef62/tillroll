@@ -28,7 +28,8 @@ Option 2, in a new `:security` module behind a UI contract in `:shared` (`ui/loc
   SharedPreferences `app_lock` with `commit()`; excluded from backup and transfer like all app data (ADR 0052).
 - Wrong passwords: 5 free tries, then a 30 s wait that doubles per further failure, capped at 64 minutes. The count
   and the retry time persist, so killing the app does not reset them. The clock is `elapsedRealtime`, which a user
-  cannot set; after a reboot the wait is capped at the full delay instead of trusting the old boot's clock. Changing
+  cannot set; after a reboot a retry time from the old boot is reset to now plus the delay, so the wait restarts once instead of
+  lasting until the new uptime catches up. Changing
   or removing the password needs the current one and counts towards the same limit.
 - Fingerprint: optional, needs a password (the fallback) and Android 11+. A Keystore AES-GCM key with
   `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)` and `setInvalidatedByBiometricEnrollment(true)`
@@ -40,7 +41,8 @@ Option 2, in a new `:security` module behind a UI contract in `:shared` (`ui/loc
 - Auto-lock: `MainActivity.onStop` starts the count and `onStart` locks when 30 s or more passed. Screen off stops
   the activity, so it counts too. While locked, `App` composes only the lock screen, so nothing of the app is
   reachable by touch, TalkBack or Back; the back stack survives, so unlocking returns to the same screen.
-- With the lock on, the recent-apps thumbnail is disabled (`setRecentsScreenshotEnabled(false)`, Android 13+).
+- With the lock on, the recent-apps thumbnail is disabled on Android 13+ (`setRecentsScreenshotEnabled(false)`).
+  Android 8 to 12 still show it: `FLAG_SECURE` would also block the owner's own screenshots.
 - No password reset: the way back is clearing the app's data and importing the export (step 2E). The settings
   screen says so.
 

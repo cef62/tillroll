@@ -11,12 +11,19 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 copy="$tmp/tillroll.db"
 
-adb exec-out run-as "$pkg" cat databases/tillroll.db >"$copy" || true
-if [ ! -s "$copy" ]; then
-  echo "FAIL: no database copied from $pkg (installed debug build? opened once?)"
+# exec-out has no stderr: a run-as or cat error would land in the copy and look like an encrypted file. So check
+# the file exists first, and that the copy has the size of a database (whole pages of 1024 bytes or more).
+if ! adb shell run-as "$pkg" ls databases/tillroll.db >/dev/null 2>&1; then
+  echo "FAIL: $pkg has no databases/tillroll.db (debug build installed? app opened once?)"
   exit 1
 fi
-echo "copied $(wc -c <"$copy" | tr -d ' ') bytes from $pkg"
+adb exec-out run-as "$pkg" cat databases/tillroll.db >"$copy" || true
+size=$(wc -c <"$copy" | tr -d ' ')
+if [ "$size" -lt 4096 ] || [ $((size % 1024)) -ne 0 ]; then
+  echo "FAIL: copied $size bytes, not a database file: $(head -c 200 "$copy")"
+  exit 1
+fi
+echo "copied $size bytes from $pkg"
 
 header=$(head -c 15 "$copy")
 if [ "$header" = "SQLite format 3" ]; then

@@ -1,8 +1,6 @@
 package app.tillroll.android.ui
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -28,6 +26,7 @@ import app.tillroll.shared.ui.screens.AppLockScreen
 import app.tillroll.shared.ui.screens.LockScreen
 import app.tillroll.shared.ui.theme.TillrollTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -93,9 +92,11 @@ class AppLockTest {
         compose.onNodeWithText("Tillroll is locked").assertExists()
         compose.onNodeWithText("Change password").assertDoesNotExist()
 
-        compose.onNodeWithText("Unlock").assertIsNotEnabled()
+        // An empty field does nothing.
+        compose.onNodeWithText("Unlock").performClick()
+        compose.runOnIdle { assertNull(lock.state.value.message) }
         passwordField().performTextInput("wrong horse")
-        compose.onNodeWithText("Unlock").assertIsEnabled().performClick()
+        compose.onNodeWithText("Unlock").performClick()
         compose.waitUntil(5_000) { lock.state.value.message == LockMessage.WrongPassword }
         compose.onNodeWithText("Wrong password").assertExists()
         compose.onNodeWithText("Change password").assertDoesNotExist()

@@ -73,7 +73,8 @@ object Throttle {
 
     /**
      * Milliseconds left before the next try. The clock is `elapsedRealtime`, which restarts at boot: a stored
-     * [retryAt] from before a reboot would then lie far ahead, so the wait is capped at the full delay.
+     * [retryAt] from before a reboot would then lie far ahead, so the wait is capped at the full delay (the caller
+     * also rewrites such a [retryAt], so the cap does not hold forever).
      */
     fun remaining(
         failures: Int,
@@ -222,6 +223,9 @@ class LockController(
     // Callers hold [mutex], so two quick tries cannot both read the same failure count.
     private suspend fun check(password: String): Check {
         val record = store.password ?: return Check.Ok
+        // After a reboot the stored retryAt belongs to the old boot's clock and may lie days ahead: restart the wait
+        // from now, or the right password would be refused until the new uptime caught up (review round 1, M1).
+        if (store.retryAt - now() > Throttle.delay(store.failures)) store.retryAt = now() + Throttle.delay(store.failures)
         Throttle.remaining(store.failures, store.retryAt, now()).let { if (it > 0) return Check.Wait(it.toSeconds()) }
         if (withContext(compute) { hasher.verify(password, record) }) {
             resetFailures()
