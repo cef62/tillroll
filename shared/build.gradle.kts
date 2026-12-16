@@ -38,10 +38,16 @@ kotlin {
             api(libs.compose.material3)
             api(libs.compose.ui)
             implementation(libs.navigation3.ui)
-            implementation(libs.kotlinx.serialization.json)
+            // In the domain API (dates, Flow in the repository interfaces, ExportFormat.json), so consumers get them too.
+            api(libs.kotlinx.serialization.json)
+            api(libs.kotlinx.datetime)
+            api(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+        }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.json.schema.validator)
         }
     }
 }

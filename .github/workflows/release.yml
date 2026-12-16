@@ -11,7 +11,7 @@ on:
       - androidApp/**
       - shared/**
       - gradle/**
-      - spikes/**
+      - data/**
       - "*.gradle.kts"
       - gradle.properties
       - gradlew*

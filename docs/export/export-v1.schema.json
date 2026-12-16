@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cef62/tillroll/docs/export/export-v1.schema.json",
+  "title": "Tillroll export, version 1",
+  "description": "Every JSON file of a Tillroll export folder (ADR 0051): YYYY/MM/<expense id>.json is an expense file; categories.json, accounts.json and budgets.json sit at the root. Attachments are YYYY/MM/<expense id>.<attachment id>.<ext>. Every key is always written; absent values are null. Rules the schema cannot express, which the app also enforces: zone is a valid IANA time zone id; occurrence.at falls on occurrence.date in zone; converted is in another currency than amount; updatedAt is not before createdAt; years are 1900-9999; attachments belong to the file's expense, with unique ids.",
+  "oneOf": [
+    { "$ref": "#/$defs/expenseFile" },
+    { "$ref": "#/$defs/categoriesFile" },
+    { "$ref": "#/$defs/accountsFile" },
+    { "$ref": "#/$defs/budgetsFile" }
+  ],
+  "$defs": {
+    "version": { "const": 1 },
+    "nonBlank": { "type": "string", "pattern": "\\S" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,64}$" },
+    "currency": { "enum": ["EUR", "USD"] },
+    "money": {
+      "description": "Integer minor units (cents) of one currency, within the JavaScript safe integer range. Negative is a refund.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minor", "currency"],
+      "properties": {
+        "minor": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+        "currency": { "$ref": "#/$defs/currency" }
+      }
+    },
+    "date": { "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "ISO 8601 calendar date; it must exist (no 2026-02-30)." },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{3})?Z$",
+      "description": "ISO 8601 instant in UTC, at most millisecond precision."
+    },
+    "occurrence": {
+      "description": "date is the calendar date at the place of purchase and picks the YYYY/MM folder; at is the exact instant when known; zone is the IANA time zone of the place.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "at", "zone"],
+      "properties": {
+        "date": { "$ref": "#/$defs/date" },
+        "at": { "oneOf": [{ "$ref": "#/$defs/instant" }, { "type": "null" }] },
+        "zone": { "type": "string", "minLength": 1 }
+      }
+    },
+    "nullableMoney": { "oneOf": [{ "$ref": "#/$defs/money" }, { "type": "null" }] },
+    "nullableId": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+    "nullableDate": { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+    "expense": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "amount", "converted", "occurrence", "merchant", "categoryId", "accountId", "source", "sourceRef",
+        "status", "note", "reimbursement", "returnBy", "warrantyUntil", "createdAt", "updatedAt"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "amount": { "$ref": "#/$defs/money", "description": "What was charged, in the transaction's currency. Totals use this, per currency." },
+        "converted": { "$ref": "#/$defs/nullableMoney", "description": "The same payment in the account's currency, when it differs. Never added to totals." },
+        "occurrence": { "$ref": "#/$defs/occurrence" },
+        "merchant": { "type": "string" },
+        "categoryId": { "$ref": "#/$defs/nullableId" },
+        "accountId": { "$ref": "#/$defs/nullableId" },
+        "source": { "enum": ["MANUAL", "SCAN", "GOOGLE_PAY"] },
+        "sourceRef": { "oneOf": [{ "$ref": "#/$defs/nonBlank" }, { "type": "null" }] },
+        "status": { "enum": ["DRAFT", "CONFIRMED"] },
+        "note": { "type": "string" },
+        "reimbursement": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["status", "reimbursed"],
+              "properties": {
+                "status": { "enum": ["TO_CLAIM", "CLAIMED", "REIMBURSED"] },
+                "reimbursed": { "$ref": "#/$defs/nullableMoney" }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "returnBy": { "$ref": "#/$defs/nullableDate" },
+        "warrantyUntil": { "$ref": "#/$defs/nullableDate" },
+        "createdAt": { "$ref": "#/$defs/instant" },
+        "updatedAt": { "$ref": "#/$defs/instant" }
+      }
+    },
+    "attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "expenseId", "kind", "mimeType", "sizeBytes", "sha256", "addedAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "expenseId": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["RECEIPT", "INVOICE", "PROOF", "OTHER"] },
+        "mimeType": { "enum": ["image/jpeg", "image/png", "application/pdf"], "description": "Picks the file extension: jpg, png, pdf." },
+        "sizeBytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "addedAt": { "$ref": "#/$defs/instant" }
+      }
+    },
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "color", "archived"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/nonBlank" },
+        "color": { "oneOf": [{ "type": "integer", "minimum": 0, "maximum": 4294967295 }, { "type": "null" }], "description": "ARGB." },
+        "archived": { "type": "boolean" }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "currency", "walletLabel", "archived"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/nonBlank" },
+        "kind": { "enum": ["CARD", "CASH", "BANK", "OTHER"] },
+        "currency": { "$ref": "#/$defs/currency" },
+        "walletLabel": { "oneOf": [{ "$ref": "#/$defs/nonBlank" }, { "type": "null" }] },
+        "archived": { "type": "boolean" }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "categoryId", "monthlyLimit"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "categoryId": { "$ref": "#/$defs/nullableId", "description": "null is a limit on all spending in that currency." },
+        "monthlyLimit": { "$ref": "#/$defs/money", "properties": { "minor": { "minimum": 1 } } }
+      }
+    },
+    "expenseFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "expense", "attachments"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "expense": { "$ref": "#/$defs/expense" },
+        "attachments": { "type": "array", "items": { "$ref": "#/$defs/attachment" } }
+      }
+    },
+    "categoriesFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "categories"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "categories": { "type": "array", "items": { "$ref": "#/$defs/category" } }
+      }
+    },
+    "accountsFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "accounts"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "accounts": { "type": "array", "items": { "$ref": "#/$defs/account" } }
+      }
+    },
+    "budgetsFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "budgets"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "budgets": { "type": "array", "items": { "$ref": "#/$defs/budget" } }
+      }
+    }
+  }
+}
