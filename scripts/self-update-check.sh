@@ -90,6 +90,8 @@ wait_for() {
       return
     fi
     # Slow CI emulators show "<app> isn't responding" for the launcher or System UI: dismiss and carry on.
+    # An ANR in Tillroll itself is a failure.
+    [[ $screen == *"Tillroll isn"*"t responding"* ]] && fail "Tillroll is not responding"
     if [[ $screen == *"isn't responding"* ]] && xy=$(find_node Wait exact <<<"$screen"); then
       # shellcheck disable=SC2086 # "x y"
       adb shell input tap $xy

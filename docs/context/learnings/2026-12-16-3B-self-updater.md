@@ -25,6 +25,25 @@
   and a signed rules file the parser cannot read could replace a working bundled copy (the parser's check now runs
   before a download is kept). Rule: a device check takes the user's real path through system screens instead of
   a shortcut that grants the permission; a singleton never captures an activity.
-- Also: each push cancelled the running emulator job (`cancel-in-progress`), so three runs never finished. Batch
-  fixes into one push while an emulator job runs.
-- Estimate vs actual: planned about 1 day; about 3 hours of agent time to review round 1.
+- Review: round 2 passed with one Minor: `rules.yml` could publish a lower version over a higher one, which new
+  installs would then take. It now refuses unless the tag is above the published file. It also flagged an unproven
+  risk: on API 28, `getPackageArchiveInfo` might return no `signingInfo`. The signer check now asks for both flags
+  and falls back, and the emulator check runs on API 28 and 35. Both pass. Round 3 (scoped) passed with two Minors,
+  both fixed: a download error in `rules.yml` skipped the rollback check, and the emulator check dismissed an ANR
+  dialog even for Tillroll itself.
+- CI surprises, each one cost a run:
+  - Each push cancelled the running emulator job (`cancel-in-progress`), so three runs never finished.
+  - Then `pull_request` events stopped firing on the branch, as in 1B. The workflows had to be dispatched by hand.
+  - Adding a defaulted lambda parameter last (`acceptRules`) silently rebound the caller's trailing lambda.
+  - In the check script, `dumpsys | grep -m1` under `pipefail` died with SIGPIPE (exit 141) on some runs.
+  - The fake server was not always up before the first request.
+  - API 28 sometimes left `am start -W` waiting forever after an update.
+  - Pixel Launcher showed "isn't responding" on a slow emulator.
+- Rule from now on (CI):
+  - Batch fixes into one push while an emulator job runs.
+  - Pass lambdas by name once a function has two lambda parameters.
+  - Never pipe a command into `grep -m1` or `head` under `pipefail`; capture the output first (learning 3A says the same for guards).
+  - Wait for any local server before the first request.
+  - Bound every `adb` call that can block.
+- Estimate vs actual: planned about 1 day; about 4.5 hours of agent time to a reviewed PR, half of it on emulator CI
+  rounds of 8 to 20 minutes.
