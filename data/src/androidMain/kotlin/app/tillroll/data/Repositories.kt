@@ -92,8 +92,10 @@ internal class RoomAttachmentRepository(
 
     override suspend fun add(
         attachment: Attachment,
-        bytes: ByteArray,
+        input: ByteArray,
     ) {
+        // A private copy: the caller's array could change between the hash check and the encryption.
+        val bytes = input.copyOf()
         require(bytes.size.toLong() == attachment.sizeBytes) { "size ${bytes.size} != ${attachment.sizeBytes}" }
         require(sha256(bytes) == attachment.sha256) { "SHA-256 does not match the bytes" }
         val id = attachment.id.value
