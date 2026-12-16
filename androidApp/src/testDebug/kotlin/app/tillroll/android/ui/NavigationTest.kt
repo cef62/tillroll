@@ -58,7 +58,7 @@ class NavigationTest {
 
         tab("Settings").performClick()
         compose.onNodeWithText("Google Pay payments").performClick()
-        compose.onNodeWithText("Google Wallet notifications", substring = true).assertExists()
+        compose.onNodeWithText("Turn on notification access").assertExists()
 
         // System Back walks the stack: notification access → Settings → Overview.
         Espresso.pressBack()
@@ -91,7 +91,7 @@ class NavigationTest {
         tab("Settings").performClick()
         compose.onNodeWithText("Google Pay payments").performClick()
         tester.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("Google Wallet notifications", substring = true).assertExists()
+        compose.onNodeWithText("Turn on notification access").assertExists()
         Espresso.pressBack()
         compose.onNodeWithText("Google Pay payments").assertExists()
     }

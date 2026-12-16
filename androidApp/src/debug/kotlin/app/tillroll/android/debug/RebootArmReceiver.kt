@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.work.ExistingWorkPolicy
+import app.tillroll.android.AppData
 import app.tillroll.data.TillrollData
 import app.tillroll.reminders.Reminders
 import app.tillroll.shared.domain.Currency
@@ -40,13 +41,14 @@ class RebootArmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val opened = TillrollData.open(context)
+                val opened = AppData.open(context)
                 check(opened is TillrollData.Opened.Ready) {
                     "store not readable: ${(opened as? TillrollData.Opened.KeyLost)?.reason ?: (opened as TillrollData.Opened.Unavailable).reason}"
                 }
                 val zone = TimeZone.currentSystemDefault()
                 val now = Clock.System.now().toMillis()
-                opened.data.use {
+                // The process's shared store: not closed here.
+                opened.data.let {
                     it.expenses.upsert(
                         Expense(
                             id = ExpenseId("exp-reboot-check"),

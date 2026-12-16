@@ -120,10 +120,6 @@ fun ScanScreen(onBack: () -> Unit) =
     PlaceholderScreen(Strings.SCAN_RECEIPT, TillrollIcons.Scan, Strings.SCAN_BODY, onBack)
 
 @Composable
-fun NotificationAccessScreen(onBack: () -> Unit) =
-    PlaceholderScreen(Strings.GOOGLE_PAY_CAPTURE, TillrollIcons.Notifications, Strings.NOTIFICATION_ACCESS_BODY, onBack)
-
-@Composable
 private fun PlaceholderScreen(
     title: String,
     icon: ImageVector,
