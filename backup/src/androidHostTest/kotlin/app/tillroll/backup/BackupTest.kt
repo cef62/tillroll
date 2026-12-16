@@ -6,6 +6,7 @@ import app.tillroll.shared.domain.AccountKind
 import app.tillroll.shared.domain.Attachment
 import app.tillroll.shared.domain.AttachmentId
 import app.tillroll.shared.domain.AttachmentKind
+import app.tillroll.shared.domain.AttachmentRepository
 import app.tillroll.shared.domain.Budget
 import app.tillroll.shared.domain.BudgetId
 import app.tillroll.shared.domain.Category
@@ -126,7 +127,7 @@ class BackupTest {
             val original = store()
             val folder = MapFolder()
             val exported = original.backup.export(folder)
-            assertEquals(ExportReport(30, 35, 0, 0), exported)
+            assertEquals(ExportReport(30, 35, 0, 0, emptyList()), exported)
             assertTrue("2026/12/exp-3.json" in folder.files, folder.files.keys.toString())
             assertTrue("2026/12/exp-3.att-3-1.jpg" in folder.files)
             assertTrue("2026/12/exp-1.att-1-2.pdf" in folder.files)
@@ -153,7 +154,7 @@ class BackupTest {
             s.backup.export(folder)
             val before = MapFolder().apply { files.putAll(folder.files) }
             folder.writes.clear()
-            assertEquals(ExportReport(30, 0, 35, 0), s.backup.export(folder))
+            assertEquals(ExportReport(30, 0, 35, 0, emptyList()), s.backup.export(folder))
             assertTrue(folder.writes.none { !it.endsWith(".json") }, folder.writes.toString())
             assertSameFiles(before, folder)
         }
@@ -173,7 +174,7 @@ class BackupTest {
         }
 
     @Test
-    fun movedExpenseAndRemovedAttachmentLeaveNoOldFilesButStrangersStay(): Unit =
+    fun movedExpenseLeavesNoOldFilesButStrangersAndRemovedAttachmentsStay(): Unit =
         runBlocking {
             val s = store()
             val folder = MapFolder()
@@ -200,14 +201,12 @@ class BackupTest {
             s.attachmentRepo.delete(AttachmentId("att-1-2"))
             val report = s.backup.export(folder)
 
-            assertEquals(3, report.filesDeleted)
-            assertEquals(
-                setOf("2026/12/exp-3.json", "2026/12/exp-3.att-3-1.jpg", "2026/12/exp-1.att-1-2.pdf"),
-                folder.deletes.toSet(),
-            )
+            assertEquals(2, report.filesDeleted)
+            assertEquals(setOf("2026/12/exp-3.json", "2026/12/exp-3.att-3-1.jpg"), folder.deletes.toSet())
             assertTrue("2026/03/exp-3.json" in folder.files && "2026/03/exp-3.att-3-1.jpg" in folder.files)
             assertTrue(strangers.all { it in folder.files })
-            assertTrue("att-1-2" !in folder.text("2026/12/exp-1.json"))
+            // Review round 1, C2: an attachment the store lacks may be one an import could not add; it is carried.
+            assertTrue("att-1-2" in folder.text("2026/12/exp-1.json") && "2026/12/exp-1.att-1-2.pdf" in folder.files)
         }
 
     @Test
@@ -340,5 +339,122 @@ class BackupTest {
             assertEquals(5, found.expenses.size)
             assertTrue(folder.writes.isEmpty() && folder.deletes.isEmpty())
             assertTrue(scan(MapFolder().apply { files["notes.txt"] = bytes(1, 1) }).isEmpty)
+        }
+}
+
+/** Regression tests for review round 1 (PR 24). */
+class BackupReviewTest {
+    private fun exp(
+        id: String,
+        cat: String? = null,
+        acc: String? = null,
+        date: LocalDate = LocalDate(2026, 12, 16),
+    ) = expense(1).copy(
+        id = ExpenseId(id),
+        occurrence = Occurrence(date, null, rome),
+        categoryId = cat?.let(::CategoryId),
+        accountId = acc?.let(::AccountId),
+        sourceRef = null,
+        source = Source.SCAN,
+    )
+
+    private fun att(
+        e: String,
+        a: String,
+        b: ByteArray,
+    ) = Attachment(AttachmentId(a), ExpenseId(e), AttachmentKind.RECEIPT, "image/jpeg", b.size.toLong(), sha256(b), t0)
+
+    private fun FakeStore.backupWith(attachments: AttachmentRepository) =
+        Backup(expenseRepo, attachments, categoryRepo, accountRepo, budgetRepo)
+
+    @Test
+    fun freshStoreExportKeepsTheFolderRootEntriesItLacks(): Unit =
+        runBlocking {
+            val old = FakeStore()
+            old.categoryRepo.upsert(Category(CategoryId("cat-old"), "Groceries", null, false))
+            old.accountRepo.upsert(Account(AccountId("acc-old"), "Visa", AccountKind.CARD, Currency.EUR, null, false))
+            old.budgetRepo.upsert(Budget(BudgetId("bud-old"), CategoryId("cat-old"), Money(40000, Currency.EUR)))
+            old.expenseRepo.upsert(exp("e-old", "cat-old", "acc-old"))
+            val folder = MapFolder()
+            old.backup.export(folder)
+
+            val fresh = FakeStore()
+            fresh.categoryRepo.upsert(Category(CategoryId("cat-old"), "Renamed", null, false))
+            fresh.expenseRepo.upsert(exp("e-new"))
+            fresh.backup.export(folder)
+
+            val restored = FakeStore()
+            assertEquals(emptyList(), restored.backup.import(folder).problems)
+            assertEquals(setOf(ExpenseId("e-old"), ExpenseId("e-new")), restored.expenses.keys)
+            assertEquals("Renamed", restored.categories.getValue(CategoryId("cat-old")).name)
+            assertEquals(setOf(AccountId("acc-old")), restored.accounts.keys)
+            assertEquals(setOf(BudgetId("bud-old")), restored.budgets.keys)
+        }
+
+    @Test
+    fun exportAfterAPartialRestoreKeepsTheAttachmentItCouldNotAdd(): Unit =
+        runBlocking {
+            val old = FakeStore()
+            old.expenseRepo.upsert(exp("e1"))
+            val photo = bytes(1, 5000)
+            old.attachmentRepo.add(att("e1", "a1", photo), photo)
+            val folder = MapFolder()
+            old.backup.export(folder)
+
+            val restored = FakeStore()
+            val diskFull =
+                object : AttachmentRepository by restored.attachmentRepo {
+                    override suspend fun add(
+                        attachment: Attachment,
+                        bytes: ByteArray,
+                    ) = error("ENOSPC: No space left on device")
+                }
+            assertEquals(
+                listOf("2026/12/e1.a1.jpg"),
+                restored
+                    .backupWith(diskFull)
+                    .import(folder)
+                    .problems
+                    .map { it.path },
+            )
+            restored.backup.export(folder)
+            // Then the expense moves month: the photo moves with it.
+            restored.expenseRepo.upsert(exp("e1", date = LocalDate(2026, 11, 2)).copy(updatedAt = t0 + 1.hours))
+            restored.backup.export(folder)
+            assertEquals(
+                setOf("2026/11/e1.json", "2026/11/e1.a1.jpg"),
+                folder.files.keys
+                    .filter { it.contains('/') }
+                    .toSet(),
+            )
+
+            val again = FakeStore()
+            assertEquals(emptyList(), again.backup.import(folder).problems)
+            assertContentEquals(photo, again.attachments.getValue(AttachmentId("a1")).second)
+        }
+
+    @Test
+    fun oneUnreadableAttachmentLeavesOnlyItsExpenseOut(): Unit =
+        runBlocking {
+            val s = FakeStore()
+            s.expenseRepo.upsert(exp("e1"))
+            s.expenseRepo.upsert(exp("e2"))
+            val p = bytes(1, 10)
+            s.attachmentRepo.add(att("e1", "a1", p), p)
+            val folder = MapFolder()
+            s.backup.export(folder)
+            s.expenseRepo.upsert(exp("e1", date = LocalDate(2026, 11, 2)).copy(updatedAt = t0 + 1.hours))
+            folder.files.remove("2026/12/e1.a1.jpg")
+            val broken =
+                object : AttachmentRepository by s.attachmentRepo {
+                    override suspend fun read(id: AttachmentId): ByteArray? =
+                        error("attachment $id does not match its SHA-256")
+                }
+            val report = s.backupWith(broken).export(folder)
+            assertEquals(1, report.expenses)
+            assertEquals(listOf("2026/11/e1.json"), report.problems.map { it.path })
+            assertTrue("2026/12/e2.json" in folder.files)
+            // The failed expense's old file stays.
+            assertTrue("2026/12/e1.json" in folder.files)
         }
 }

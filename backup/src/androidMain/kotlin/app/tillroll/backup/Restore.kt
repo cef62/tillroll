@@ -2,6 +2,7 @@ package app.tillroll.backup
 
 import android.content.Context
 import app.tillroll.data.TillrollData
+import java.io.File
 
 /** [Backup] over the encrypted store. */
 fun Backup(data: TillrollData) = Backup(data.expenses, data.attachments, data.categories, data.accounts, data.budgets)
@@ -24,6 +25,14 @@ sealed interface Restored {
     ) : Restored
 }
 
+private fun marker(context: Context) = File(context.applicationContext.noBackupFilesDir, "restore-pending")
+
+/**
+ * True when a [restore] erased the old store but did not finish (cancelled, crashed, [Restored.Failed]): the store
+ * may hold only part of the export, and [TillrollData.open] cannot tell. The app offers the restore again.
+ */
+fun restorePending(context: Context): Boolean = marker(context).exists()
+
 /**
  * Restores the store from the export in [folder], for when the data key is lost ([TillrollData.Opened.KeyLost],
  * ADR 0120). Reads the whole folder first and erases nothing if it holds no export; otherwise erases the old store
@@ -37,6 +46,8 @@ suspend fun restore(
 ): Restored {
     val found = scan(folder)
     if (found.isEmpty) return Restored.NothingToRestore(found.problems)
+    // Before erase, removed only after a full import: an interrupted restore is visible on the next start.
+    marker(context).createNewFile()
     TillrollData.erase(context, name)
     return when (val opened = TillrollData.open(context, name)) {
         is TillrollData.Opened.Ready -> {
@@ -47,6 +58,7 @@ suspend fun restore(
                     opened.data.close()
                     throw e
                 }
+            marker(context).delete()
             Restored.Done(opened.data, report)
         }
 

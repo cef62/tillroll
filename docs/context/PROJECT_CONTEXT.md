@@ -73,9 +73,10 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   AES-GCM files. Never open the database file with the framework SQLite: it deletes files it reads as corrupt.
   `TillrollData.open` returns `KeyLost` (and changes nothing) when a database exists without a working key.
   Don't use Room's `@Upsert` or `REPLACE` on tables with a second unique index or cascading children (ADR 0052).
-- Backup (ADR 0120): export never deletes files of an expense the store lacks; import merges and never deletes
-  (expenses by `updatedAt`, other entities only when missing) and reports bad files one by one. Restore after
-  `KeyLost` scans first and erases nothing if the folder holds no export. The picker, export action and restore screen
+- Backup (ADR 0120): export never drops what the folder holds and the store lacks, and deletes only old copies of
+  files it rewrote elsewhere (an expense that moved month); import merges and never deletes (expenses by
+  `updatedAt`, other entities only when missing) and reports bad files one by one. Restore after `KeyLost` scans
+  first and erases nothing if the folder holds no export; `restorePending()` flags a restore cut short. The picker, export action and restore screen
   are wired in step 2Z.
 - UI (ADR 0060): fixed Material 3 colours from one seed, light and dark, no dynamic colour. One back stack with
   Overview at the root; a new screen adds a `Route`, an `entry` in `TillrollApp` and a case in `ScreensTest`.

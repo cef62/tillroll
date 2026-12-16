@@ -3,6 +3,7 @@ package app.tillroll.backup
 import app.tillroll.shared.domain.Account
 import app.tillroll.shared.domain.AccountRepository
 import app.tillroll.shared.domain.AccountsFile
+import app.tillroll.shared.domain.Attachment
 import app.tillroll.shared.domain.AttachmentRepository
 import app.tillroll.shared.domain.Budget
 import app.tillroll.shared.domain.BudgetRepository
@@ -32,8 +33,10 @@ data class ExportReport(
     val attachmentsWritten: Int,
     /** Attachments already in the folder with the right size: attachment bytes never change, so not rewritten. */
     val attachmentsUnchanged: Int,
-    /** Old files of expenses that moved to another month or lost an attachment. */
+    /** Old copies of files this export wrote elsewhere (an expense that moved to another month). */
     val filesDeleted: Int,
+    /** Expenses left out of this export (an attachment that no longer reads); their old files stay. */
+    val problems: List<Problem>,
 )
 
 data class ImportReport(
@@ -66,11 +69,7 @@ private const val BUDGETS = "budgets.json"
 
 private const val ID = "[A-Za-z0-9-]{1,64}"
 private val EXPENSE_FILE = Regex("""\d{4}/\d{2}/($ID)\.json""")
-private val ATTACHMENT_FILE = Regex("""\d{4}/\d{2}/($ID)\.$ID\.(jpg|png|pdf)""")
-
-/** The expense a layout file belongs to, or null for root files and files that are not ours. */
-private fun expenseIdOf(path: String): String? =
-    (EXPENSE_FILE.matchEntire(path) ?: ATTACHMENT_FILE.matchEntire(path))?.groupValues?.get(1)
+private val ATTACHMENT_FILE = Regex("""\d{4}/\d{2}/($ID)\.($ID)\.(jpg|png|pdf)""")
 
 private inline fun <T> attempt(
     problems: MutableList<Problem>,
@@ -88,69 +87,72 @@ private inline fun <T> attempt(
 
 /** Reads and checks the export in [folder] (ADR 0051, 0120). Changes nothing; reads no attachment bytes. */
 suspend fun scan(folder: BackupFolder): Scan =
-    withContext(Dispatchers.IO) {
-        val problems = mutableListOf<Problem>()
-        val listing = folder.list()
+    withContext(Dispatchers.IO) { read(folder, folder.list(), mutableListOf()) }
 
-        fun <F> decode(
-            path: String,
-            serializer: KSerializer<F>,
-        ): F? =
-            attempt(problems, path) {
-                val bytes = checkNotNull(folder.read(path)) { "file disappeared while reading" }
-                ExportFormat.json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
-            }
-
-        fun <F, T> root(
-            path: String,
-            serializer: KSerializer<F>,
-            items: (F) -> List<T>,
-            id: (T) -> Any,
-        ): List<T> {
-            if (path !in listing) return emptyList()
-            val all = decode(path, serializer)?.let(items) ?: return emptyList()
-            return all.distinctBy(id).also {
-                if (it.size != all.size) problems += Problem(path, "duplicate ids: only the first of each is imported")
-            }
+private fun read(
+    folder: BackupFolder,
+    listing: Map<String, Long?>,
+    problems: MutableList<Problem>,
+): Scan {
+    fun <F> decode(
+        path: String,
+        serializer: KSerializer<F>,
+    ): F? =
+        attempt(problems, path) {
+            val bytes = checkNotNull(folder.read(path)) { "file disappeared while reading" }
+            ExportFormat.json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
         }
 
-        val categories = root(CATEGORIES, CategoriesFile.serializer(), { it.categories }, { it.id })
-        val accounts = root(ACCOUNTS, AccountsFile.serializer(), { it.accounts }, { it.id })
-        val budgets = root(BUDGETS, BudgetsFile.serializer(), { it.budgets }, { it.id })
-
-        val found = LinkedHashMap<ExpenseId, Pair<String, ExpenseFile>>()
-        for (path in listing.keys.filter { EXPENSE_FILE.matches(it) }.sorted()) {
-            val read = decode(path, ExpenseFile.serializer()) ?: continue
-            // A file whose name or folder disagrees with its content would be duplicated by the next export.
-            val expected = ExportFormat.path(read)
-            if (path != expected) {
-                problems += Problem(path, "name or folder does not match the expense inside ($expected)")
-                continue
-            }
-            val present =
-                read.attachments.filter { a ->
-                    val p = ExportFormat.path(read.expense, a)
-                    // Size null: the provider does not report it; the SHA-256 check on import still applies.
-                    val size = listing[p] ?: if (p in listing) a.sizeBytes else null
-                    when (size) {
-                        null -> problems += Problem(p, "missing: the expense is imported without it")
-                        a.sizeBytes -> return@filter true
-                        else -> problems += Problem(p, "$size bytes, expected ${a.sizeBytes}: left out")
-                    }
-                    false
-                }
-            val file = ExpenseFile(read.version, read.expense, present)
-            val other = found[file.expense.id]
-            // The same expense twice (copied folders, a move the last export did not clean): newest wins.
-            if (other == null || file.expense.updatedAt > other.second.expense.updatedAt) {
-                other?.let { problems += Problem(it.first, "older copy of expense ${file.expense.id}: skipped") }
-                found[file.expense.id] = path to file
-            } else {
-                problems += Problem(path, "older copy of expense ${file.expense.id}: skipped")
-            }
+    fun <F, T> root(
+        path: String,
+        serializer: KSerializer<F>,
+        items: (F) -> List<T>,
+        id: (T) -> Any,
+    ): List<T> {
+        if (path !in listing) return emptyList()
+        val all = decode(path, serializer)?.let(items) ?: return emptyList()
+        return all.distinctBy(id).also {
+            if (it.size != all.size) problems += Problem(path, "duplicate ids: only the first of each is imported")
         }
-        Scan(categories, accounts, budgets, found.values.map { it.second }, problems)
     }
+
+    val categories = root(CATEGORIES, CategoriesFile.serializer(), { it.categories }, { it.id })
+    val accounts = root(ACCOUNTS, AccountsFile.serializer(), { it.accounts }, { it.id })
+    val budgets = root(BUDGETS, BudgetsFile.serializer(), { it.budgets }, { it.id })
+
+    val found = LinkedHashMap<ExpenseId, Pair<String, ExpenseFile>>()
+    for (path in listing.keys.filter { EXPENSE_FILE.matches(it) }.sorted()) {
+        val read = decode(path, ExpenseFile.serializer()) ?: continue
+        // A file whose name or folder disagrees with its content would be duplicated by the next export.
+        val expected = ExportFormat.path(read)
+        if (path != expected) {
+            problems += Problem(path, "name or folder does not match the expense inside ($expected)")
+            continue
+        }
+        val present =
+            read.attachments.filter { a ->
+                val p = ExportFormat.path(read.expense, a)
+                // Size null: the provider does not report it; the SHA-256 check on import still applies.
+                val size = listing[p] ?: if (p in listing) a.sizeBytes else null
+                when (size) {
+                    null -> problems += Problem(p, "missing: the expense is imported without it")
+                    a.sizeBytes -> return@filter true
+                    else -> problems += Problem(p, "$size bytes, expected ${a.sizeBytes}: left out")
+                }
+                false
+            }
+        val file = ExpenseFile(read.version, read.expense, present)
+        val other = found[file.expense.id]
+        // The same expense twice (copied folders, a move the last export did not clean): newest wins.
+        if (other == null || file.expense.updatedAt > other.second.expense.updatedAt) {
+            other?.let { problems += Problem(it.first, "older copy of expense ${file.expense.id}: skipped") }
+            found[file.expense.id] = path to file
+        } else {
+            problems += Problem(path, "older copy of expense ${file.expense.id}: skipped")
+        }
+    }
+    return Scan(categories, accounts, budgets, found.values.map { it.second }, problems)
+}
 
 /**
  * Export, import and restore over the frozen repository interfaces (ADR 0050, 0051, 0120).
@@ -168,52 +170,104 @@ class Backup(
     suspend fun export(folder: BackupFolder): ExportReport =
         withContext(Dispatchers.IO) {
             val json = ExportFormat.json
+            val problems = mutableListOf<Problem>()
             val existing = folder.list()
-            // Sorted, so an unchanged store writes the same bytes and a synced folder sees no change.
-            val cats = CategoriesFile(ExportFormat.VERSION, categories.observeAll().first().sortedBy { it.id.value })
-            val accs = AccountsFile(ExportFormat.VERSION, accounts.observeAll().first().sortedBy { it.id.value })
-            val buds = BudgetsFile(ExportFormat.VERSION, budgets.observeAll().first().sortedBy { it.id.value })
-            folder.write(CATEGORIES, json.encodeToString(CategoriesFile.serializer(), cats).encodeToByteArray())
-            folder.write(ACCOUNTS, json.encodeToString(AccountsFile.serializer(), accs).encodeToByteArray())
-            folder.write(BUDGETS, json.encodeToString(BudgetsFile.serializer(), buds).encodeToByteArray())
+            // The folder's current export, its problems ignored: export only reads it to keep what the store lacks.
+            val old = read(folder, existing, mutableListOf())
 
+            // Root files keep the folder's entries the store lacks (a fresh install exporting into the old folder
+            // must not drop the categories its old expenses point at); the store wins for ids it has. Sorted by id,
+            // so an unchanged store writes the same bytes and a synced folder sees no change.
+            fun <T, K : Comparable<K>> merge(
+                store: List<T>,
+                folder: List<T>,
+                id: (T) -> K,
+            ): List<T> {
+                val ids = store.mapTo(HashSet(), id)
+                return (store + folder.filter { id(it) !in ids }).sortedBy(id)
+            }
+            val cats = merge(categories.observeAll().first(), old.categories) { it.id.value }
+            val accs = merge(accounts.observeAll().first(), old.accounts) { it.id.value }
+            val buds = merge(budgets.observeAll().first(), old.budgets) { it.id.value }
+
+            fun <F> put(
+                path: String,
+                serializer: KSerializer<F>,
+                value: F,
+            ) = folder.write(path, json.encodeToString(serializer, value).encodeToByteArray())
+            put(CATEGORIES, CategoriesFile.serializer(), CategoriesFile(ExportFormat.VERSION, cats))
+            put(ACCOUNTS, AccountsFile.serializer(), AccountsFile(ExportFormat.VERSION, accs))
+            put(BUDGETS, BudgetsFile.serializer(), BudgetsFile(ExportFormat.VERSION, buds))
+
+            val oldFiles = old.expenses.associateBy { it.expense.id }
             val all = expenses.all()
             val wanted = HashSet<String>()
+            // "<expense id>.<attachment id>" written by this export: an old file of one at another path is stale.
+            val exportedAttachments = HashSet<String>()
+            val failed = HashSet<String>()
             var written = 0
             var unchanged = 0
             for (e in all) {
-                // Attachments before their JSON: an export cut short never lists a file it has not written.
-                val kept =
-                    attachments.list(e.id).sortedBy { it.id.value }.filter { a ->
+                attempt(problems, ExportFormat.folder(e.occurrence) + "/${e.id}.json") {
+                    val mine = attachments.list(e.id).sortedBy { it.id.value }
+                    // Attachments the folder lists for this expense but the store lacks (an import that could not
+                    // add them, disk full): carried over, so an export never drops the only copy of a photo.
+                    // ponytail: an attachment deleted on the phone is carried too and comes back on import, like a
+                    // deleted expense; tombstones fix both.
+                    val mineIds = mine.mapTo(HashSet()) { it.id }
+                    val carried = oldFiles[e.id]?.attachments.orEmpty().filter { it.id !in mineIds }
+                    val kept = mutableListOf<Attachment>()
+                    for (a in mine + carried) {
                         val path = ExportFormat.path(e, a)
                         // ponytail: same name and size counts as the same file, since attachment bytes never change
-                        // for an id. A file damaged in place at the same size is not repaired; import's SHA-256
-                        // check reports it. Compare hashes here if that ever happens.
+                        // for an id. A file damaged in place at the same size is not repaired; import's SHA-256 check
+                        // reports it. Compare hashes here if that ever happens.
                         if (existing[path] == a.sizeBytes) {
                             unchanged++
                         } else {
-                            // Null: deleted since list(); leave it out of this export.
-                            val bytes = attachments.read(a.id) ?: return@filter false
+                            val bytes =
+                                if (a.id in mineIds) {
+                                    // Null: deleted since list(); leave it out of this export.
+                                    attachments.read(a.id)
+                                } else {
+                                    // Carried and the expense moved month: copy it from where the old JSON was.
+                                    val from = oldFiles.getValue(e.id)
+                                    folder.read(ExportFormat.path(from.expense, a))
+                                } ?: continue
                             folder.write(path, bytes)
                             written++
                         }
-                        wanted += path
-                        true
+                        kept += a
                     }
-                val file = ExpenseFile(ExportFormat.VERSION, e, kept)
-                val path = ExportFormat.path(file)
-                folder.write(path, json.encodeToString(ExpenseFile.serializer(), file).encodeToByteArray())
-                wanted += path
+                    // Attachments before their JSON: an export cut short never lists a file it has not written.
+                    val file = ExpenseFile(ExportFormat.VERSION, e, kept.sortedBy { it.id.value })
+                    val path = ExportFormat.path(file)
+                    put(path, ExpenseFile.serializer(), file)
+                    kept.forEach {
+                        wanted += ExportFormat.path(e, it)
+                        exportedAttachments += "${e.id}.${it.id}"
+                    }
+                    wanted += path
+                } ?: failed.add(e.id.value)
             }
-            // Old files of expenses that moved month or lost an attachment. Only for expenses still in the store:
-            // a file whose expense the store does not have may be the only copy left (a restore not yet imported,
-            // another phone's export), so it is never deleted.
-            // ponytail: an expense deleted on the phone keeps its files and comes back on import. Tombstones fix
-            // that; Drive sync (phase 4) needs them anyway.
-            val ids = all.mapTo(HashSet()) { it.id.value }
-            val stale = existing.keys.filter { it !in wanted && expenseIdOf(it) in ids }
+            // Old copies of what this export wrote elsewhere: the JSON of an expense that moved month, and the
+            // attachment files that moved with it. Nothing else is deleted: a file whose expense or attachment this
+            // export did not write may be the only copy left.
+            val done = all.mapTo(HashSet()) { it.id.value } - failed
+            val stale =
+                existing.keys.filter { path ->
+                    path !in wanted &&
+                        (
+                            EXPENSE_FILE.matchEntire(path)?.groupValues?.get(1) in done ||
+                                ATTACHMENT_FILE
+                                    .matchEntire(
+                                        path,
+                                    )?.let { "${it.groupValues[1]}.${it.groupValues[2]}" } in
+                                exportedAttachments
+                        )
+                }
             stale.forEach(folder::delete)
-            ExportReport(all.size, written, unchanged, stale.size)
+            ExportReport(all.size - failed.size, written, unchanged, stale.size, problems)
         }
 
     /** Merges the export in [folder] into the store. [found] is a [scan] of the same folder, to skip reading twice. */

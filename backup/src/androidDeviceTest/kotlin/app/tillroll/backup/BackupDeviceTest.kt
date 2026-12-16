@@ -167,10 +167,11 @@ class BackupDeviceTest {
 
             val (exported, exportTime) = measureTimedValue { Backup(data).export(folder()) }
             data.close()
-            assertEquals(ExportReport(500, 575, 0, 0), exported)
+            assertEquals(ExportReport(500, 575, 0, 0, emptyList()), exported)
 
             val (restored, restoreTime) = measureTimedValue { restore(context, folder(), name) }
             assertIs<Restored.Done>(restored)
+            assertTrue(!restorePending(context))
             val report = restored.report
             assertEquals(emptyList(), report.problems)
             assertEquals(500, report.expensesAdded)
@@ -209,6 +210,7 @@ class BackupDeviceTest {
             f.write("2026/12/broken.json", "{".encodeToByteArray())
             val result = restore(context, folder(), name)
             assertIs<Restored.NothingToRestore>(result)
+            assertTrue(!restorePending(context))
             assertEquals(listOf("2026/12/broken.json"), result.problems.map { it.path })
             val reopened = open()
             assertEquals(listOf(expense(1)), reopened.expenses.all())
