@@ -135,9 +135,10 @@ private class KeystoreBiometrics(
         onResult: (BiometricResult) -> Unit,
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return onResult(BiometricResult.Invalidated)
-        val key = keyStore().getKey(ALIAS, null) as SecretKey? ?: return onResult(BiometricResult.Invalidated)
         val cipher =
             try {
+                // A Keystore fault on getKey must not crash the lock screen (PR 27 review, minor 1).
+                val key = keyStore().getKey(ALIAS, null) as SecretKey? ?: return onResult(BiometricResult.Invalidated)
                 Cipher
                     .getInstance(
                         TRANSFORMATION,
