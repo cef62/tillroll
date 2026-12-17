@@ -122,6 +122,7 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":scan"))
     implementation(project(":data"))
     implementation(project(":capture"))
     implementation(project(":updater"))
@@ -130,7 +131,7 @@ dependencies {
     // Step 2C screens: tested here until the app shell wires them in (step 2Z).
     testImplementation(project(":spending"))
     implementation(libs.androidx.activity.compose)
-    // Spike 1B scan screen (src/debug): not in release builds.
+    // Spike 1B scan screen (src/debug): not in release builds. It reads photos through ML Kit directly.
     debugImplementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.mlkit.text.recognition)
     debugImplementation(libs.mlkit.document.scanner)

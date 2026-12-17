@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
                     onAppInfo = { open(NotificationAccess.appInfoIntent(this)) },
                 ),
                 updates,
+                scan = { ScanEntry(it) },
             )
         }
         Reminders.start(this)

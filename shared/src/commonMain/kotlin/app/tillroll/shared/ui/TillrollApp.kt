@@ -36,6 +36,9 @@ import app.tillroll.shared.update.AppUpdates
  * The app shell: the navigation graph and, on top-level screens, the navigation bar. Each screen draws its own top
  * app bar, so this outer scaffold takes no window insets of its own. [capture] is the platform's Google Pay capture
  * state (ADR 0080).
+ *
+ * [scan] draws the scan flow; its feature module lives above :shared, so the Android app passes it in (step 2B).
+ * The default is the empty placeholder.
  */
 @Composable
 fun TillrollApp(
@@ -43,6 +46,7 @@ fun TillrollApp(
     appLock: AppLock = FixedAppLock(),
     capture: CaptureUi = CaptureUi(),
     updates: AppUpdates = AppUpdates.Fixed(appVersion = "0.0.1"),
+    scan: @Composable (onClose: () -> Unit) -> Unit = { ScanScreen(it) },
 ) {
     val lockState by appLock.state.collectAsState()
     val update by updates.state.collectAsState()
@@ -90,7 +94,7 @@ fun TillrollApp(
                             isNew = it.expenseId == null,
                         ) { navigator.backFrom(it) }
                     }
-                    entry<Route.Scan> { ScanScreen { navigator.backFrom(it) } }
+                    entry<Route.Scan> { route -> scan { navigator.backFrom(route) } }
                     entry<Route.NotificationAccess> {
                         CaptureScreen(
                             capture,

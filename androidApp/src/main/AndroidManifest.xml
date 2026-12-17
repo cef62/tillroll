@@ -13,8 +13,12 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="${cleartext}"
         android:theme="@style/Theme.Tillroll">
+        <!-- configChanges: Compose redraws for these itself, and recreating the activity would drop a scan in
+             progress, whose state lives in the composition (ADR 0090). Not uiMode: enableEdgeToEdge picks the
+             status bar icon colour for dark mode only in onCreate. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

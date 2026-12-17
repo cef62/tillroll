@@ -16,17 +16,23 @@ import app.tillroll.shared.update.AppUpdates
  * Root of the UI, shared by every platform. While [appLock] is locked only the lock screen is composed: nothing of
  * the app stays reachable by touch, TalkBack or Back. The back stack is kept, so unlocking returns to the same screen.
  * ponytail: unsaved text in a form (remember, not rememberSaveable) is lost when the app locks; keep form drafts in
- * saveable state if that bites. [capture] comes from the platform (Android: the Wallet listener, ADR 0080).
+ * saveable state if that bites. [capture] comes from the platform (Android: the Wallet listener, ADR 0080). [scan]
+ * is the scan flow (see [TillrollApp]).
  */
 @Composable
 fun App(
     appLock: AppLock = FixedAppLock(),
     capture: CaptureUi = CaptureUi(),
     updates: AppUpdates = AppUpdates.Fixed(appVersion = "0.0.1"),
+    scan: (@Composable (onClose: () -> Unit) -> Unit)? = null,
 ) {
     TillrollTheme {
         val navigator = rememberNavigator()
         val state by appLock.state.collectAsState()
-        if (state.locked) LockScreen(appLock) else TillrollApp(navigator, appLock, capture, updates)
+        when {
+            state.locked -> LockScreen(appLock)
+            scan != null -> TillrollApp(navigator, appLock, capture, updates, scan)
+            else -> TillrollApp(navigator, appLock, capture, updates)
+        }
     }
 }

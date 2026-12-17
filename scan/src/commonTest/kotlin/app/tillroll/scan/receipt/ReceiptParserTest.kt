@@ -1,4 +1,4 @@
-package app.tillroll.shared.receipt
+package app.tillroll.scan.receipt
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -261,5 +261,73 @@ class ReceiptParserTest {
                     Country.IT,
                 ).total.value,
         )
+    }
+
+    // ---- time (step 2B): links a scan to a Google Pay payment ----
+
+    private fun time(
+        country: Country,
+        vararg lines: String,
+    ) = ReceiptParser
+        .parse(ocr(*lines), country)
+        .time.value
+        ?.toString()
+
+    @Test
+    fun timeIsReadNextToTheDateInBothCountries() {
+        assertEquals("15:32", time(Country.IT, "BOTTEGA VERDI", "TOTALE 12,00", "08-12-2026 15:32"))
+        assertEquals("15:32", time(Country.IT, "08/12/2026 15.32"))
+        assertEquals("15:32", time(Country.IT, "15.32 08/12/2026"))
+        assertEquals("09:05", time(Country.IT, "DATA 08/12/2026", "ORE 9.05"))
+        assertEquals("17:46", time(Country.IT, "08.12.2026 17: 46"))
+        assertEquals("17:32", time(Country.US, "12/01/2026 5:32 PM"))
+        assertEquals("00:05", time(Country.US, "12/01/2026 12:05 AM"))
+        assertEquals("12:05", time(Country.US, "12/01/2026 12:05 P.M."))
+        assertEquals("09:41", time(Country.US, "12/01/2026 09:41:17"))
+    }
+
+    @Test
+    fun timeOnTheDateLineBeatsOneElsewhere() {
+        // An opening-hours line above, the transaction's date and time below.
+        assertEquals(
+            "18:20",
+            time(Country.IT, "APERTO 08:00 20:00", "TOTALE 12,00", "08/12/2026 18:20"),
+        )
+        // The date alone on its line: the time comes from its own line.
+        assertEquals("18:20", time(Country.US, "12/08/2026", "TIME 18:20"))
+    }
+
+    @Test
+    fun timeIsNotInventedFromAmountsCodesOrExpiryLines() {
+        // In the US 5.00 next to a date is a balance, never a time.
+        assertNull(time(Country.US, "12/01/2026 5.00", "TOTAL 5.00"))
+        assertNull(time(Country.IT, "SCADENZA 31/12/2026 23:59", "TOTALE 3,00"))
+        assertNull(time(Country.IT, "TOTALE 12,00", "08/12/2026"))
+        assertNull(time(Country.US, "12/01/2026 25:61"))
+        assertNull(time(Country.US, "12/01/2026 13:05 PM"))
+        assertNull(time(Country.IT, "1:23:45:67"))
+    }
+
+    // Review round 1 (PR 26): opening hours beat a labelled time; "AM" inside "AMEX" made a 24-hour time unreadable.
+    @Test
+    fun labelledTimeBeatsOpeningHoursAndCardNamesAreNotAmPm() {
+        assertEquals("18:20", time(Country.IT, "ORARIO 7:30-20:00", "TOTALE 12,00", "08/12/2026", "ORE 18.20"))
+        assertEquals("15:45", time(Country.US, "12/01/2026 15:45 AMEX"))
+        assertEquals("15:45", time(Country.US, "12/01/2026 3:45 PM AMEX"))
+        // Opening hours alone are never the purchase time.
+        assertNull(time(Country.US, "HOURS MON-FRI 9:00 - 21:00", "TOTAL 3.00", "12/01/2026"))
+        // A labelled time still loses to the time on the date's line.
+        assertEquals("18:25", time(Country.IT, "ORE 18.20", "08/12/2026 18:25"))
+    }
+
+    // Review round 2 (PR 26): the opening-hours skip must not drop a time line that only names the weekday.
+    @Test
+    fun weekdayTimeLinesAreStillRead() {
+        assertEquals("15:32", time(Country.US, "SHOP", "12/01/2026", "MON 3:32 PM", "TOTAL 5.00"))
+        assertEquals("15:32", time(Country.IT, "NEGOZIO", "01/12/2026", "LUN 15:32", "TOTALE 5,00"))
+        assertEquals("20:15", time(Country.US, "SHOP", "12/01/2026", "CLOSED 8:15 PM"))
+        assertNull(time(Country.IT, "LUN-SAB 8:30 - 19:30", "TOTALE 5,00", "01/12/2026"))
+        assertNull(time(Country.US, "SHOP", "OPEN 7:00AM-11:00PM", "TOTAL 5.00"))
+        assertNull(time(Country.US, "MON-FRI 7:00 AM - 11:00 PM", "TOTAL 5.00"))
     }
 }
