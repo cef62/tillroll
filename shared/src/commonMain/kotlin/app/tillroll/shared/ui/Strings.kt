@@ -56,6 +56,7 @@ internal object Strings {
     const val LOCKED_TITLE = "Tillroll is locked"
     const val PASSWORD = "Password"
     const val UNLOCK = "Unlock"
+    const val CHECKING_PASSWORD = "Checking password"
     const val USE_FINGERPRINT = "Use fingerprint"
     const val WRONG_PASSWORD = "Wrong password"
     const val BIOMETRIC_INVALIDATED =

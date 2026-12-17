@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -18,6 +19,7 @@ import app.tillroll.security.LockStore
 import app.tillroll.security.PasswordHash
 import app.tillroll.security.PasswordRecord
 import app.tillroll.shared.App
+import app.tillroll.shared.ui.lock.AppLock
 import app.tillroll.shared.ui.lock.Biometric
 import app.tillroll.shared.ui.lock.FixedAppLock
 import app.tillroll.shared.ui.lock.LockMessage
@@ -26,6 +28,7 @@ import app.tillroll.shared.ui.screens.AppLockScreen
 import app.tillroll.shared.ui.screens.LockScreen
 import app.tillroll.shared.ui.theme.TillrollTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -52,6 +55,15 @@ private object NoBiometrics : Biometrics {
     ) = Unit
 
     override fun forget() = Unit
+}
+
+/** Holds every password check until [release] completes, so the checking state can be seen. */
+private class SlowLock(
+    state: LockState,
+) : AppLock by FixedAppLock(state) {
+    val release = CompletableDeferred<Unit>()
+
+    override suspend fun unlock(password: String) = release.await()
 }
 
 /** The app lock through the real UI and the real lock logic (ADR 0110), plus screenshots of its states. */
@@ -106,6 +118,21 @@ class AppLockTest {
         compose.waitUntil(5_000) { !lock.state.value.locked }
         // Back on the screen the user left.
         compose.onNodeWithText("Change password").assertExists()
+    }
+
+    @Test
+    fun aRingTurnsAroundTheLockWhileThePasswordIsChecked() {
+        // The check takes about a second on a phone (PBKDF2): the owner saw nothing move and asked for feedback.
+        val lock = SlowLock(LockState(enabled = true, locked = true))
+        compose.setContent { TillrollTheme { LockScreen(lock) } }
+        compose.onNodeWithContentDescription("Checking password").assertDoesNotExist()
+        passwordField().performTextInput("correct horse")
+        compose.onNodeWithText("Unlock").performClick()
+        compose.onNodeWithContentDescription("Checking password").assertExists()
+        compose.onRoot().captureRoboImage(screenshot("lock_screen_checking_light"))
+        compose.assertAccessible()
+        compose.runOnIdle { lock.release.complete(Unit) }
+        compose.onNodeWithContentDescription("Checking password").assertDoesNotExist()
     }
 
     @Test

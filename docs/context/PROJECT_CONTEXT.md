@@ -90,7 +90,8 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   Don't use Room's `@Upsert` or `REPLACE` on tables with a second unique index or cascading children (ADR 0052).
 - App lock (ADR 0110): a UI lock; the data key never depends on the password, so background writers keep working.
   `App(appLock)` shows only the lock screen while locked; `MainActivity` calls `onStart`/`onStop` for the 30 s
-  auto-lock. Password fields use `remember`, never `rememberSaveable` (it would put the password in the Bundle).
+  auto-lock. Call `AndroidAppLock.allowExternalActivity()` right before launching an activity that returns a result
+  (the document scanner): that one stay away may last 10 minutes. Password fields use `remember`, never `rememberSaveable` (it would put the password in the Bundle).
 - UI (ADR 0060): fixed Material 3 colours from one seed, light and dark, no dynamic colour. One back stack with
   Overview at the root; a new screen adds a `Route`, an `entry` in `TillrollApp` and a case in `ScreensTest`.
   Screens take callbacks, not the navigator. Strings live in `ui/Strings.kt`.
