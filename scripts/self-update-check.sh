@@ -144,6 +144,8 @@ adb root >/dev/null
 adb wait-for-device
 adb uninstall "$pkg" >/dev/null 2>&1 || true
 adb install "$old" >/dev/null || fail "old APK does not install"
+# The reminders ask for this permission at start on API 33+ (ADR 0130); its dialog would cover the app.
+adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 data="/data/data/$pkg/files/self-update-check"
 token="$(date +%s)-$RANDOM"
 owner=$(dev stat -c %u "/data/data/$pkg")
