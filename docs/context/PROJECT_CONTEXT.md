@@ -27,7 +27,8 @@ so the repository stays self-contained.
 | `:spending` | Step 2C (ADR 0100, 0101): `CategoryLearner` (category from the latest confirmed choice per shop), budget logic (`budgetStatuses`, levels at 80 % and 100 %, `raisedAlerts`, `limitSave`), `MonthSummary`, money and month display, the stateless `MonthScreen` and `LimitsScreen`, and `OverviewRoute` / `LimitsRoute` wired to the repositories. The shell switches its Overview and Budgets entries to the routes at step 2Z |
 | `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
 | `:security` | The app lock (ADR 0110) behind `:shared` `ui/lock/AppLock`: `LockController` (password check, back-off, auto-lock, fingerprint fallback, host-tested with fakes), `PasswordHash` (PBKDF2) and `AndroidAppLock` (SharedPreferences, Keystore key, framework `BiometricPrompt`) |
-| `:androidApp` | Android shell: `MainActivity`, manifest, `AppData` (the one store per process, shared by UI and listener), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test. `src/debug` holds the spike 1B scan screen (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
+| `:reminders` | Return and warranty reminders (ADR 0130): `commonMain` holds the logic (`checkReminders`, `nextCheck`) with fake-clock tests; `androidMain` the daily WorkManager check (`Reminders`, `ReminderWorker`) and its notifications. Device tests and the reboot check run in the `reminders-device` workflow |
+| `:androidApp` | Android shell: `MainActivity`, manifest, `AppData` (the one store per process, shared by UI and listener), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test. `src/debug` holds the spike 1B scan screen and the reminder reboot-check receiver (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
 
@@ -51,6 +52,8 @@ so the repository stays self-contained.
 | Data device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest` |
 | Capture device test (emulator or phone over adb, debug build) | `./gradlew :androidApp:connectedDebugAndroidTest` |
 | Read the capture log on a phone (debug build) | `adb exec-out run-as app.tillroll.debug cat files/capture-log.jsonl` |
+| Reminder device tests | `./gradlew :reminders:connectedAndroidDeviceTest` |
+| Reminder fires after reboot (reboots the device: emulator only) | `./gradlew :androidApp:assembleDebug`, then `scripts/reminder-reboot-check.sh androidApp/build/outputs/apk/debug/*.apk` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on JDK 21 on every PR and uploads the debug APK as an artifact, signed
 with the fixed debug key from the `DEBUG_KEYSTORE_BASE64` secret (ADR 0071). On failure it uploads the reports and new
@@ -60,6 +63,7 @@ previous release with data kept (`scripts/upgrade-check.sh`) and publishes a Git
 checks with a throwaway key.
 `.github/workflows/data-device.yml` runs the `:data` device tests on an emulator when `data/` or the domain changes;
 `.github/workflows/capture-device.yml` runs the capture device test when capture, rules, data or the app change.
+`.github/workflows/reminders-device.yml` runs the `:reminders` device tests and the reboot check on an emulator.
 The gate fails when the build changes `data/schemas/`: a schema change needs a new version and a migration test.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
 
@@ -92,6 +96,9 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   Screens take callbacks, not the navigator. Strings live in `ui/Strings.kt`.
 - Every screen has light and dark screenshots and passes the accessibility checks (ATF plus labels and 48 dp
   targets). Record references only from CI (ADR 0061).
+- Reminders (ADR 0130): one WorkManager check a day at 09:00 local, no per-reminder jobs; a worker that queues its
+  own next run uses `APPEND_OR_REPLACE`, adds a successor only when none is pending, and never returns `failure`. `MainActivity` starts it and asks for
+  `POST_NOTIFICATIONS`.
 - Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
   `.opencode/`). Process: `CONTRIBUTING.md`.
 

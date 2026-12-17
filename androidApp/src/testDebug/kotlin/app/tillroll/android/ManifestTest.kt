@@ -17,4 +17,12 @@ class ManifestTest {
         val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
         assertTrue(info.requestedPermissions.orEmpty().contains("android.permission.USE_BIOMETRIC"))
     }
+
+    @Test
+    fun declaresPostNotifications() {
+        // Reminders (ADR 0130) come from the :reminders library manifest; without it Android 13+ drops them silently.
+        val app = RuntimeEnvironment.getApplication()
+        val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
+        assertTrue(info.requestedPermissions.orEmpty().contains("android.permission.POST_NOTIFICATIONS"))
+    }
 }
