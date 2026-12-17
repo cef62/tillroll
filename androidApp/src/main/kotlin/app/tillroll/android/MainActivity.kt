@@ -1,13 +1,16 @@
 package app.tillroll.android
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -19,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.tillroll.android.capture.NotificationAccess
 import app.tillroll.data.TillrollData
+import app.tillroll.reminders.Reminders
 import app.tillroll.security.AndroidAppLock
 import app.tillroll.shared.App
 import app.tillroll.shared.domain.Expense
@@ -34,6 +38,10 @@ class MainActivity : ComponentActivity() {
 
     // Re-read on every resume: the user grants access in system Settings and comes back.
     private var accessGranted by mutableStateOf(false)
+
+    // Reminders are notifications, which need the user's permission from Android 13 on (ADR 0130). Denied: reminders
+    // wait unsent and show once the user allows notifications, while their date is still ahead.
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // System bar icons follow the system dark setting, as the app theme does.
@@ -80,6 +88,13 @@ class MainActivity : ComponentActivity() {
                 ),
                 updates,
             )
+        }
+        Reminders.start(this)
+        if (savedInstanceState == null &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 

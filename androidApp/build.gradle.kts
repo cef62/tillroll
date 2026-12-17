@@ -126,6 +126,7 @@ dependencies {
     implementation(project(":capture"))
     implementation(project(":updater"))
     implementation(project(":security"))
+    implementation(project(":reminders"))
     // Step 2C screens: tested here until the app shell wires them in (step 2Z).
     testImplementation(project(":spending"))
     implementation(libs.androidx.activity.compose)
@@ -133,6 +134,8 @@ dependencies {
     debugImplementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.mlkit.text.recognition)
     debugImplementation(libs.mlkit.document.scanner)
+    // Reminder reboot check (src/debug, ADR 0130): queues a check directly.
+    debugImplementation(libs.androidx.work.runtime)
 
     // UI tests live in src/testDebug: the Compose test activity comes from the debug-only test manifest.
     debugImplementation(libs.androidx.compose.ui.test.manifest)
