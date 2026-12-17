@@ -122,11 +122,15 @@ open_settings() {
   wait_for "App updates" >/dev/null
 }
 
-# Rules: version 2, signed; the tampered copy has its payload changed after signing.
+# Rules: the repository's file as version 2 (the app also runs the Wallet parser on it), signed; the tampered copy
+# has a Wallet package changed after signing.
 rules="$srv/download/rules/rules.json"
-printf '{"format":1,"version":2,"wallet":{"check":"signed"}}\n' >"$rules"
-"$here/sign-rules.sh" "$p12" "$rules" >/dev/null
-sed -i 's/signed/tamper/' "$rules"
+signed_rules() {
+  jq -c '.version = 2' "$here/../rules/rules.json" >"$rules"
+  "$here/sign-rules.sh" "$p12" "$rules" >/dev/null
+}
+signed_rules
+sed -i 's/walletnfcrel/walletevil/' "$rules"
 update_file "$(printf '0%.0s' $(seq 1 64))" # an APK whose hash does not match
 
 adb root >/dev/null
@@ -151,8 +155,7 @@ wait_for "failed its security check" >/dev/null 60
 [ "$(info versionCode)" = "$from" ] || fail "an APK with the wrong hash was installed"
 
 echo "2. Signed rules are taken; the update installs over the old version"
-printf '{"format":1,"version":2,"wallet":{"check":"signed"}}\n' >"$rules"
-"$here/sign-rules.sh" "$p12" "$rules" >/dev/null
+signed_rules
 update_file "$(sha256sum "$new" | cut -d' ' -f1)"
 tap "App updates"
 wait_for "Version $version is ready" >/dev/null

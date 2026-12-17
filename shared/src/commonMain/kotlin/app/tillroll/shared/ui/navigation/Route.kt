@@ -36,6 +36,9 @@ sealed interface Route {
 
     @Serializable
     data object NotificationAccess : Route
+
+    @Serializable
+    data object AppLock : Route
 }
 
 /** The top-level destinations in the navigation bar, in display order. */

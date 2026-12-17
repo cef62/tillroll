@@ -8,6 +8,7 @@ on:
       - androidApp/**
       - shared/**
       - updater/**
+      - capture/**
       - rules/**
       - gradle/**
       - "*.gradle.kts"

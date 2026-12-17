@@ -75,14 +75,17 @@ fun BudgetsScreen() {
     }
 }
 
+// onGooglePayCapture stays last, so existing `SettingsScreen { }` calls keep compiling.
 @Composable
 fun SettingsScreen(
+    appLockOn: Boolean = false,
+    onAppLock: () -> Unit = {},
+    appVersion: String = "",
+    update: UpdateState = UpdateState.Idle,
+    rulesVersion: Int = 1,
+    onCheckUpdate: () -> Unit = {},
+    onInstallUpdate: () -> Unit = {},
     onGooglePayCapture: () -> Unit,
-    appVersion: String,
-    update: UpdateState,
-    rulesVersion: Int,
-    onCheckUpdate: () -> Unit,
-    onInstallUpdate: () -> Unit,
 ) {
     ScreenScaffold(Strings.SETTINGS) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
@@ -92,6 +95,13 @@ fun SettingsScreen(
                 Strings.GOOGLE_PAY_CAPTURE_BODY,
                 TillrollIcons.Notifications,
                 onClick = onGooglePayCapture,
+            )
+            SectionHeader(Strings.SETTINGS_SECURITY)
+            NavigationRow(
+                Strings.APP_LOCK,
+                if (appLockOn) Strings.APP_LOCK_ON else Strings.APP_LOCK_OFF,
+                TillrollIcons.Lock,
+                onClick = onAppLock,
             )
             // Network is used only when the user taps this row (ADR 0140).
             SectionHeader(Strings.SETTINGS_UPDATES)
@@ -127,10 +137,6 @@ fun EditExpenseScreen(
 @Composable
 fun ScanScreen(onBack: () -> Unit) =
     PlaceholderScreen(Strings.SCAN_RECEIPT, TillrollIcons.Scan, Strings.SCAN_BODY, onBack)
-
-@Composable
-fun NotificationAccessScreen(onBack: () -> Unit) =
-    PlaceholderScreen(Strings.GOOGLE_PAY_CAPTURE, TillrollIcons.Notifications, Strings.NOTIFICATION_ACCESS_BODY, onBack)
 
 @Composable
 private fun PlaceholderScreen(

@@ -35,9 +35,17 @@ class AppUpdater private constructor(
 
     @Volatile private var found: UpdateFile? = null
 
-    val rules: RulesStore by lazy {
+    private val store: RulesStore by lazy {
         RulesStore(File(context.filesDir, "rules"), bundledRules, ownPublicKeys(context), acceptRules)
     }
+
+    @Volatile private var rulesInUse: Rules.Loaded? = null
+
+    /**
+     * The parsing rules in use (ADR 0141), cached: the signature is checked when the cache fills, at the first call
+     * and after each refresh, not on every read. Callers compare [Rules.Loaded.version] to notice a refresh.
+     */
+    fun rules(): Rules.Loaded = rulesInUse ?: store.current().also { rulesInUse = it }
 
     override val appVersion: String = installedVersionName(context)
     override val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -53,7 +61,7 @@ class AppUpdater private constructor(
     init {
         // An APK left from an install that never finished; the next install downloads afresh.
         cache.deleteRecursively()
-        scope.launch { rulesState.value = rules.current().version }
+        scope.launch { rulesState.value = rules().version }
     }
 
     override fun check() {
@@ -101,12 +109,13 @@ class AppUpdater private constructor(
         try {
             val bytes = fetch(rulesUrl, Rules.MAX_BYTES)
             val sig = fetch("$rulesUrl.sig", 4096)
-            val result = rules.install(bytes, sig)
+            val result = store.install(bytes, sig)
             Log.i(TAG, "rules refresh: $result")
         } catch (e: IOException) {
             Log.w(TAG, "rules refresh failed: ${e.message}")
         }
-        rulesState.value = rules.current().version
+        rulesInUse = store.current()
+        rulesState.value = rules().version
     }
 
     /** Hands the APK to the system installer, which asks the user to confirm (InstallReceiver opens the dialog). */
