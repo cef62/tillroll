@@ -26,7 +26,12 @@ dev() { adb shell "$@" | tr -d '\r'; }
 info() {
   local out
   out=$(dev dumpsys package "$pkg")
-  grep -m1 -E "^ *$1=" <<<"$out" | sed -E "s/^ *$1=//; s/ .*//" || true
+  # versionCode is followed by "minSdk=..." on the same line; firstInstallTime holds a date and a time.
+  if [ "$1" = versionCode ]; then
+    grep -m1 -E "^ *$1=" <<<"$out" | sed -E "s/^ *$1=//; s/ .*//" || true
+  else
+    grep -m1 -E "^ *$1=" <<<"$out" | sed -E "s/^ *$1=//" || true
+  fi
 }
 
 # The fake release server: the same paths as https://github.com/cef62/tillroll/releases/.
@@ -125,8 +130,10 @@ open_settings() {
 # Rules: the repository's file as version 2 (the app also runs the Wallet parser on it), signed; the tampered copy
 # has a Wallet package changed after signing.
 rules="$srv/download/rules/rules.json"
+bundled=$(jq -e '.version' "$here/../rules/rules.json") || fail "rules/rules.json has no version"
+served=$((bundled + 1))
 signed_rules() {
-  jq -c '.version = 2' "$here/../rules/rules.json" >"$rules"
+  jq -c ".version = $served" "$here/../rules/rules.json" >"$rules"
   "$here/sign-rules.sh" "$p12" "$rules" >/dev/null
 }
 signed_rules
@@ -149,7 +156,7 @@ echo "1. Tampered rules and an APK with the wrong hash are refused"
 open_settings
 tap "App updates"
 wait_for "Version $version is ready" >/dev/null
-dump | find_node "Version 1" exact >/dev/null || fail "tampered rules file was accepted"
+dump | find_node "Version $bundled" exact >/dev/null || fail "tampered rules file was accepted"
 tap "App updates"
 wait_for "failed its security check" >/dev/null 60
 [ "$(info versionCode)" = "$from" ] || fail "an APK with the wrong hash was installed"
@@ -159,7 +166,7 @@ signed_rules
 update_file "$(sha256sum "$new" | cut -d' ' -f1)"
 tap "App updates"
 wait_for "Version $version is ready" >/dev/null
-wait_for "Version 2" exact >/dev/null
+wait_for "Version $served" exact >/dev/null
 tap "App updates"
 # First update: Android asks the user to allow installs from Tillroll ("Install unknown apps"), then to confirm.
 # The confirm button is "Update" on recent Android and "Install" on older releases.
@@ -192,5 +199,5 @@ echo "3. The new version starts and keeps the signed rules"
 sleep 5 # let the package manager finish the update (dexopt, broadcasts) before launching
 open_settings
 wait_for "Version $version. Tap to check" >/dev/null
-wait_for "Version 2" exact >/dev/null
+wait_for "Version $served" exact >/dev/null
 echo "SELF-UPDATE OK: versionCode $from -> $to through the app, data kept, bad APK and tampered rules refused"

@@ -86,22 +86,23 @@ class AppUpdater private constructor(
         val update = found ?: return check()
         if (busy()) return
         state.value = UpdateState.Downloading(update.version)
+        val downloading = state.value
         scope.launch {
-            state.value =
+            try {
+                cache.mkdirs()
+                val apk = File(cache, "tillroll-${update.versionCode}.apk")
+                downloadVerified(update.url, apk, update.size, update.sha256)
                 try {
-                    cache.mkdirs()
-                    val apk = File(cache, "tillroll-${update.versionCode}.apk")
-                    downloadVerified(update.url, apk, update.size, update.sha256)
-                    try {
-                        checkApk(context, apk, update.versionCode)
-                        commit(apk)
-                    } finally {
-                        apk.delete()
-                    }
-                    UpdateState.Installing
-                } catch (e: Exception) {
-                    failure(e)
+                    checkApk(context, apk, update.versionCode)
+                    commit(apk)
+                } finally {
+                    apk.delete()
                 }
+                // Only from Downloading: a fast installer result (InstallReceiver) may already have set the state.
+                state.compareAndSet(downloading, UpdateState.Installing)
+            } catch (e: Exception) {
+                state.value = failure(e)
+            }
         }
     }
 
@@ -126,19 +127,26 @@ class AppUpdater private constructor(
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
         params.setSize(apk.length())
+        // Sessions left by an earlier try (dialog dismissed, process died): only one update is staged at a time.
+        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
-            apk.inputStream().use { input ->
-                session.openWrite("base.apk", 0, apk.length()).use { out ->
-                    input.copyTo(out)
-                    session.fsync(out)
+            try {
+                apk.inputStream().use { input ->
+                    session.openWrite("base.apk", 0, apk.length()).use { out ->
+                        input.copyTo(out)
+                        session.fsync(out)
+                    }
                 }
+                val intent = Intent(context, InstallReceiver::class.java).setPackage(context.packageName)
+                // Mutable: the installer adds the status extras.
+                val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+                val pending = PendingIntent.getBroadcast(context, id, intent, flags)
+                session.commit(pending.intentSender)
+            } catch (e: Exception) {
+                session.abandon()
+                throw e
             }
-            val intent = Intent(context, InstallReceiver::class.java).setPackage(context.packageName)
-            // Mutable: the installer adds the status extras.
-            val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-            val pending = PendingIntent.getBroadcast(context, id, intent, flags)
-            session.commit(pending.intentSender)
         }
     }
 

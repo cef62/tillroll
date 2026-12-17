@@ -102,7 +102,8 @@ class RulesTest {
         assertNull(Rules.parse("""{"format":1}""".encodeToByteArray()))
         assertNull(Rules.parse("""{"format":1,"version":0}""".encodeToByteArray()))
         assertNull(Rules.parse("""{"format":"1","version":"x"}""".encodeToByteArray()))
-        assertEquals(1, Rules.parse(File("../rules/rules.json").readBytes())?.version)
+        // The repo file: any positive version (rules.yml bumps it on each publish).
+        assertTrue((Rules.parse(File("../rules/rules.json").readBytes())?.version ?: 0) >= 1)
     }
 
     /** scripts/sign-rules.sh output (openssl, throwaway key) verifies in Java, and only unchanged. */
