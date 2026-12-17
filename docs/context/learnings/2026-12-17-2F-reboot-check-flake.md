@@ -9,9 +9,11 @@
   10 s later (`WRITE_SETTINGS_DELAY`). The script rebooted under 4 s after the launch with `adb reboot`, which sets
   `sys.powerctl` directly and skips the framework shutdown that flushes pending writes (`PackageManagerService.shutdown`).
   Whether the write landed first was luck.
+- Real phones: a clean reboot (power menu) flushes the write. Only an unclean restart (forced restart, crash, battery
+  pull) within those 10 s loses it, and the next app launch repairs it. No app change needed.
 - Rule from now on:
   - A device check that reboots waits past the package manager's 10 s write delay after any install, launch or
     component change, and reboots through the framework (`svc power reboot`), as a user's power menu does.
-  - Print the state the test depends on (`stopped=`, enabled components) before the event, so a failure shows it.
+  - Print the state the test depends on (`stopped=`, enabled components) before and after the event, so a failure shows it.
   - A check that passed once on a branch is not proven stable: an event-timing check needs a few runs.
 - Estimate vs actual: about 45 minutes from report to fix PR.

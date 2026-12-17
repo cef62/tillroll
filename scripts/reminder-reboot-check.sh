@@ -59,6 +59,9 @@ for _ in $(seq 1 120); do
   sleep 5
 done
 echo "no reminder within 10 minutes of boot"
+# State after the boot: stopped=true or a missing RescheduleReceiver means the pre-reboot write was lost.
+after=$(adb shell dumpsys package "$pkg" || true)
+grep -E "stopped=|enabledComponents" -A1 <<<"$after" || true
 jobs=$(adb shell dumpsys jobscheduler || true)
 grep -F -A20 "$pkg" <<<"$jobs" || true
 log=$(adb logcat -d || true)

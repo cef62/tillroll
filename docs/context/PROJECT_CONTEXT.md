@@ -116,6 +116,9 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   still fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` over a copy with another key (older builds, fork PRs): then
   uninstall first (app data is lost).
 - The spike 1A logger is installed as `app.tillroll` with a one-off key: pull its log before installing a release.
+- Package state (stopped flag, enabled components) reaches disk only 10 s after it changes, and `adb reboot` skips
+  the flush. A device check that reboots waits 15 s first and uses `adb shell svc power reboot`
+  (learning 2026-12-17-2F-reboot-check-flake).
 - App data is credential-encrypted: after a reboot the app can read its database only once the phone is unlocked.
 - Notification access works for an `adb`-installed app under Advanced Protection with no restricted-settings step
   (ADR 0030). Sideloaded installs on other phones may need App info → ⋮ → Allow restricted settings first; the
