@@ -10,6 +10,7 @@ import app.tillroll.shared.ui.navigation.rememberNavigator
 import app.tillroll.shared.ui.screens.CaptureUi
 import app.tillroll.shared.ui.screens.LockScreen
 import app.tillroll.shared.ui.theme.TillrollTheme
+import app.tillroll.shared.update.AppUpdates
 
 /**
  * Root of the UI, shared by every platform. While [appLock] is locked only the lock screen is composed: nothing of
@@ -22,6 +23,7 @@ import app.tillroll.shared.ui.theme.TillrollTheme
 fun App(
     appLock: AppLock = FixedAppLock(),
     capture: CaptureUi = CaptureUi(),
+    updates: AppUpdates = AppUpdates.Fixed(appVersion = "0.0.1"),
     scan: (@Composable (onClose: () -> Unit) -> Unit)? = null,
 ) {
     TillrollTheme {
@@ -29,8 +31,8 @@ fun App(
         val state by appLock.state.collectAsState()
         when {
             state.locked -> LockScreen(appLock)
-            scan != null -> TillrollApp(navigator, appLock, capture, scan)
-            else -> TillrollApp(navigator, appLock, capture)
+            scan != null -> TillrollApp(navigator, appLock, capture, updates, scan)
+            else -> TillrollApp(navigator, appLock, capture, updates)
         }
     }
 }

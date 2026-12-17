@@ -11,7 +11,7 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 ## Status
 
 Phase 2 contracts: steps 2.0a (domain and data contract), 2.0b (app shell) and 3A (release pipeline, ADR 0070) are
-merged. Feature lanes 2A-2F and 3B run in parallel; 2D adds the app lock; 2A (Google Pay capture, ADR 0080) is built,
+merged. Feature lanes 2A-2F run in parallel; 3B adds the self-updater and signed parsing rules (ADR 0140, 0141); 2D adds the app lock; 2A (Google Pay capture, ADR 0080) is built,
 its 7-day phone trial waits for the 1A log pull; 2B (scan and confirm, ADR 0090) adds the `:scan` module. Spikes 1B
 and 1C are done; 1A (Google Pay) is still
 logging payments. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
@@ -30,7 +30,8 @@ so the repository stays self-contained.
 | `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
 | `:security` | The app lock (ADR 0110) behind `:shared` `ui/lock/AppLock`: `LockController` (password check, back-off, auto-lock, fingerprint fallback, host-tested with fakes), `PasswordHash` (PBKDF2) and `AndroidAppLock` (SharedPreferences, Keystore key, framework `BiometricPrompt`) |
 | `:reminders` | Return and warranty reminders (ADR 0130): `commonMain` holds the logic (`checkReminders`, `nextCheck`) with fake-clock tests; `androidMain` the daily WorkManager check (`Reminders`, `ReminderWorker`) and its notifications. Device tests and the reboot check run in the `reminders-device` workflow |
-| `:androidApp` | Android shell: `MainActivity`, manifest, `AppData` (the one store per process, shared by UI and listener), `ScanEntry` (fills the scan slot), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test. `src/debug` holds the spike 1B scan screen and the reminder reboot-check receiver (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
+| `:updater` | Self-updater (ADR 0140): `update.json` parsing, verified download, APK checks, `PackageInstaller`; signed parsing rules (`Rules`, `RulesStore`, ADR 0141). Host tests in `androidHostTest`. The UI talks to it through `AppUpdates` in `:shared` `update/` |
+| `:androidApp` | Android shell: `MainActivity`, manifest, `AppData` (the one store per process, shared by UI and listener), `Updates` (the one self-updater, shared the same way), `ScanEntry` (fills the scan slot), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test. `src/debug` holds the spike 1B scan screen and the reminder reboot-check receiver (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
 
@@ -45,6 +46,8 @@ so the repository stays self-contained.
 | Install on a phone (USB debugging on) | `./gradlew :androidApp:installDebug` |
 | Install the latest green CI APK (no local build; needs `gh` and `adb`) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
 | Check and pin the receipt set (0C) | `scripts/check-receipts.py <folder> [--write]`, see `test-fixtures/README.md` |
+| Publish new parsing rules (owner; bump `version` in `rules/rules.json` and merge first) | tag `main` with `rules-vN` (N = that version) and push the tag (ADR 0141) |
+| Sign a rules file by hand (`$KEYPASS` = keystore password) | `scripts/sign-rules.sh <release.p12> <rules.json>` |
 | Docs and retro shape | `scripts/check-docs.sh` |
 | UI tests only (screenshots verified) | `./gradlew :androidApp:testDebugUnitTest -Proborazzi.test.verify=true` |
 | Accept new or changed screenshots from the failed CI run of HEAD (needs only `gh`) | `scripts/accept-screenshots.sh`, then review `git diff` and commit |
@@ -66,6 +69,11 @@ the spike 1B result; it prints counts only and uploads nothing (ADR 0091).
 `.github/workflows/release.yml` on a `vX.Y.Z` tag builds the signed R8 APK, checks on an emulator that it updates the
 previous release with data kept (`scripts/upgrade-check.sh`) and publishes a GitHub Release; on PRs it runs the same
 checks with a throwaway key.
+A release also publishes `update.json`, the self-updater's version file (ADR 0140).
+`.github/workflows/self-update.yml` builds two release versions against a local server and checks on an emulator
+that the app updates itself through the system installer and refuses a bad APK and tampered rules
+(`scripts/self-update-check.sh`). `.github/workflows/rules.yml` on a `rules-vN` tag signs `rules/rules.json` with the
+release key and publishes it on the pre-release `rules` (ADR 0141).
 `.github/workflows/data-device.yml` runs the `:data` device tests on an emulator when `data/` or the domain changes;
 `.github/workflows/capture-device.yml` runs the capture device test when capture, rules, data or the app change.
 `.github/workflows/reminders-device.yml` runs the `:reminders` device tests and the reboot check on an emulator.
@@ -77,6 +85,9 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
 - Versions only in `gradle/libs.versions.toml`. GitHub Actions pinned by commit SHA with the version in a comment.
 - Package root `app.tillroll`. Application id `app.tillroll`; debug builds `app.tillroll.debug` (ADR 0071). minSdk 26,
   compileSdk 37.1, targetSdk 36. Version from the release tag (`-Ptillroll.version`), default `0.0.1`.
+- Network only for the self-updater, only when the user taps "App updates" (ADR 0140). Read the parsing rules
+  through `Updates.get(context).rules()`, never the asset directly: it is the bundled file or a newer signed copy that
+  the Wallet parser accepts (ADR 0141).
 - Signing keys only in GitHub secrets and the owner's backup, never in the repository (ADR 0070).
 - Budgets count every expense dated in the month (drafts too, refunds subtract) in the limit's currency; alerts at
   80 % and 100 % in integer arithmetic. Category suggestions come from stored expenses, never a rules table (ADR 0100).
@@ -95,7 +106,8 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   Don't use Room's `@Upsert` or `REPLACE` on tables with a second unique index or cascading children (ADR 0052).
 - App lock (ADR 0110): a UI lock; the data key never depends on the password, so background writers keep working.
   `App(appLock)` shows only the lock screen while locked; `MainActivity` calls `onStart`/`onStop` for the 30 s
-  auto-lock. Password fields use `remember`, never `rememberSaveable` (it would put the password in the Bundle).
+  auto-lock. Call `AndroidAppLock.allowExternalActivity()` right before launching an activity that returns a result
+  (the document scanner): that one stay away may last 10 minutes. Password fields use `remember`, never `rememberSaveable` (it would put the password in the Bundle).
 - UI (ADR 0060): fixed Material 3 colours from one seed, light and dark, no dynamic colour. One back stack with
   Overview at the root; a new screen adds a `Route`, an `entry` in `TillrollApp` and a case in `ScreensTest`.
   Screens take callbacks, not the navigator. Strings live in `ui/Strings.kt`.
@@ -123,6 +135,8 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   `adb` instead (commands above). CI debug builds share one key (ADR 0071) and update in place. An install
   still fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` over a copy with another key (older builds, fork PRs): then
   uninstall first (app data is lost).
+- Advanced Protection also blocks the self-updater's install step (ADR 0140): on the owner's Pixel, install
+  updates over `adb`.
 - The spike 1A logger is installed as `app.tillroll` with a one-off key: pull its log before installing a release.
 - App data is credential-encrypted: after a reboot the app can read its database only once the phone is unlocked.
 - Notification access works for an `adb`-installed app under Advanced Protection with no restricted-settings step

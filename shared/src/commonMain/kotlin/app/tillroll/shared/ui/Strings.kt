@@ -1,5 +1,7 @@
 package app.tillroll.shared.ui
 
+import app.tillroll.shared.update.UpdateState
+
 // ponytail: English only, in one object so a move to Compose resources (when a second language comes) is mechanical.
 internal object Strings {
     const val OVERVIEW = "Overview"
@@ -22,6 +24,31 @@ internal object Strings {
     const val SETTINGS_CAPTURE = "Capture"
     const val GOOGLE_PAY_CAPTURE = "Google Pay payments"
     const val GOOGLE_PAY_CAPTURE_BODY = "Read payment notifications from Google Wallet"
+    const val SETTINGS_UPDATES = "Updates"
+    const val APP_UPDATES = "App updates"
+    const val PARSING_RULES = "Payment parsing rules"
+
+    fun updateStatus(
+        appVersion: String,
+        state: UpdateState,
+    ): String =
+        when (state) {
+            UpdateState.Idle -> "Version $appVersion. Tap to check for updates"
+            UpdateState.Checking -> "Checking for updates…"
+            UpdateState.UpToDate -> "Version $appVersion is the latest"
+            is UpdateState.Available -> "Version ${state.version} is ready. Tap to install"
+            is UpdateState.Downloading -> "Downloading version ${state.version}…"
+            UpdateState.Installing -> "Confirm the update in the system dialog"
+            is UpdateState.Failed ->
+                when (state.reason) {
+                    UpdateState.Reason.Network -> "Could not reach the update server. Tap to retry"
+                    UpdateState.Reason.Rejected -> "The update failed its security check and was deleted. Tap to retry"
+                    UpdateState.Reason.NotInstalled -> "The update was not installed. Tap to retry"
+                }
+        }
+
+    fun rulesStatus(version: Int) = "Version $version"
+
     const val CAPTURE_ON = "Capture is on"
     const val CAPTURE_OFF = "Capture is off"
     const val CAPTURE_WHAT =
@@ -56,6 +83,7 @@ internal object Strings {
     const val LOCKED_TITLE = "Tillroll is locked"
     const val PASSWORD = "Password"
     const val UNLOCK = "Unlock"
+    const val CHECKING_PASSWORD = "Checking password"
     const val USE_FINGERPRINT = "Use fingerprint"
     const val WRONG_PASSWORD = "Wrong password"
     const val BIOMETRIC_INVALIDATED =

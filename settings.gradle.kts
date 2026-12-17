@@ -16,4 +16,4 @@ dependencyResolutionManagement {
     }
 }
 
-include(":shared", ":data", ":security", ":spending", ":capture", ":reminders", ":scan", ":androidApp")
+include(":shared", ":data", ":security", ":spending", ":capture", ":reminders", ":updater", ":scan", ":androidApp")

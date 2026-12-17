@@ -30,6 +30,7 @@ import app.tillroll.shared.ui.screens.ExpensesScreen
 import app.tillroll.shared.ui.screens.OverviewScreen
 import app.tillroll.shared.ui.screens.ScanScreen
 import app.tillroll.shared.ui.screens.SettingsScreen
+import app.tillroll.shared.update.AppUpdates
 
 /**
  * The app shell: the navigation graph and, on top-level screens, the navigation bar. Each screen draws its own top
@@ -44,9 +45,12 @@ fun TillrollApp(
     navigator: Navigator,
     appLock: AppLock = FixedAppLock(),
     capture: CaptureUi = CaptureUi(),
+    updates: AppUpdates = AppUpdates.Fixed(appVersion = "0.0.1"),
     scan: @Composable (onClose: () -> Unit) -> Unit = { ScanScreen(it) },
 ) {
     val lockState by appLock.state.collectAsState()
+    val update by updates.state.collectAsState()
+    val rulesVersion by updates.rulesVersion.collectAsState()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -76,6 +80,11 @@ fun TillrollApp(
                             onGooglePayCapture = { navigator.open(Route.NotificationAccess) },
                             appLockOn = lockState.enabled,
                             onAppLock = { navigator.open(Route.AppLock) },
+                            appVersion = updates.appVersion,
+                            update = update,
+                            rulesVersion = rulesVersion,
+                            onCheckUpdate = updates::check,
+                            onInstallUpdate = updates::install,
                         )
                     }
                     // Back buttons pop only their own screen (see Navigator.backFrom).

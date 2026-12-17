@@ -17,6 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import app.tillroll.android.capture.NotificationAccess
 import app.tillroll.data.TillrollData
 import app.tillroll.reminders.Reminders
@@ -26,6 +29,8 @@ import app.tillroll.shared.domain.Expense
 import app.tillroll.shared.ui.screens.CaptureUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -42,6 +47,16 @@ class MainActivity : ComponentActivity() {
         // System bar icons follow the system dark setting, as the app theme does.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        val updates = Updates.get(this)
+        // The installer's confirmation dialog opens only while the app is in the foreground (ADR 0140).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                updates.pendingConfirm.filterNotNull().collect {
+                    updates.pendingConfirm.value = null
+                    startActivity(it)
+                }
+            }
+        }
         appLock.attach(this)
         setContent {
             val state by appLock.state.collectAsState()
@@ -71,6 +86,7 @@ class MainActivity : ComponentActivity() {
                     onGrant = { open(NotificationAccess.settingsIntent(this)) },
                     onAppInfo = { open(NotificationAccess.appInfoIntent(this)) },
                 ),
+                updates,
                 scan = { ScanEntry(it) },
             )
         }

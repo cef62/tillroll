@@ -1,0 +1,57 @@
+name: Rules
+
+# ADR 0141. On a tag rules-vN: signs rules/rules.json (whose "version" must be N) with the release key and uploads
+# it with its signature to the GitHub Release "rules", where installed apps fetch it. The owner pushes the tag, as
+# for app releases; a new rules file needs no new APK.
+on:
+  push:
+    tags: ["rules-v[0-9]+"]
+
+concurrency:
+  group: rules
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # gh release create/upload
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check version
+        run: |
+          want="${GITHUB_REF_NAME#rules-v}"
+          have=$(jq -er 'select(.format == 1) | .version' rules/rules.json) || { echo "::error::rules/rules.json is not format 1"; exit 1; }
+          [ "$have" = "$want" ] || { echo "::error::rules/rules.json has version $have, tag says $want"; exit 1; }
+          # Never publish over a newer file: apps that have it keep it, but new installs would get the older one.
+          # Only "no release yet" or "no file yet" skip the check; any other error (network, rate limit) stops.
+          if err=$(gh release download rules -R "$GITHUB_REPOSITORY" -p rules.json -D "$RUNNER_TEMP/published" 2>&1); then
+            published=$(jq -er .version "$RUNNER_TEMP/published/rules.json")
+            [ "$want" -gt "$published" ] || { echo "::error::the rules release already has version $published"; exit 1; }
+          elif ! grep -qiE 'release not found|no assets' <<<"$err"; then
+            echo "::error::cannot read the published rules: $err"
+            exit 1
+          fi
+
+      - name: Sign and publish
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYPASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYPASS" ] || { echo "::error::release key secrets are not set"; exit 1; }
+          base64 -d <<<"$KEYSTORE_BASE64" >"$RUNNER_TEMP/release.p12"
+          cp rules/rules.json "$RUNNER_TEMP/rules.json"
+          scripts/sign-rules.sh "$RUNNER_TEMP/release.p12" "$RUNNER_TEMP/rules.json"
+          rm "$RUNNER_TEMP/release.p12"
+          # One fixed pre-release, so the download URL never changes and "latest" stays the app release.
+          gh release view rules -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create rules -R "$GITHUB_REPOSITORY" --prerelease --title "Parsing rules" \
+              --notes "Signed parsing rules fetched by the app (ADR 0141). Replaced by each rules-vN tag."
+          gh release upload rules -R "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP/rules.json" "$RUNNER_TEMP/rules.json.sig"

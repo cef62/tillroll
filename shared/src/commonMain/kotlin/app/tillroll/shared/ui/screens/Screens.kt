@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,6 +18,7 @@ import app.tillroll.shared.ui.components.NavigationRow
 import app.tillroll.shared.ui.components.ScreenScaffold
 import app.tillroll.shared.ui.components.SectionHeader
 import app.tillroll.shared.ui.components.TillrollIcons
+import app.tillroll.shared.update.UpdateState
 
 // Empty screens: the feature lanes of Phase 2 fill them. Screens take callbacks, never the navigator, so each one
 // can be shown and tested alone.
@@ -78,6 +80,11 @@ fun BudgetsScreen() {
 fun SettingsScreen(
     appLockOn: Boolean = false,
     onAppLock: () -> Unit = {},
+    appVersion: String = "",
+    update: UpdateState = UpdateState.Idle,
+    rulesVersion: Int = 1,
+    onCheckUpdate: () -> Unit = {},
+    onInstallUpdate: () -> Unit = {},
     onGooglePayCapture: () -> Unit,
 ) {
     ScreenScaffold(Strings.SETTINGS) { padding ->
@@ -95,6 +102,18 @@ fun SettingsScreen(
                 if (appLockOn) Strings.APP_LOCK_ON else Strings.APP_LOCK_OFF,
                 TillrollIcons.Lock,
                 onClick = onAppLock,
+            )
+            // Network is used only when the user taps this row (ADR 0140).
+            SectionHeader(Strings.SETTINGS_UPDATES)
+            NavigationRow(
+                Strings.APP_UPDATES,
+                Strings.updateStatus(appVersion, update),
+                TillrollIcons.Update,
+                onClick = if (update is UpdateState.Available) onInstallUpdate else onCheckUpdate,
+            )
+            ListItem(
+                headlineContent = { Text(Strings.PARSING_RULES) },
+                supportingContent = { Text(Strings.rulesStatus(rulesVersion)) },
             )
         }
     }
