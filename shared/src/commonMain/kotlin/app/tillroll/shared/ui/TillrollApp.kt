@@ -9,28 +9,40 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import app.tillroll.shared.ui.components.TillrollIcons
+import app.tillroll.shared.ui.lock.AppLock
+import app.tillroll.shared.ui.lock.FixedAppLock
 import app.tillroll.shared.ui.navigation.Navigator
 import app.tillroll.shared.ui.navigation.Route
 import app.tillroll.shared.ui.navigation.Tab
+import app.tillroll.shared.ui.screens.AppLockScreen
 import app.tillroll.shared.ui.screens.BudgetsScreen
+import app.tillroll.shared.ui.screens.CaptureScreen
+import app.tillroll.shared.ui.screens.CaptureUi
 import app.tillroll.shared.ui.screens.EditExpenseScreen
 import app.tillroll.shared.ui.screens.ExpenseDetailScreen
 import app.tillroll.shared.ui.screens.ExpensesScreen
-import app.tillroll.shared.ui.screens.NotificationAccessScreen
 import app.tillroll.shared.ui.screens.OverviewScreen
 import app.tillroll.shared.ui.screens.ScanScreen
 import app.tillroll.shared.ui.screens.SettingsScreen
 
 /**
  * The app shell: the navigation graph and, on top-level screens, the navigation bar. Each screen draws its own top
- * app bar, so this outer scaffold takes no window insets of its own.
+ * app bar, so this outer scaffold takes no window insets of its own. [capture] is the platform's Google Pay capture
+ * state (ADR 0080).
  */
 @Composable
-fun TillrollApp(navigator: Navigator) {
+fun TillrollApp(
+    navigator: Navigator,
+    appLock: AppLock = FixedAppLock(),
+    capture: CaptureUi = CaptureUi(),
+) {
+    val lockState by appLock.state.collectAsState()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -58,6 +70,8 @@ fun TillrollApp(navigator: Navigator) {
                     entry<Route.Settings> {
                         SettingsScreen(
                             onGooglePayCapture = { navigator.open(Route.NotificationAccess) },
+                            appLockOn = lockState.enabled,
+                            onAppLock = { navigator.open(Route.AppLock) },
                         )
                     }
                     // Back buttons pop only their own screen (see Navigator.backFrom).
@@ -68,7 +82,13 @@ fun TillrollApp(navigator: Navigator) {
                         ) { navigator.backFrom(it) }
                     }
                     entry<Route.Scan> { ScanScreen { navigator.backFrom(it) } }
-                    entry<Route.NotificationAccess> { NotificationAccessScreen { navigator.backFrom(it) } }
+                    entry<Route.NotificationAccess> {
+                        CaptureScreen(
+                            capture,
+                            onDraft = { draft -> navigator.open(Route.ExpenseDetail(draft.id.value)) },
+                        ) { navigator.backFrom(it) }
+                    }
+                    entry<Route.AppLock> { AppLockScreen(appLock) { navigator.backFrom(it) } }
                 },
         )
     }

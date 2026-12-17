@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Fingerprint unlock (ADR 0110): BiometricManager.canAuthenticate throws SecurityException without it. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <!-- allowBackup off: data is local and private; backups go through the app's own export (ADR 0003).
          dataExtractionRules also stops device-to-device transfer on Android 12+ (ADR 0052). -->
     <application
@@ -17,6 +20,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Google Pay capture: reads Google Wallet payment notifications into drafts (ADR 0005, 0080). The
+             permission lets only the system bind it; the system binds it although it is not exported, as in 1A. -->
+        <service
+            android:name=".capture.WalletListenerService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>
