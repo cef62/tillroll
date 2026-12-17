@@ -57,12 +57,16 @@ class AppUpdater private constructor(
      * activity while the app is in the background (API 29+), so MainActivity starts it once resumed.
      */
     val pendingConfirm = MutableStateFlow<Intent?>(null)
+
+    /** The installer session of the current try; [InstallReceiver] ignores results of abandoned ones. */
+    @Volatile internal var session = -1
+        private set
     override val rulesVersion: StateFlow<Int> get() = rulesState
 
     init {
         // An APK left from an install that never finished; the next install downloads afresh.
         cache.deleteRecursively()
-        scope.launch { rulesState.value = rules().version }
+        scope.launch { publishRulesVersion() }
     }
 
     override fun check() {
@@ -118,8 +122,11 @@ class AppUpdater private constructor(
         }
         // Under the same lock as the first fill, so a slow first fill cannot overwrite the refreshed rules.
         synchronized(store) { rulesInUse = store.current() }
-        rulesState.value = rules().version
+        publishRulesVersion()
     }
+
+    // Under the store lock, so the first load cannot publish an older version after a refresh did.
+    private fun publishRulesVersion() = synchronized(store) { rulesState.value = rules().version }
 
     /** Hands the APK to the system installer, which asks the user to confirm (InstallReceiver opens the dialog). */
     private fun commit(apk: File) {
@@ -130,6 +137,7 @@ class AppUpdater private constructor(
         // Sessions left by an earlier try (dialog dismissed, process died): only one update is staged at a time.
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val id = installer.createSession(params)
+        session = id
         installer.openSession(id).use { session ->
             try {
                 apk.inputStream().use { input ->

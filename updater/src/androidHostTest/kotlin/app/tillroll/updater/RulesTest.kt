@@ -71,8 +71,16 @@ class RulesTest {
     fun fileChangedInStorageIsIgnored() {
         val v2 = rules(version = 2)
         store.install(v2, sign(v2))
-        File(dir, "rules.json").writeBytes(rules(version = 7, payload = "evil"))
+        File(dir, "v2/rules.json").writeBytes(rules(version = 2, payload = "evil"))
         assertEquals(1, store.current().version)
+    }
+
+    @Test
+    fun unreadableNewerCopyFallsBackToTheValidOne() {
+        val v2 = rules(version = 2)
+        store.install(v2, sign(v2))
+        File(dir, "v3/rules.json").mkdirs() // a folder where the file should be: reading it throws
+        assertEquals(2, store.current().version)
     }
 
     @Test

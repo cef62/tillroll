@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.io.IOException
 import java.security.PublicKey
 import java.security.Signature
 
@@ -64,9 +65,6 @@ class RulesStore(
     private val keys: List<PublicKey>,
     private val accepts: (String) -> Boolean = { true },
 ) {
-    private val data = File(dir, "rules.json")
-    private val sig = File(dir, "rules.json.sig")
-
     enum class Result { Installed, NotNewer, Rejected }
 
     fun current(): Rules.Loaded {
@@ -85,30 +83,43 @@ class RulesStore(
         if (!Rules.isSigned(bytes, signature, keys)) return Result.Rejected
         val candidate = Rules.parse(bytes)?.takeIf { accepts(it.text) } ?: return Result.Rejected
         if (candidate.version <= current().version) return Result.NotNewer
-        dir.mkdirs()
-        // Each file is replaced atomically by rename. A crash between the two renames leaves a pair whose
-        // signature fails, which current() ignores until the next refresh.
-        replace(sig, signature)
-        replace(data, bytes)
+        // Each version lives in its own folder, staged then renamed whole: data and signature always change
+        // together, and the previous pair stays usable until the new one is complete.
+        val target = File(dir, "v${candidate.version}")
+        val tmp = File(dir, "v${candidate.version}.tmp")
+        tmp.deleteRecursively()
+        tmp.mkdirs()
+        File(tmp, DATA).writeBytes(bytes)
+        File(tmp, SIG).writeBytes(signature)
+        target.deleteRecursively()
+        if (!tmp.renameTo(target)) {
+            tmp.deleteRecursively()
+            throw IOException("cannot install rules into $target")
+        }
+        versions().filter { it != target }.forEach { it.deleteRecursively() }
         return Result.Installed
     }
 
-    private fun downloaded(): Rules.Loaded? {
-        if (!data.isFile || !sig.isFile) return null
-        val bytes = data.readBytes()
-        if (!Rules.isSigned(bytes, sig.readBytes(), keys)) return null
-        return Rules.parse(bytes)?.takeIf { accepts(it.text) }
-    }
-
-    private fun replace(
-        target: File,
-        bytes: ByteArray,
-    ) {
-        val tmp = File(dir, "${target.name}.tmp")
-        tmp.writeBytes(bytes)
-        if (!tmp.renameTo(target)) {
-            tmp.delete()
-            throw java.io.IOException("cannot replace $target")
+    /** The newest stored version whose signature and parsers' check pass; an unreadable copy is skipped. */
+    private fun downloaded(): Rules.Loaded? =
+        versions().firstNotNullOfOrNull { folder ->
+            try {
+                val bytes = File(folder, DATA).readBytes()
+                if (!Rules.isSigned(bytes, File(folder, SIG).readBytes(), keys)) return@firstNotNullOfOrNull null
+                Rules.parse(bytes)?.takeIf { accepts(it.text) }
+            } catch (e: IOException) {
+                null
+            }
         }
+
+    private fun versions(): List<File> =
+        dir
+            .listFiles { f -> f.isDirectory && f.name.matches(Regex("v\\d+")) }
+            .orEmpty()
+            .sortedByDescending { it.name.drop(1).toLongOrNull() ?: 0 }
+
+    private companion object {
+        const val DATA = "rules.json"
+        const val SIG = "rules.json.sig"
     }
 }

@@ -51,5 +51,7 @@
   result could be overwritten by `Installing`, a failed staging left the session open, and process death orphaned it.
   Rule: set a state only by compare-and-set when a callback can race it; abandon a session on any failure and abandon
   own stale sessions before staging a new one. Test scripts also must not hardcode data versions (read them from the file).
+  Copilot's second pass: two files renamed one by one are not one atomic update (now one folder per version), and
+  installer results must be matched to the session id once old sessions get abandoned.
 - Estimate vs actual: planned about 1 day; about 4.5 hours of agent time to a reviewed PR, half of it on emulator CI
   rounds of 8 to 20 minutes.

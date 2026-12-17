@@ -12,14 +12,17 @@ class InstallReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
+        val updater = AppUpdater.current() ?: return
+        // A late result from a session abandoned by a retry must not touch the current try.
+        if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != updater.session) return
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             // The system's confirmation dialog: MainActivity starts it when it is in the foreground.
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
-                AppUpdater.current()?.pendingConfirm?.value = confirmIntent(intent)
+                updater.pendingConfirm.value = confirmIntent(intent)
             // The new version replaces this process; nothing to do.
             PackageInstaller.STATUS_SUCCESS -> Unit
             else ->
-                AppUpdater.current()?.installFailed(
+                updater.installFailed(
                     "$status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}",
                 )
         }
