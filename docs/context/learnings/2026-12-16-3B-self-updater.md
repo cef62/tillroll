@@ -53,5 +53,7 @@
   own stale sessions before staging a new one. Test scripts also must not hardcode data versions (read them from the file).
   Copilot's second pass: two files renamed one by one are not one atomic update (now one folder per version), and
   installer results must be matched to the session id once old sessions get abandoned.
+  On API 35 a lost Back on the "Install unknown apps" page left the device check stuck there for 3 minutes. Rule: drive
+  system UI with a loop that acts on the current screen each pass (toggle, Back, retry), never a fixed sequence.
 - Estimate vs actual: planned about 1 day; about 4.5 hours of agent time to a reviewed PR, half of it on emulator CI
   rounds of 8 to 20 minutes.
