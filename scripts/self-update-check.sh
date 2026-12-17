@@ -182,13 +182,16 @@ for _ in $(seq 1 60); do
   # Each pass acts on what is on screen now, so a lost tap or Back is simply repeated on the next pass.
   if xy=$(find_node "Allow from this source" exact <<<"$screen"); then
     # The settings page: switch the permission on, then go back to the installer.
+    echo "  settings page" >&2
     # shellcheck disable=SC2086 # "x y"
-    [[ $screen == *'checked="true"'* ]] || adb shell input tap $xy
+    [[ $screen == *'checkable="true" checked="true"'* ]] || adb shell input tap $xy
     sleep 1
     adb shell input keyevent KEYCODE_BACK
   elif find_node "install unknown apps" <<<"$screen" >/dev/null; then
+    echo "  unknown-sources dialog" >&2
     tap Settings exact
   elif find_node "was not installed. Tap to retry" <<<"$screen" >/dev/null; then
+    echo "  install aborted, retrying" >&2
     # API 35 can abort the session when the permission lands late ("User rejected permissions"): retry it,
     # as a user would. The retry abandons the old session.
     tap "App updates"
