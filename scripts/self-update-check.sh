@@ -190,6 +190,8 @@ for _ in $(seq 1 60); do
     # API 35 can abort the session when the permission lands late ("User rejected permissions"): retry it,
     # as a user would. The retry abandons the old session.
     tap "App updates"
+  elif find_node "Version $version is ready" <<<"$screen" >/dev/null; then
+    tap "App updates" # the retry above only checked again; this tap starts the new install
   fi
   sleep 1
 done

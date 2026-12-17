@@ -71,6 +71,7 @@ class AppUpdater private constructor(
 
     override fun check() {
         if (busy()) return
+        forgetSession()
         state.value = UpdateState.Checking
         scope.launch {
             refreshRules()
@@ -89,6 +90,7 @@ class AppUpdater private constructor(
     override fun install() {
         val update = found ?: return check()
         if (busy()) return
+        forgetSession()
         state.value = UpdateState.Downloading(update.version)
         val downloading = state.value
         scope.launch {
@@ -162,6 +164,12 @@ class AppUpdater private constructor(
         Log.w(TAG, "install failed: $message")
         pendingConfirm.value = null
         state.value = UpdateState.Failed(UpdateState.Reason.NotInstalled)
+    }
+
+    // Before a new try: late results of the previous session must not reach it.
+    private fun forgetSession() {
+        session = -1
+        pendingConfirm.value = null
     }
 
     // Installing is not busy: a dismissed installer dialog may send no result, and the user must be able to retry.
