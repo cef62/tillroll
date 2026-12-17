@@ -272,22 +272,31 @@ class Backup(
                             placed += a
                         } else if (a.id in mineIds) {
                             // Null: deleted since list(); leave it out of this export.
-                            folder.write(path, attachments.read(a.id) ?: continue)
-                            written++
-                            placed += a
+                            val bytes = attachments.read(a.id) ?: continue
+                            // A short read must not stand in for the attachment: other copies would be deleted.
+                            if (bytes.size.toLong() == a.sizeBytes) {
+                                folder.write(path, bytes)
+                                written++
+                                placed += a
+                            }
                         } else {
                             // Carried and not at its path with its size (the expense moved month, the file arrived
                             // late in another month folder, an earlier copy was cut short): copy it from a file of
                             // the right size anywhere in the folder. None: the entry stays, nothing is copied, and no
                             // file named like it is deleted, since any of them may be the one still syncing.
                             val name = "/${e.id}.${a.id}.${a.extension}"
-                            val from =
+                            // Size null: the provider does not report it, so the read is checked instead.
+                            val bytes =
                                 existing.entries
-                                    .filter { (p, size) -> size == a.sizeBytes && p.endsWith(name) }
-                                    .firstOrNull { ATTACHMENT_FILE.matches(it.key) }
-                                    ?.key
-                            val bytes = from?.let(folder::read)
-                            if (bytes != null && bytes.size.toLong() == a.sizeBytes) {
+                                    .filter { (p, size) -> (size == null || size == a.sizeBytes) && p.endsWith(name) }
+                                    .filter { ATTACHMENT_FILE.matches(it.key) }
+                                    .firstNotNullOfOrNull {
+                                        folder.read(it.key)?.takeIf { b ->
+                                            b.size.toLong() ==
+                                                a.sizeBytes
+                                        }
+                                    }
+                            if (bytes != null) {
                                 folder.write(path, bytes)
                                 placed += a
                             }

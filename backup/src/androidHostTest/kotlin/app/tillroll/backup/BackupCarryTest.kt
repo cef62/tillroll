@@ -84,7 +84,7 @@ class BackupCarryTest {
     @Test fun aTruncatedCopyAtTheNewPathIsRepairedFromTheGoodOne(): Unit =
         runBlocking {
             val (folder, photo) = setup()
-            // An earlier export was cut short mid-copy: truncated file at the new path, old copy intact, old JSON intact.
+            // An earlier export was cut short mid-copy: truncated file at the new path, old copy and JSON intact.
             folder.files["2026/11/e1.a2.jpg"] = photo.copyOf(40)
             phone().backup.export(folder)
             val good = folder.files.values.any { it.contentEquals(photo) }
@@ -157,5 +157,69 @@ class BackupCarryTest {
             println("two: ${folder.files.keys}")
             assertTrue(folder.files["2026/11/e1.a1.jpg"]!!.contentEquals(p1))
             assertTrue("2026/11/e2.json" in folder.files && "a2" in folder.text("2026/11/e2.json"))
+        }
+
+    // Review round 6 (PR 24).
+    private fun seeded(photo: ByteArray): MapFolder =
+        runBlocking {
+            val folder = MapFolder()
+            val other = FakeStore()
+            other.expenseRepo.upsert(ex("e1", LocalDate(2026, 10, 5)))
+            other.attachmentRepo.add(at("e1", "a2", photo), photo)
+            other.backup.export(folder)
+            folder
+        }
+
+    @Test fun withNoSizesFromTheProviderACarriedPhotoStillMoves(): Unit =
+        runBlocking {
+            val photo = ByteArray(100) { it.toByte() }
+            val folder = seeded(photo)
+            val nul =
+                object : BackupFolder by folder {
+                    override fun list() = folder.list().mapValues { null as Long? }
+                }
+            val p = FakeStore()
+            p.expenseRepo.upsert(ex("e1", LocalDate(2026, 11, 5), t0r + 1.hours))
+            p.backup.export(nul)
+            p.backup.export(nul)
+            val fresh = FakeStore()
+            fresh.backup.import(nul)
+            assertTrue(fresh.attachments.isNotEmpty(), "photo unreachable by import: files=${folder.files.keys}")
+        }
+
+    @Test fun aShortStoreReadDoesNotReplaceTheGoodCopy(): Unit =
+        runBlocking {
+            val photo = ByteArray(100) { it.toByte() }
+            val folder = seeded(photo)
+            val p = FakeStore()
+            p.expenseRepo.upsert(ex("e1", LocalDate(2026, 11, 5), t0r + 1.hours))
+            p.attachmentRepo.add(at("e1", "a2", photo), photo)
+            // Store file damaged (cut short) while its row keeps the size.
+            val (meta, _) = p.attachments.getValue(AttachmentId("a2"))
+            p.attachments[AttachmentId("a2")] = meta to photo.copyOf(40)
+            p.backup.export(folder)
+            assertTrue(folder.files.values.any { it.contentEquals(photo) }, "only good copy deleted")
+        }
+
+    @Test fun aCopyThatReadsShortIsSkippedForAGoodOne(): Unit =
+        runBlocking {
+            val photo = ByteArray(100) { it.toByte() }
+            val folder = seeded(photo)
+            folder.files["2026/09/e1.a2.jpg"] = photo.copyOf()
+            val f =
+                object : BackupFolder by folder {
+                    override fun read(path: String) =
+                        if (path ==
+                            "2026/09/e1.a2.jpg"
+                        ) {
+                            photo.copyOf(30)
+                        } else {
+                            folder.read(path)
+                        }
+                }
+            val p = FakeStore()
+            p.expenseRepo.upsert(ex("e1", LocalDate(2026, 12, 5), t0r + 1.hours))
+            p.backup.export(f)
+            assertTrue(folder.files["2026/12/e1.a2.jpg"]!!.contentEquals(photo))
         }
 }

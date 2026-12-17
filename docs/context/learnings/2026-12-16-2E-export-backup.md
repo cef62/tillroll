@@ -39,6 +39,9 @@
 - The owner asked for a scoped fifth round on the round 4 fix; it failed on 3 Major: a truncated or still-syncing
   file counted as the attachment, so the good copy was deleted. Fixed: a file counts only with the listed size.
   Rule: "the file exists" is never proof; check the size (or hash) the record promises before deleting the other copy.
+- Round 6 (scoped, on the owner's word) failed on 2 Major: the size rule rejected every copy when the provider
+  reports no size (SAF may not), orphaning a moved photo; and a short read from the store still counted as placed.
+  Both now check the bytes actually read. Rule: a size the provider may omit is a hint; the bytes read are the proof.
 - Estimate vs actual: estimated half a day; about 4 hours of agent time over four review rounds, five CI rounds (one ktlint
   difference between the CLI and the Gradle plugin). The emulator run measured export 10.1 s and erase + restore
   6.1 s for 500 receipts (~107 MB).
