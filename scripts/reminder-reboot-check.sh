@@ -21,16 +21,22 @@ grep -qF "$pkg/androidx.work" <<<"$jobs" || { echo "no job for $pkg before the r
 
 # WorkManager reschedules after a reboot through its RescheduleReceiver, enabled while work is unfinished.
 info=$(adb shell dumpsys package "$pkg")
-grep -A4 -E "enabledComponents|disabledComponents" <<<"$info" || true
+grep -E "stopped=|enabledComponents" -A1 <<<"$info" || true
 
 # A rarely used app can land in a restricted standby bucket, where jobs wait for hours.
 adb shell am set-standby-bucket "$pkg" active
 
+# A fresh install starts in the stopped state, and a stopped app gets no BOOT_COMPLETED, so WorkManager never
+# reschedules. The launch above clears it, but the package manager writes that (and the enabled RescheduleReceiver)
+# to disk only 10 s later (WRITE_SETTINGS_DELAY). `adb reboot` skips the framework shutdown that would flush it, so
+# the app booted stopped again in some runs. Wait past the write, and reboot the way the power menu does.
+sleep 15
+
 # boot_id changes on every boot: wait for a new one, then for boot_completed (it still reads 1 from the old boot
-# right after `adb reboot` returns).
+# right after the reboot command returns).
 before=$(adb shell cat /proc/sys/kernel/random/boot_id | tr -d '\r')
 echo "rebooting"
-adb reboot
+adb shell svc power reboot || true
 booted=
 for _ in $(seq 1 120); do
   sleep 2
