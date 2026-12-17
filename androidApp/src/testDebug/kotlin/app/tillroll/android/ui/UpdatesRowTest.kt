@@ -43,7 +43,9 @@ class UpdatesRowTest {
     @Test
     fun tapChecksThenInstalls() {
         val updates = Recording()
-        compose.setContent { TillrollTheme { TillrollApp(Navigator(listOf(Route.Overview, Route.Settings)), updates) } }
+        compose.setContent {
+            TillrollTheme { TillrollApp(Navigator(listOf(Route.Overview, Route.Settings)), updates = updates) }
+        }
 
         compose.onNodeWithText("Version 3").assertExists()
         compose.onNodeWithText("Version 0.2.0. Tap to check for updates").performClick()
