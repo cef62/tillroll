@@ -22,17 +22,19 @@ import app.tillroll.shared.ui.navigation.Route
 import app.tillroll.shared.ui.navigation.Tab
 import app.tillroll.shared.ui.screens.AppLockScreen
 import app.tillroll.shared.ui.screens.BudgetsScreen
+import app.tillroll.shared.ui.screens.CaptureScreen
+import app.tillroll.shared.ui.screens.CaptureUi
 import app.tillroll.shared.ui.screens.EditExpenseScreen
 import app.tillroll.shared.ui.screens.ExpenseDetailScreen
 import app.tillroll.shared.ui.screens.ExpensesScreen
-import app.tillroll.shared.ui.screens.NotificationAccessScreen
 import app.tillroll.shared.ui.screens.OverviewScreen
 import app.tillroll.shared.ui.screens.ScanScreen
 import app.tillroll.shared.ui.screens.SettingsScreen
 
 /**
  * The app shell: the navigation graph and, on top-level screens, the navigation bar. Each screen draws its own top
- * app bar, so this outer scaffold takes no window insets of its own.
+ * app bar, so this outer scaffold takes no window insets of its own. [capture] is the platform's Google Pay capture
+ * state (ADR 0080).
  *
  * [scan] draws the scan flow; its feature module lives above :shared, so the Android app passes it in (step 2B).
  * The default is the empty placeholder.
@@ -41,6 +43,7 @@ import app.tillroll.shared.ui.screens.SettingsScreen
 fun TillrollApp(
     navigator: Navigator,
     appLock: AppLock = FixedAppLock(),
+    capture: CaptureUi = CaptureUi(),
     scan: @Composable (onClose: () -> Unit) -> Unit = { ScanScreen(it) },
 ) {
     val lockState by appLock.state.collectAsState()
@@ -83,7 +86,12 @@ fun TillrollApp(
                         ) { navigator.backFrom(it) }
                     }
                     entry<Route.Scan> { route -> scan { navigator.backFrom(route) } }
-                    entry<Route.NotificationAccess> { NotificationAccessScreen { navigator.backFrom(it) } }
+                    entry<Route.NotificationAccess> {
+                        CaptureScreen(
+                            capture,
+                            onDraft = { draft -> navigator.open(Route.ExpenseDetail(draft.id.value)) },
+                        ) { navigator.backFrom(it) }
+                    }
                     entry<Route.AppLock> { AppLockScreen(appLock) { navigator.backFrom(it) } }
                 },
         )

@@ -11,8 +11,9 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 ## Status
 
 Phase 2 contracts: steps 2.0a (domain and data contract), 2.0b (app shell) and 3A (release pipeline, ADR 0070) are
-merged. Feature lanes 2A-2F and 3B run in parallel; 2D adds the app lock; 2B (scan and confirm, ADR 0090)
-adds the `:scan` module. Spikes 1B and 1C are done; 1A (Google Pay) is still
+merged. Feature lanes 2A-2F and 3B run in parallel; 2D adds the app lock; 2A (Google Pay capture, ADR 0080) is built,
+its 7-day phone trial waits for the 1A log pull; 2B (scan and confirm, ADR 0090) adds the `:scan` module. Spikes 1B
+and 1C are done; 1A (Google Pay) is still
 logging payments. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
 kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
 so the repository stays self-contained.
@@ -23,11 +24,13 @@ so the repository stays self-contained.
 |---|---|
 | `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests; JVM-only tests (file access) go in `androidHostTest`. `ui/` holds the app shell (ADR 0060): `theme/`, `navigation/` (`Route`, `Navigator`), `components/`, `screens/` and `TillrollApp` |
 | `:shared` `domain/` | The domain contract (ADR 0050): `Money`, `Occurrence`, `Expense`, `Category`, `Account`, `Attachment`, `Budget`, the frozen repository interfaces, and the export layout types (ADR 0051) |
+| `:capture` | Google Pay capture logic (ADR 0080), common code only: `WalletRules` (the `wallet` part of `rules/rules.json`), `WalletParser`, `WalletCapture` (notification → draft expense, deduplicated by `sourceRef`). Host tests run every 1A fixture against the bundled rules file |
 | `:spending` | Step 2C (ADR 0100, 0101): `CategoryLearner` (category from the latest confirmed choice per shop), budget logic (`budgetStatuses`, levels at 80 % and 100 %, `raisedAlerts`, `limitSave`), `MonthSummary`, money and month display, the stateless `MonthScreen` and `LimitsScreen`, and `OverviewRoute` / `LimitsRoute` wired to the repositories. The shell switches its Overview and Budgets entries to the routes at step 2Z |
 | `:scan` | Step 2B scan and confirm (ADR 0090): `receipt/` (OCR JSON format and parser, ADR 0020), `Scan.kt` (matching a scan to a Google Pay draft, the form, saving), `ui/` (`ScanFlow`, `ConfirmScanScreen`), `androidMain` ML Kit scanner. Real-set accuracy test in `androidHostTest` (ADR 0091) |
 | `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
 | `:security` | The app lock (ADR 0110) behind `:shared` `ui/lock/AppLock`: `LockController` (password check, back-off, auto-lock, fingerprint fallback, host-tested with fakes), `PasswordHash` (PBKDF2) and `AndroidAppLock` (SharedPreferences, Keystore key, framework `BiometricPrompt`) |
-| `:androidApp` | Android shell: `MainActivity`, manifest, `AppData` (opens the store once per process; fills the scan slot), later the notification listener service and platform integrations. `src/debug` holds the spike 1B scan screen (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
+| `:reminders` | Return and warranty reminders (ADR 0130): `commonMain` holds the logic (`checkReminders`, `nextCheck`) with fake-clock tests; `androidMain` the daily WorkManager check (`Reminders`, `ReminderWorker`) and its notifications. Device tests and the reboot check run in the `reminders-device` workflow |
+| `:androidApp` | Android shell: `MainActivity`, manifest, `AppData` (the one store per process, shared by UI and listener), `ScanEntry` (fills the scan slot), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test. `src/debug` holds the spike 1B scan screen and the reminder reboot-check receiver (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
 
@@ -50,6 +53,10 @@ so the repository stays self-contained.
 | Put the 0C set in CI (owner; after the set or its CSV changes) | `scripts/set-receipt-secret.sh <0C folder>` (needs only `gh`) |
 | Show a copied database cannot be opened (debug build on the phone, needs `adb` and `sqlite3`) | `scripts/check-db-copy.sh` |
 | Data device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest` |
+| Capture device test (emulator or phone over adb, debug build) | `./gradlew :androidApp:connectedDebugAndroidTest` |
+| Read the capture log on a phone (debug build) | `adb exec-out run-as app.tillroll.debug cat files/capture-log.jsonl` |
+| Reminder device tests | `./gradlew :reminders:connectedAndroidDeviceTest` |
+| Reminder fires after reboot (reboots the device: emulator only) | `./gradlew :androidApp:assembleDebug`, then `scripts/reminder-reboot-check.sh androidApp/build/outputs/apk/debug/*.apk` |
 
 CI (`.github/workflows/ci.yml`) runs the gate on JDK 21 on every PR and uploads the debug APK as an artifact, signed
 with the fixed debug key from the `DEBUG_KEYSTORE_BASE64` secret (ADR 0071). On failure it uploads the reports and new
@@ -59,7 +66,9 @@ the spike 1B result; it prints counts only and uploads nothing (ADR 0091).
 `.github/workflows/release.yml` on a `vX.Y.Z` tag builds the signed R8 APK, checks on an emulator that it updates the
 previous release with data kept (`scripts/upgrade-check.sh`) and publishes a GitHub Release; on PRs it runs the same
 checks with a throwaway key.
-`.github/workflows/data-device.yml` runs the `:data` device tests on an emulator when `data/` or the domain changes.
+`.github/workflows/data-device.yml` runs the `:data` device tests on an emulator when `data/` or the domain changes;
+`.github/workflows/capture-device.yml` runs the capture device test when capture, rules, data or the app change.
+`.github/workflows/reminders-device.yml` runs the `:reminders` device tests and the reboot check on an emulator.
 The gate fails when the build changes `data/schemas/`: a schema change needs a new version and a migration test.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
 
@@ -75,6 +84,9 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   (`Money`, ADR 0050). Totals and budgets stay per currency, never converted; totals use the charged amount.
 - An expense's month and export folder come from the local date at the place of purchase (`Occurrence.date`), not
   from the phone's current zone. Instants are millisecond precision.
+- Wallet parsing rules are data: `rules/rules.json` (shipped as the asset `rules.json`). Step 3B owns its `format`,
+  `version`, signature and refresh; the `wallet` object is 2A's (ADR 0080). A Wallet format change is a template
+  edit there. Open the store only through `AppData.open`, never a second `TillrollData.open`.
 - Repository interfaces in `shared/domain/Repositories.kt` and the export schema `docs/export/export-v1.schema.json`
   are frozen: changing either needs an ADR.
 - Storage (ADR 0040): Room 3 on SQLCipher's `androidx.sqlite` driver; a Keystore key wraps the data key; images are
@@ -93,6 +105,9 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
 - Real receipt text never reaches the repository, a CI log or an artifact: tests print counts only (ADR 0091).
 - Every screen has light and dark screenshots and passes the accessibility checks (ATF plus labels and 48 dp
   targets). Record references only from CI (ADR 0061).
+- Reminders (ADR 0130): one WorkManager check a day at 09:00 local, no per-reminder jobs; a worker that queues its
+  own next run uses `APPEND_OR_REPLACE`, adds a successor only when none is pending, and never returns `failure`. `MainActivity` starts it and asks for
+  `POST_NOTIFICATIONS`.
 - Agent rules: `AGENTS.md` (mirrored for other tools in `.github/`, `.cursor/`, `.clinerules/`, `.windsurf/`,
   `.opencode/`). Process: `CONTRIBUTING.md`.
 
@@ -110,7 +125,9 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   uninstall first (app data is lost).
 - The spike 1A logger is installed as `app.tillroll` with a one-off key: pull its log before installing a release.
 - App data is credential-encrypted: after a reboot the app can read its database only once the phone is unlocked.
-- Open question for spike 1A: whether Advanced Protection lets an `adb`-installed app get notification access.
+- Notification access works for an `adb`-installed app under Advanced Protection with no restricted-settings step
+  (ADR 0030). Sideloaded installs on other phones may need App info → ⋮ → Allow restricted settings first; the
+  capture screen shows the steps.
 - Receipt scanning (spike 1B, ADR 0020): debug builds add a second launcher icon, "Tillroll scan spike". It writes
   `<image>.ocr.json` to the app's private `files/ocr`; `scripts/pull-ocr.sh` reads it with
   `adb run-as app.tillroll.debug`, which works only on debug builds. Real OCR files are personal data and stay outside git.
