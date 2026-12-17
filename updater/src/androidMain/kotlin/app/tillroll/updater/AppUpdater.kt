@@ -45,7 +45,8 @@ class AppUpdater private constructor(
      * The parsing rules in use (ADR 0141), cached: the signature is checked when the cache fills, at the first call
      * and after each refresh, not on every read. Callers compare [Rules.Loaded.version] to notice a refresh.
      */
-    fun rules(): Rules.Loaded = rulesInUse ?: store.current().also { rulesInUse = it }
+    fun rules(): Rules.Loaded =
+        rulesInUse ?: synchronized(store) { rulesInUse ?: store.current().also { rulesInUse = it } }
 
     override val appVersion: String = installedVersionName(context)
     override val state = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -114,7 +115,8 @@ class AppUpdater private constructor(
         } catch (e: IOException) {
             Log.w(TAG, "rules refresh failed: ${e.message}")
         }
-        rulesInUse = store.current()
+        // Under the same lock as the first fill, so a slow first fill cannot overwrite the refreshed rules.
+        synchronized(store) { rulesInUse = store.current() }
         rulesState.value = rules().version
     }
 
