@@ -22,6 +22,7 @@ import app.tillroll.shared.ui.components.SectionHeader
 import app.tillroll.shared.ui.components.TillrollIcons
 import app.tillroll.shared.ui.screens.SettingsScreen
 import app.tillroll.shared.ui.theme.TillrollTheme
+import app.tillroll.shared.update.UpdateState
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -62,10 +63,20 @@ class ComponentsTest {
             TillrollTheme {
                 Box(
                     Modifier.size(width = 300.dp, height = 140.dp),
-                ) { SettingsScreen {} }
+                ) {
+                    SettingsScreen(
+                        onGooglePayCapture = {},
+                        appVersion = "0.2.0",
+                        update = UpdateState.Idle,
+                        rulesVersion = 1,
+                        onCheckUpdate = {},
+                        onInstallUpdate = {},
+                    )
+                }
             }
         }
         compose.onNodeWithText("Google Wallet", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Payment parsing rules").performScrollTo().assertIsDisplayed()
     }
 
     @Test
