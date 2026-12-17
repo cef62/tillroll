@@ -30,8 +30,9 @@ and the release key lives in GitHub secrets (ADR 0070).
   is higher than the rules in use. Signatures are checked again on every load. The rules in use are the newer of the
   bundled copy and the valid download (`RulesStore.current()`). The parsers pass their own check of the full text
   (`AppUpdater.get(…, acceptRules)`): a signed file they cannot read is refused on download and ignored on load, so
-  it never replaces a working bundled copy. Lane 2A wires its parser in and reads rules only through
-  `AppUpdater.rules.current()` once both steps are merged (step 2Z at the latest).
+  it never replaces a working bundled copy. The Android app passes `WalletRules.parse` (lane 2A) as that check,
+  and the Wallet listener reads its rules through the same updater (`Updates.get(context).rules()`), re-parsing
+  them when a refresh changes the version.
 
 ## Consequences
 

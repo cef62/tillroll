@@ -33,7 +33,9 @@
   dialog even for Tillroll itself.
 - CI surprises, each one cost a run:
   - Each push cancelled the running emulator job (`cancel-in-progress`), so three runs never finished.
-  - Then `pull_request` events stopped firing on the branch, as in 1B. The workflows had to be dispatched by hand.
+  - Then `pull_request` events stopped firing: lanes merged meanwhile and the PR had a merge conflict, and GitHub runs
+    no `pull_request` workflows on a PR that cannot merge. Hand dispatch worked; merging `main` brought them back.
+    Rule: when PR workflows stop, check `mergeable_state` first.
   - Adding a defaulted lambda parameter last (`acceptRules`) silently rebound the caller's trailing lambda.
   - In the check script, `dumpsys | grep -m1` under `pipefail` died with SIGPIPE (exit 141) on some runs.
   - The fake server was not always up before the first request.
