@@ -119,15 +119,28 @@ tap_on() {
   # shellcheck disable=SC2086 # "x y"
   adb shell input tap $xy
 }
-# Taps App updates until the update shows. Right after boot the emulator can fail to reach the host (10.0.2.2) for
-# a while; the app then says so, and a user would tap again.
+# Taps App updates until the update shows and the rules refresh reached the server. Right after boot the emulator can
+# fail to reach the host (10.0.2.2) for a while; a user would try again. The rules are fetched first and their failure
+# is silent in the UI, so the app's log tells: on "rules refresh failed" the app is restarted (back to Idle; tapping
+# the ready row would start the install) and checked again. Leaves this attempt's updater log in $rules_log.
 check_until_ready() {
   local screen deadline=$((SECONDS + 180))
   while ((SECONDS < deadline)); do
+    adb logcat -c
     tap "App updates"
     for _ in $(seq 1 30); do
       screen=$(dump)
-      find_node "Version $version is ready" <<<"$screen" >/dev/null && return
+      if find_node "Version $version is ready" <<<"$screen" >/dev/null; then
+        for _ in $(seq 1 10); do
+          rules_log=$(adb logcat -d -s TillrollUpdater:I TillrollUpdater:W | tr -d '\r')
+          [[ $rules_log == *"rules refresh"* ]] && break
+          sleep 1
+        done
+        [[ $rules_log == *"rules refresh failed"* ]] || return 0
+        echo "  rules download failed, restarting the app to check again" >&2
+        open_settings
+        continue 2
+      fi
       if find_node "Could not reach the update server" <<<"$screen" >/dev/null; then
         echo "  update server not reachable yet, retrying" >&2
         sleep 5
@@ -189,16 +202,10 @@ from=$(info versionCode)
 
 echo "1. Tampered rules and an APK with the wrong hash are refused"
 open_settings
-adb logcat -c
 check_until_ready
 wait_for "Version $bundled" exact >/dev/null 5 # a tampered file would show "Version $served"
 # A rules download that failed on the network would also leave "Version $bundled": prove the app got the file and
 # refused it.
-for _ in $(seq 1 10); do
-  rules_log=$(adb logcat -d -s TillrollUpdater:I | tr -d '\r')
-  [[ $rules_log == *"rules refresh: Rejected"* ]] && break
-  sleep 1
-done
 [[ $rules_log == *"rules refresh: Rejected"* ]] || fail "the app did not refuse the tampered rules file (no 'rules refresh: Rejected')"
 tap "App updates"
 wait_for "failed its security check" >/dev/null 60
