@@ -152,12 +152,16 @@ private fun read(
         val file = ExpenseFile(read.version, read.expense, present)
         val other = found[file.expense.id]
         // The same expense twice (copied folders, a move the last export did not clean): newest wins.
+        // Export carries the attachments of every copy: deleting an older copy must not orphan a photo only it lists.
+        val also = listed[file.expense.id]?.attachments.orEmpty()
         if (other == null || file.expense.updatedAt > other.second.expense.updatedAt) {
             other?.let { problems += Problem(it.first, "older copy of expense ${file.expense.id}: skipped") }
             found[file.expense.id] = path to file
-            listed[file.expense.id] = read
+            listed[file.expense.id] = read.copy(attachments = union(read.attachments, also))
         } else {
             problems += Problem(path, "older copy of expense ${file.expense.id}: skipped")
+            val chosen = listed.getValue(file.expense.id)
+            listed[file.expense.id] = chosen.copy(attachments = union(chosen.attachments, read.attachments))
         }
     }
     val expenses = found.values.map { it.second }
@@ -421,3 +425,8 @@ class Backup(
         }
     }
 }
+
+private fun union(
+    first: List<Attachment>,
+    second: List<Attachment>,
+): List<Attachment> = first + second.filter { a -> first.none { it.id == a.id } }

@@ -46,6 +46,10 @@
   first copy source and was rewritten onto itself, so a disk-full write could truncate the only copy. Fixed: a file
   already at its path is never rewritten; a candidate whose read fails is skipped. Rule: never write a file onto
   itself to "move" it.
+- Copilot review after round 7 found three more: a provider rename-back that lands on "name (1)" was written to
+  anyway; erase destroyed the key even if the database file survived; an older duplicate expense JSON was deleted
+  while it was the only one listing a photo. Fixed with a host test for the last. Rule: when export deletes a file,
+  everything that file referenced must be carried by what replaces it.
 - Estimate vs actual: estimated half a day; about 4 hours of agent time over four review rounds, five CI rounds (one ktlint
   difference between the CLI and the Gradle plugin). The emulator run measured export 10.1 s and erase + restore
   6.1 s for 500 receipts (~107 MB).

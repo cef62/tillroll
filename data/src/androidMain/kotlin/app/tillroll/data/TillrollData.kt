@@ -80,6 +80,8 @@ class TillrollData private constructor(
                 val app = context.applicationContext
                 // Deletes the file and its -wal, -shm and -journal without opening it (the framework would see "corrupt").
                 app.deleteDatabase(name)
+                // The key goes only once the database is gone: a database left behind with a new key reads as KeyLost.
+                check(!app.getDatabasePath(name).exists()) { "cannot delete database $name" }
                 DataKey.destroy(app)
                 attachmentDir(app).deleteRecursively()
             }

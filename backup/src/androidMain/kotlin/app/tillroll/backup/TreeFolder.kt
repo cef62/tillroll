@@ -158,14 +158,20 @@ class TreeFolder(
         val made =
             checkNotNull(DocumentsContract.createDocument(resolver, uri(dirId), mime, name)) { "cannot create $name" }
         // Providers may change the name (append the type's extension, add " (1)"); the layout needs it exact.
-        val actual =
-            resolver.query(made, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-        if (actual == name) return DocumentsContract.getDocumentId(made)
+        if (displayName(made) == name) return DocumentsContract.getDocumentId(made)
         val renamed = DocumentsContract.renameDocument(resolver, made, name) ?: made
+        // A rename can be refused or land on another name (" (1)" when the name is taken): never write there.
+        if (displayName(renamed) != name) {
+            DocumentsContract.deleteDocument(resolver, renamed)
+            error("cannot create $name: the provider named it ${displayName(renamed)}")
+        }
         return DocumentsContract.getDocumentId(renamed)
     }
+
+    private fun displayName(doc: Uri): String? =
+        resolver.query(doc, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
 
     override fun delete(path: String) {
         val parts = path.split('/')

@@ -81,6 +81,23 @@ class BackupCarryTest {
             }
         }
 
+    @Test fun aPhotoOnlyAnOlderCopyListsIsCarriedNotOrphaned(): Unit =
+        runBlocking {
+            val (folder, photo) = setup()
+            // A newer copy of e1 in 2026/12 without a2 (copied folders); the phone has e1 in 2026/12, no attachments.
+            val newer = FakeStore()
+            newer.expenseRepo.upsert(ex("e1", LocalDate(2026, 12, 5), t0r + 1.hours))
+            val tmp = MapFolder()
+            newer.backup.export(tmp)
+            folder.files["2026/12/e1.json"] = tmp.files.getValue("2026/12/e1.json")
+            newer.backup.export(folder)
+            // Restored from the folder: the photo must still be listed and present.
+            val restored = FakeStore()
+            restored.backup.import(folder)
+            val got = restored.attachmentRepo.read(AttachmentId("a2"))
+            assertTrue(got != null && got.contentEquals(photo), "orphaned; files=${folder.files.keys}")
+        }
+
     @Test fun aTruncatedCopyAtTheNewPathIsRepairedFromTheGoodOne(): Unit =
         runBlocking {
             val (folder, photo) = setup()
