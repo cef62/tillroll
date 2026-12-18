@@ -222,4 +222,56 @@ class BackupCarryTest {
             p.backup.export(f)
             assertTrue(folder.files["2026/12/e1.a2.jpg"]!!.contentEquals(photo))
         }
+
+    // Review round 7 (PR 24).
+    private fun noSizes(f: MapFolder) =
+        object : BackupFolder by f {
+            override fun list() = f.list().mapValues { null as Long? }
+        }
+
+    @Test
+    fun theOnlyCopyAtItsPathIsNeverRewrittenInPlace(): Unit =
+        runBlocking {
+            val photo = ByteArray(100) { it.toByte() }
+            val folder = seeded(photo)
+            val diskFull =
+                object : BackupFolder by noSizes(folder) {
+                    override fun write(
+                        path: String,
+                        bytes: ByteArray,
+                    ) {
+                        if (path.endsWith(".jpg")) {
+                            folder.files[path] = ByteArray(0)
+                            error("disk full mid-write")
+                        }
+                        folder.write(path, bytes)
+                    }
+                }
+            val p = FakeStore()
+            p.expenseRepo.upsert(ex("e1", LocalDate(2026, 10, 5), t0r + 1.hours))
+            p.backup.export(diskFull)
+            assertTrue(folder.files["2026/10/e1.a2.jpg"]!!.contentEquals(photo))
+        }
+
+    @Test
+    fun aCandidateWhoseReadFailsIsSkipped(): Unit =
+        runBlocking {
+            val photo = ByteArray(100) { it.toByte() }
+            val folder = seeded(photo)
+            folder.files["2026/09/e1.a2.jpg"] = photo.copyOf()
+            val offline =
+                object : BackupFolder by noSizes(folder) {
+                    override fun read(path: String) =
+                        if (path == "2026/09/e1.a2.jpg") error("offline placeholder") else folder.read(path)
+                }
+            val p = FakeStore()
+            p.expenseRepo.upsert(ex("e1", LocalDate(2026, 12, 5), t0r + 1.hours))
+            assertTrue(
+                p.backup
+                    .export(offline)
+                    .problems
+                    .isEmpty(),
+            )
+            assertTrue(folder.files["2026/12/e1.a2.jpg"]!!.contentEquals(photo))
+        }
 }

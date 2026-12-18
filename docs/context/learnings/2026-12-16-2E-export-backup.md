@@ -42,6 +42,10 @@
 - Round 6 (scoped, on the owner's word) failed on 2 Major: the size rule rejected every copy when the provider
   reports no size (SAF may not), orphaning a moved photo; and a short read from the store still counted as placed.
   Both now check the bytes actually read. Rule: a size the provider may omit is a hint; the bytes read are the proof.
+- Round 7 (scoped, on the owner's word) failed on 1 Major: with unknown sizes the file at its own path was the
+  first copy source and was rewritten onto itself, so a disk-full write could truncate the only copy. Fixed: a file
+  already at its path is never rewritten; a candidate whose read fails is skipped. Rule: never write a file onto
+  itself to "move" it.
 - Estimate vs actual: estimated half a day; about 4 hours of agent time over four review rounds, five CI rounds (one ktlint
   difference between the CLI and the Gradle plugin). The emulator run measured export 10.1 s and erase + restore
   6.1 s for 500 receipts (~107 MB).

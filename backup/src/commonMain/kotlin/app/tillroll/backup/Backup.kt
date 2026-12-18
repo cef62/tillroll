@@ -285,19 +285,19 @@ class Backup(
                             // the right size anywhere in the folder. None: the entry stays, nothing is copied, and no
                             // file named like it is deleted, since any of them may be the one still syncing.
                             val name = "/${e.id}.${a.id}.${a.extension}"
-                            // Size null: the provider does not report it, so the read is checked instead.
-                            val bytes =
+                            // Size null: the provider does not report it, so the read is checked instead. A candidate
+                            // whose read fails is skipped for the next one.
+                            val good =
                                 existing.entries
                                     .filter { (p, size) -> (size == null || size == a.sizeBytes) && p.endsWith(name) }
                                     .filter { ATTACHMENT_FILE.matches(it.key) }
-                                    .firstNotNullOfOrNull {
-                                        folder.read(it.key)?.takeIf { b ->
-                                            b.size.toLong() ==
-                                                a.sizeBytes
-                                        }
+                                    .firstNotNullOfOrNull { (p, _) ->
+                                        val b = attempt(mutableListOf(), p) { folder.read(p) }
+                                        if (b != null && b.size.toLong() == a.sizeBytes) p to b else null
                                     }
-                            if (bytes != null) {
-                                folder.write(path, bytes)
+                            if (good != null) {
+                                // Already at its path: never rewrite the only copy in place ("wt" truncates first).
+                                if (good.first != path) folder.write(path, good.second)
                                 placed += a
                             }
                         }
