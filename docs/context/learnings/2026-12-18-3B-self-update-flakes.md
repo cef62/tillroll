@@ -13,8 +13,8 @@
      missed it, with no dump printed to show the screen.
 - Rule from now on:
   - Inside a loop that drives system UI, tap only what the current dump shows (`tap_on`), never a waiting `tap`.
-  - Retry a network step, bounded by time, while the app reports the server unreachable; then prove from the server
-    log that the request under test really happened, so a retry cannot turn into a hollow pass.
+  - Retry a network step, bounded by time, while the app reports the server unreachable; then prove from the app's own
+    log (not the server log, which logs a GET before the body is sent) that the step under test really happened, so a retry cannot turn into a hollow pass.
   - Scroll a row into view before asserting on it, and assert through `wait_for` so a failure prints the screen.
   - Learning 2026-12-16-3B-self-updater applied: act on the current screen each pass.
 - Estimate vs actual: planned 30 minutes; about 45 minutes, most of it reading three CI logs.

@@ -189,10 +189,17 @@ from=$(info versionCode)
 
 echo "1. Tampered rules and an APK with the wrong hash are refused"
 open_settings
+adb logcat -c
 check_until_ready
 wait_for "Version $bundled" exact >/dev/null 5 # a tampered file would show "Version $served"
-# A rules download that failed on the network would also leave "Version $bundled": prove the app got the file.
-grep -q 'GET /download/rules/rules.json.sig' "$log" || fail "the app never fetched the tampered rules file"
+# A rules download that failed on the network would also leave "Version $bundled": prove the app got the file and
+# refused it.
+for _ in $(seq 1 10); do
+  rules_log=$(adb logcat -d -s TillrollUpdater:I | tr -d '\r')
+  [[ $rules_log == *"rules refresh: Rejected"* ]] && break
+  sleep 1
+done
+[[ $rules_log == *"rules refresh: Rejected"* ]] || fail "the app did not refuse the tampered rules file (no 'rules refresh: Rejected')"
 tap "App updates"
 wait_for "failed its security check" >/dev/null 60
 [ "$(info versionCode)" = "$from" ] || fail "an APK with the wrong hash was installed"
