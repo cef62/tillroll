@@ -30,19 +30,27 @@ import app.tillroll.shared.ui.screens.ExpensesScreen
 import app.tillroll.shared.ui.screens.OverviewScreen
 import app.tillroll.shared.ui.screens.ScanScreen
 import app.tillroll.shared.ui.screens.SettingsScreen
+import app.tillroll.shared.update.AppUpdates
 
 /**
  * The app shell: the navigation graph and, on top-level screens, the navigation bar. Each screen draws its own top
  * app bar, so this outer scaffold takes no window insets of its own. [capture] is the platform's Google Pay capture
  * state (ADR 0080).
+ *
+ * [scan] draws the scan flow; its feature module lives above :shared, so the Android app passes it in (step 2B).
+ * The default is the empty placeholder.
  */
 @Composable
 fun TillrollApp(
     navigator: Navigator,
     appLock: AppLock = FixedAppLock(),
     capture: CaptureUi = CaptureUi(),
+    updates: AppUpdates = AppUpdates.Fixed(appVersion = "0.0.1"),
+    scan: @Composable (onClose: () -> Unit) -> Unit = { ScanScreen(it) },
 ) {
     val lockState by appLock.state.collectAsState()
+    val update by updates.state.collectAsState()
+    val rulesVersion by updates.rulesVersion.collectAsState()
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
@@ -72,6 +80,11 @@ fun TillrollApp(
                             onGooglePayCapture = { navigator.open(Route.NotificationAccess) },
                             appLockOn = lockState.enabled,
                             onAppLock = { navigator.open(Route.AppLock) },
+                            appVersion = updates.appVersion,
+                            update = update,
+                            rulesVersion = rulesVersion,
+                            onCheckUpdate = updates::check,
+                            onInstallUpdate = updates::install,
                         )
                     }
                     // Back buttons pop only their own screen (see Navigator.backFrom).
@@ -81,7 +94,7 @@ fun TillrollApp(
                             isNew = it.expenseId == null,
                         ) { navigator.backFrom(it) }
                     }
-                    entry<Route.Scan> { ScanScreen { navigator.backFrom(it) } }
+                    entry<Route.Scan> { route -> scan { navigator.backFrom(route) } }
                     entry<Route.NotificationAccess> {
                         CaptureScreen(
                             capture,

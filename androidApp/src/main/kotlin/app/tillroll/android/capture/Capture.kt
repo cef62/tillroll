@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.AtomicFile
 import app.tillroll.android.AppData
+import app.tillroll.android.Updates
 import app.tillroll.capture.WalletCapture
 import app.tillroll.capture.WalletNotification
 import app.tillroll.capture.WalletRules
@@ -24,22 +25,25 @@ object Capture {
     const val TEST_CHANNEL = "tillroll.capture.test"
 
     private val lock = Mutex()
-    private var capture: WalletCapture? = null
+
+    // Only touched under [lock]; tagged with the rules version it was built on.
+    private var capture: Pair<Int, WalletCapture>? = null
 
     @Volatile
-    private var rules: WalletRules? = null
+    private var rules: Pair<Int, WalletRules>? = null
 
-    // ponytail: the bundled file only; step 3B's signed, refreshable copy replaces this read (RulesStore.current()).
-    fun rules(context: Context): WalletRules =
-        rules ?: synchronized(this) {
-            rules ?: WalletRules
-                .parse(
-                    context.assets
-                        .open("rules.json")
-                        .bufferedReader()
-                        .use { it.readText() },
-                ).also { rules = it }
+    /**
+     * The Wallet rules from the self-updater (ADR 0141): the bundled file or a newer signed copy, parsed again when a
+     * refresh changes the version. [process] rebuilds its [WalletCapture] when the version moves.
+     */
+    fun rules(context: Context): Pair<Int, WalletRules> {
+        val current = Updates.get(context).rules()
+        rules?.takeIf { it.first == current.version }?.let { return it }
+        return synchronized(this) {
+            rules?.takeIf { it.first == current.version }
+                ?: (current.version to WalletRules.parse(current.text)).also { rules = it }
         }
+    }
 
     private fun testSource(context: Context) =
         (context.packageName to TEST_CHANNEL).takeIf {
@@ -51,7 +55,7 @@ object Capture {
         context: Context,
         packageName: String,
         channel: String?,
-    ) = rules(context).reads(packageName, channel) || testSource(context) == packageName to channel
+    ) = rules(context).second.reads(packageName, channel) || testSource(context) == packageName to channel
 
     /** Captures [n] (null: only retry what is pending). Serialized, so the pending file has one writer. */
     suspend fun process(
@@ -59,13 +63,14 @@ object Capture {
         n: WalletNotification?,
     ) = lock.withLock {
         val app = context.applicationContext
+        val (version, walletRules) = rules(app)
         val queue = Pending.read(app) + listOfNotNull(n)
         if (queue.isEmpty()) return@withLock
         val c =
-            capture ?: when (val opened = AppData.open(app)) {
+            capture?.takeIf { it.first == version }?.second ?: when (val opened = AppData.open(app)) {
                 is TillrollData.Opened.Ready -> {
-                    WalletCapture(rules(app), opened.data.expenses, opened.data.accounts, testSource(app))
-                        .also { capture = it }
+                    WalletCapture(walletRules, opened.data.expenses, opened.data.accounts, testSource(app))
+                        .also { capture = version to it }
                 }
 
                 is TillrollData.Opened.KeyLost -> {

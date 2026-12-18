@@ -18,6 +18,9 @@ import kotlin.coroutines.CoroutineContext
 /** Lock after this long in the background (screen off counts: the activity stops). */
 const val AUTO_LOCK_MS = 30_000L
 
+/** The longest stay in a trusted activity of ours (the document scanner) that does not lock. */
+const val EXTERNAL_ACTIVITY_MS = 10 * 60_000L
+
 /** What the lock persists. Android keeps it in SharedPreferences; tests keep it in memory. */
 interface LockStore {
     var password: PasswordRecord?
@@ -103,6 +106,17 @@ class LockController(
     private val mutableState = MutableStateFlow(LockState(locked = store.password != null).refreshed())
     override val state: StateFlow<LockState> = mutableState
 
+    private var awayLimit = AUTO_LOCK_MS
+
+    /**
+     * Call right before opening an activity that returns a result to the app (the document scanner): the next stay
+     * away may last up to [EXTERNAL_ACTIVITY_MS] instead of [AUTO_LOCK_MS], so a slow scan is not lost to the lock.
+     * ponytail: if the activity never starts, the allowance waits for the next stay away; it is still bounded.
+     */
+    fun allowExternalActivity() {
+        awayLimit = EXTERNAL_ACTIVITY_MS
+    }
+
     fun onBackground() {
         backgroundAt = now()
     }
@@ -110,8 +124,10 @@ class LockController(
     fun onForeground() {
         val at = backgroundAt
         backgroundAt = null
+        val limit = awayLimit
+        if (at != null) awayLimit = AUTO_LOCK_MS
         mutableState.update {
-            val lock = it.enabled && at != null && now() - at >= AUTO_LOCK_MS
+            val lock = it.enabled && at != null && now() - at >= limit
             // Fingerprints may have been enrolled or removed while away.
             (if (lock) it.copy(locked = true, message = null) else it).refreshed()
         }

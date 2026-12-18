@@ -1,4 +1,4 @@
-package app.tillroll.shared.receipt
+package app.tillroll.scan.receipt
 
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -11,9 +11,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Spike 1B harness: parser v0 over a folder of `<image>.ocr.json` files plus the 0C `receipts.csv` ground truth
- * (format in test-fixtures/README.md). The synthetic set runs in CI; the real set stays outside git and runs with
- * `scripts/receipt-report.sh <folder>` (sets TILLROLL_RECEIPTS).
+ * Receipt set harness: the parser over a folder of `<image>.ocr.json` files plus the 0C `receipts.csv` ground truth
+ * (format in test-fixtures/README.md). The synthetic set is committed; the real set stays outside git. CI reads it
+ * from the RECEIPT_SET_0C secret (ADR 0090); locally it runs with `scripts/receipt-report.sh <folder>`.
  */
 class ReceiptSetTest {
     @Test
@@ -60,25 +60,63 @@ class ReceiptSetTest {
         assertFalse(Report.sameShop("Main Street Pharmacy", "PHARMACY"))
     }
 
+    /**
+     * Step 2B gate: on the real 0C set, each country's accuracy must not drop below the spike 1B result (ADR 0090).
+     * In CI the set comes from a secret and the repository is public, so only counts are printed; the report with
+     * receipt details is written only when TILLROLL_RECEIPTS_DETAILS=1 (`scripts/receipt-report.sh`).
+     */
     @Test
-    fun realSetMeetsGate() {
+    fun realSetDoesNotDropBelowSpike1B() {
         val dir = System.getenv("TILLROLL_RECEIPTS")?.takeIf { it.isNotBlank() } ?: return
+        val details = System.getenv("TILLROLL_RECEIPTS_DETAILS") == "1"
         // Delete first, so a crash below never leaves an older run's report looking current.
         val out = File("build/reports/receipts/report.md").apply { delete() }
-        val report = Report.of(File(dir))
-        out.parentFile.mkdirs()
-        out.writeText(report.markdown())
-        println(report.markdown())
-        println("Report written to ${out.absolutePath}")
-        // ADR 0013: each country on its own, at least 10 receipts each.
-        for (c in Country.entries) {
+        val report =
+            try {
+                Report.of(File(dir))
+            } catch (e: Exception) {
+                // JSON and CSV errors quote their input, which is receipt text: in CI name the error only.
+                if (details) throw e
+                throw AssertionError("cannot read the receipt set: ${e::class.simpleName}")
+            }
+        println(report.counts())
+        if (details) {
+            out.parentFile.mkdirs()
+            out.writeText(report.markdown())
+            println("Report with failures written to ${out.absolutePath}")
+        }
+        for ((c, base) in SPIKE_1B) {
             val s = report.stats(c)
-            assertTrue(s.n >= 10, "$c: only ${s.n} receipts")
-            assertTrue(s.pct(s.total) >= 85.0, "$c total ${s.total}/${s.n}")
-            assertTrue(s.pct(s.date) >= 85.0, "$c date ${s.date}/${s.n}")
-            assertTrue(s.pct(s.shop) >= 70.0, "$c shop ${s.shop}/${s.n}")
+            // A smaller set could pass on easy receipts alone: it must hold at least the receipts 1B measured.
+            assertTrue(s.n >= base.n, "$c: only ${s.n} receipts, spike 1B had ${base.n}")
+
+            // k/n >= b/m, in integers.
+            fun notBelow(
+                k: Int,
+                b: Int,
+            ) = k.toLong() * base.n >= b.toLong() * s.n
+            assertTrue(notBelow(s.total, base.total), "$c total ${s.total}/${s.n} below 1B ${base.total}/${base.n}")
+            assertTrue(notBelow(s.date, base.date), "$c date ${s.date}/${s.n} below 1B ${base.date}/${base.n}")
+            assertTrue(notBelow(s.shop, base.shop), "$c shop ${s.shop}/${s.n} below 1B ${base.shop}/${base.n}")
             assertTrue(s.maxMs < 3000, "$c slowest scan to result ${s.maxMs} ms")
         }
+    }
+
+    @Test
+    fun countsHoldNoReceiptText() {
+        val report = Report.of(File("../test-fixtures/ocr-synthetic"))
+        val counts = report.counts()
+        assertTrue("3/3" in counts, counts)
+        for (word in listOf("Bottega", "BOTTEGA", "Diner", ".jpg", "expected")) assertFalse(word in counts, counts)
+    }
+
+    companion object {
+        /** Spike 1B on the 0C set (ADR 0020, 0021): IT 11/10/10 of 12, US 13/12/11 of 14 (total, date, shop). */
+        val SPIKE_1B =
+            mapOf(
+                Country.IT to Stats(n = 12, total = 11, date = 10, shop = 10, maxMs = 0),
+                Country.US to Stats(n = 14, total = 13, date = 12, shop = 11, maxMs = 0),
+            )
     }
 }
 
@@ -158,6 +196,17 @@ class Report private constructor(
             }
         return Stats(mine.size, ok("total"), ok("date"), ok("shop"), mine.maxOfOrNull { it.ms } ?: 0)
     }
+
+    /** Per-country counts only: safe for a public CI log. */
+    fun counts(): String =
+        buildString {
+            appendLine("| Country | Receipts | Total | Date | Shop | Slowest scan to result |")
+            appendLine("|---|---|---|---|---|---|")
+            for (c in Country.entries) {
+                val s = stats(c)
+                appendLine("| $c | ${s.n} | ${s.total}/${s.n} | ${s.date}/${s.n} | ${s.shop}/${s.n} | ${s.maxMs} ms |")
+            }
+        }
 
     fun markdown(): String =
         buildString {

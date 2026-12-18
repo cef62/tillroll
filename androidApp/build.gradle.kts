@@ -18,6 +18,11 @@ val versionParts =
         ?.map(String::toInt)
         ?: error("tillroll.version must be MAJOR.MINOR.PATCH, got '$appVersion'")
 
+// Self-updater source (ADR 0140): the repository's releases. scripts/self-update-check.sh builds against a local
+// server instead (http://10.0.2.2:8765/), which is the only case that allows cleartext traffic.
+val updateBaseUrl =
+    providers.gradleProperty("tillroll.updateBaseUrl").getOrElse("https://github.com/cef62/tillroll/releases/")
+
 // Keys never live in the repository (ADR 0070): CI writes them from secrets and passes their paths here.
 fun env(name: String): String? = providers.environmentVariable(name).orNull
 
@@ -49,6 +54,8 @@ android {
                 .toInt()
         versionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
         versionName = appVersion
+        buildConfigField("String", "UPDATE_BASE_URL", "\"$updateBaseUrl\"")
+        manifestPlaceholders["cleartext"] = updateBaseUrl.startsWith("http://").toString()
         // Device tests in src/androidTest (step 2A capture, ADR 0080), run by the capture-device workflow.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -96,6 +103,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // Screenshot, navigation and accessibility tests run on the JVM with Robolectric (ADR 0061).
@@ -114,14 +122,16 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":scan"))
     implementation(project(":data"))
     implementation(project(":capture"))
+    implementation(project(":updater"))
     implementation(project(":security"))
     implementation(project(":reminders"))
     // Step 2C screens: tested here until the app shell wires them in (step 2Z).
     testImplementation(project(":spending"))
     implementation(libs.androidx.activity.compose)
-    // Spike 1B scan screen (src/debug): not in release builds.
+    // Spike 1B scan screen (src/debug): not in release builds. It reads photos through ML Kit directly.
     debugImplementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.mlkit.text.recognition)
     debugImplementation(libs.mlkit.document.scanner)

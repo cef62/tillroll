@@ -1,4 +1,4 @@
-package app.tillroll.shared.receipt
+package app.tillroll.scan.receipt
 
 import kotlinx.serialization.Serializable
 

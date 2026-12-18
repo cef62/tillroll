@@ -152,6 +152,33 @@ class LockControllerTest {
         }
 
     @Test
+    fun aScanMayTakeTenMinutesButOnlyOnce(): Unit =
+        runBlocking {
+            // 2B: the ML Kit scanner is another activity; a slow scan must not come back locked and lose the scan.
+            val lock = lockedWith("correct horse")
+            lock.unlock("correct horse")
+
+            lock.allowExternalActivity()
+            lock.onBackground()
+            clock += EXTERNAL_ACTIVITY_MS - 1
+            lock.onForeground()
+            assertFalse(lock.state.value.locked, "a scan under 10 min keeps it open")
+
+            // The allowance is used up: the next ordinary stay away locks after 30 s again.
+            lock.onBackground()
+            clock += AUTO_LOCK_MS
+            lock.onForeground()
+            assertTrue(lock.state.value.locked)
+
+            lock.unlock("correct horse")
+            lock.allowExternalActivity()
+            lock.onBackground()
+            clock += EXTERNAL_ACTIVITY_MS
+            lock.onForeground()
+            assertTrue(lock.state.value.locked, "10 min or more in the scanner still locks")
+        }
+
+    @Test
     fun aNewFingerprintInvalidatesTheKeyAndFallsBackToThePassword(): Unit =
         runBlocking {
             val lock = lockedWith("correct horse")

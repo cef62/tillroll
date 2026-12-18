@@ -1,6 +1,5 @@
 package app.tillroll.android.spike
 
-import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -12,14 +11,13 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import app.tillroll.shared.receipt.OcrLine
-import app.tillroll.shared.receipt.OcrReceipt
-import app.tillroll.shared.receipt.ReceiptParser
+import app.tillroll.scan.receipt.OcrReceipt
+import app.tillroll.scan.receipt.ReceiptParser
+import app.tillroll.scan.toOcr
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
-import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.serialization.json.Json
@@ -152,24 +150,6 @@ class ScanSpikeActivity : ComponentActivity() {
         }
         next(0)
     }
-
-    private fun Text.toOcr(
-        width: Int,
-        height: Int,
-        ms: Long,
-    ) = OcrReceipt(
-        engine = "mlkit-text-recognition-latin",
-        imageWidth = width,
-        imageHeight = height,
-        ocrMs = ms,
-        lines =
-            textBlocks.flatMapIndexed { b, block ->
-                block.lines.map { line ->
-                    val r = line.boundingBox ?: Rect()
-                    OcrLine(line.text, r.left, r.top, r.right, r.bottom, b)
-                }
-            },
-    )
 
     /** A file name only: a provider's display name like "../x.jpg" must not leave the output folder. */
     private fun displayName(uri: Uri): String =

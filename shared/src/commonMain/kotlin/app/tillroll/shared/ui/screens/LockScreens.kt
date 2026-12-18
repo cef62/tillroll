@@ -2,6 +2,7 @@ package app.tillroll.shared.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +18,9 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -37,8 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,9 +78,12 @@ fun LockScreen(lock: AppLock) {
         if (!busy && password.text.isNotEmpty()) {
             busy = true
             scope.launch {
-                lock.unlock(password.text.toString())
-                password.clearText()
-                busy = false
+                try {
+                    lock.unlock(password.text.toString())
+                } finally {
+                    password.clearText()
+                    busy = false
+                }
             }
         }
     }
@@ -87,12 +97,20 @@ fun LockScreen(lock: AppLock) {
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                TillrollIcons.Lock,
-                contentDescription = null,
-                Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
+            // The password check takes about a second (PBKDF2, ADR 0110): a ring turns around the lock meanwhile.
+            Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                if (busy) {
+                    CircularProgressIndicator(
+                        Modifier.fillMaxSize().semantics(properties = checking),
+                    )
+                }
+                Icon(
+                    TillrollIcons.Lock,
+                    contentDescription = null,
+                    Modifier.size(48.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
             Text(
                 Strings.LOCKED_TITLE,
                 Modifier.semantics { heading() },
@@ -110,8 +128,8 @@ fun LockScreen(lock: AppLock) {
             )
             Button(
                 onClick = { submit() },
-                // Always enabled (submit ignores an empty field): a disabled button's text fails the contrast check.
-                enabled = !busy,
+                // Always enabled (submit ignores an empty field and a second tap while checking): a disabled
+                // button's text fails the contrast check.
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(Strings.UNLOCK)
@@ -234,6 +252,11 @@ private fun PasswordDialog(
                     PasswordField(Strings.NEW_PASSWORD, new)
                     PasswordField(Strings.CONFIRM_PASSWORD, repeat)
                 }
+                if (busy) {
+                    LinearProgressIndicator(
+                        Modifier.fillMaxWidth().semantics(properties = checking),
+                    )
+                }
                 error?.let {
                     Text(
                         it,
@@ -282,6 +305,12 @@ private fun PasswordField(
     state: TextFieldState,
 ) {
     OutlinedSecureTextField(state = state, label = { Text(label) })
+}
+
+// TalkBack announces the check when it starts, without the user moving focus to the indicator.
+private val checking: SemanticsPropertyReceiver.() -> Unit = {
+    contentDescription = Strings.CHECKING_PASSWORD
+    liveRegion = LiveRegionMode.Polite
 }
 
 private fun LockMessage.text(): String =
