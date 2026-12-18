@@ -66,5 +66,8 @@ A new `:backup` module (lane 2E) over the frozen repository interfaces, with `Ba
   the system picker and a real provider waits for it.
 - Folder files are written in place: a failure mid-write (disk full) damages that file, and root files may hold
   entries found nowhere else (marked `ponytail:` in `TreeFolder`; swap a temporary file in if that is seen).
+- Import checks `updatedAt` and then writes, not atomically: a save in between can lose to an older file. Restore
+  is safe (nothing else writes a fresh store); a manual import in a running app needs a conditional upsert in
+  `ExpenseRepository` or a shared write lock first (marked `ponytail:`). 2Z decides before it offers manual import.
 - The device test runs `TreeFolder` through a test documents provider, not a cloud provider; Drive and others may be
   slower than the measured times.

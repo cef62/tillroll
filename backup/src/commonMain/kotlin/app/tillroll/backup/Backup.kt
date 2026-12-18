@@ -63,8 +63,13 @@ class Scan internal constructor(
     internal val listed: List<ExpenseFile> = expenses,
     /** Root and expense JSON files that could not be read or used: export must not overwrite or delete them. */
     internal val unusable: Set<String> = emptySet(),
+    /** At least one export file was read, even if it lists nothing (the export of an empty store). */
+    internal val recognized: Boolean = expenses.isNotEmpty(),
 ) {
     val isEmpty: Boolean get() = categories.isEmpty() && accounts.isEmpty() && budgets.isEmpty() && expenses.isEmpty()
+
+    /** No export here at all: restore must not erase anything for it. */
+    val hasNoExport: Boolean get() = !recognized
 }
 
 private const val CATEGORIES = "categories.json"
@@ -99,6 +104,7 @@ private fun read(
     problems: MutableList<Problem>,
 ): Scan {
     val unusable = HashSet<String>()
+    var recognized = false
 
     fun <F> decode(
         path: String,
@@ -117,6 +123,7 @@ private fun read(
     ): List<T> {
         if (path !in listing) return emptyList()
         val all = decode(path, serializer)?.let(items) ?: return emptyList()
+        recognized = true
         return all.distinctBy(id).also {
             if (it.size != all.size) problems += Problem(path, "duplicate ids: only the first of each is imported")
         }
@@ -128,6 +135,10 @@ private fun read(
 
     val found = LinkedHashMap<ExpenseId, Pair<String, ExpenseFile>>()
     val listed = HashMap<ExpenseId, ExpenseFile>()
+    // A JSON in a month folder under another name ("e1 (1).json" from a copy) is not imported: say so.
+    listing.keys
+        .filter { it.count { c -> c == '/' } == 2 && it.endsWith(".json") && !EXPENSE_FILE.matches(it) }
+        .forEach { problems += Problem(it, "not named <expense id>.json: ignored") }
     for (path in listing.keys.filter { EXPENSE_FILE.matches(it) }.sorted()) {
         val read = decode(path, ExpenseFile.serializer()) ?: continue
         // A file whose name or folder disagrees with its content would be duplicated by the next export.
@@ -173,6 +184,7 @@ private fun read(
         problems,
         expenses.map { listed.getValue(it.expense.id) },
         unusable,
+        recognized || expenses.isNotEmpty(),
     )
 }
 
@@ -373,6 +385,9 @@ class Backup(
             for (file in s.expenses) {
                 val e = file.expense
                 val jsonPath = ExportFormat.path(file)
+                // ponytail: get then upsert is not atomic; a save between them (the scan screen confirming a draft)
+                // can lose to an older file. Restore imports into a store nothing else writes; a manual import in a
+                // running app needs a conditional upsert in ExpenseRepository (a contract change) or a write lock.
                 val local = expenses.get(e.id)
                 when {
                     local == null -> {

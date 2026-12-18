@@ -81,6 +81,17 @@ class BackupCarryTest {
             }
         }
 
+    @Test fun anEmptyExportIsAnExportAndARenamedJsonIsReported(): Unit =
+        runBlocking {
+            val folder = MapFolder()
+            FakeStore().backup.export(folder)
+            assertTrue(!scan(folder).hasNoExport, "empty export not recognized: ${folder.files.keys}")
+            assertTrue(scan(MapFolder()).hasNoExport)
+            val (full, _) = setup()
+            full.files["2026/10/e1 (1).json"] = full.files.getValue("2026/10/e1.json")
+            assertTrue(scan(full).problems.any { it.path == "2026/10/e1 (1).json" })
+        }
+
     @Test fun aPhotoOnlyAnOlderCopyListsIsCarriedNotOrphaned(): Unit =
         runBlocking {
             val (folder, photo) = setup()

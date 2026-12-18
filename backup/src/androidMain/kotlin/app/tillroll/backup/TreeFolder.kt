@@ -75,13 +75,7 @@ class TreeFolder(
             val siblings = children(path, id)
             val entry =
                 siblings[name] ?: if (create) {
-                    val made =
-                        checkNotNull(
-                            DocumentsContract.createDocument(resolver, uri(id), Document.MIME_TYPE_DIR, name),
-                        ) {
-                            "cannot create folder $path$name"
-                        }
-                    Entry(DocumentsContract.getDocumentId(made), true, null).also {
+                    Entry(exact(id, Document.MIME_TYPE_DIR, name), true, null).also {
                         siblings[name] = it
                         listings["$path$name/"] = HashMap()
                     }
@@ -155,6 +149,15 @@ class TreeFolder(
                 "pdf" -> "application/pdf"
                 else -> "application/octet-stream"
             }
+        return exact(dirId, mime, name)
+    }
+
+    /** Creates [name] in [dirId] with exactly that name, or fails and leaves nothing behind. Returns its id. */
+    private fun exact(
+        dirId: String,
+        mime: String,
+        name: String,
+    ): String {
         val made =
             checkNotNull(DocumentsContract.createDocument(resolver, uri(dirId), mime, name)) { "cannot create $name" }
         // Providers may change the name (append the type's extension, add " (1)"); the layout needs it exact.

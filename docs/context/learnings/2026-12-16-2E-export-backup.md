@@ -50,6 +50,8 @@
   anyway; erase destroyed the key even if the database file survived; an older duplicate expense JSON was deleted
   while it was the only one listing a photo. Fixed with a host test for the last. Rule: when export deletes a file,
   everything that file referenced must be carried by what replaces it.
+- Copilot's next pass: the same " (1)" rename for month folders, a valid empty export refused by restore, and
+  renamed JSON files skipped without a problem. Fixed; the non-atomic import check is recorded in ADR 0120.
 - Estimate vs actual: estimated half a day; about 4 hours of agent time over four review rounds, five CI rounds (one ktlint
   difference between the CLI and the Gradle plugin). The emulator run measured export 10.1 s and erase + restore
   6.1 s for 500 receipts (~107 MB).

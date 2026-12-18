@@ -45,7 +45,7 @@ suspend fun restore(
     name: String = TillrollData.DB_NAME,
 ): Restored {
     val found = scan(folder)
-    if (found.isEmpty) return Restored.NothingToRestore(found.problems)
+    if (found.hasNoExport) return Restored.NothingToRestore(found.problems)
     // Before erase, removed only after a full import: an interrupted restore is visible on the next start.
     marker(context).createNewFile()
     TillrollData.erase(context, name)
