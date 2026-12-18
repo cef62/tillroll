@@ -135,6 +135,7 @@ check_until_ready() {
       fi
       sleep 1
     done
+    break # neither answer: tapping again could start the install, so fail with the screen
   done
   dump >&2
   fail "no 'Version $version is ready' on screen"
