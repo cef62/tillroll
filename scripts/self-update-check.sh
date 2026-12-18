@@ -132,7 +132,7 @@ check_until_ready() {
       screen=$(dump)
       if find_node "Version $version is ready" <<<"$screen" >/dev/null; then
         for _ in $(seq 1 10); do
-          rules_log=$(adb logcat -d -s TillrollUpdater:I TillrollUpdater:W | tr -d '\r')
+          rules_log=$(adb logcat -d -s TillrollUpdater:I | tr -d '\r')
           [[ $rules_log == *"rules refresh"* ]] && break
           sleep 1
         done
