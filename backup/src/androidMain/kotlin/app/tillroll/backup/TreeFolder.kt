@@ -62,9 +62,12 @@ class TreeFolder(
                 check(!c.extras.getBoolean(DocumentsContract.EXTRA_LOADING)) {
                     "the backup folder is still loading '$path': try again in a moment"
                 }
+                c.extras.getString(DocumentsContract.EXTRA_ERROR)?.let { error("cannot list '$path': $it") }
                 while (c.moveToNext()) {
                     val isDir = c.getString(2) == Document.MIME_TYPE_DIR
-                    out[c.getString(1)] = Entry(c.getString(0), isDir, if (isDir || c.isNull(3)) null else c.getLong(3))
+                    val entry = Entry(c.getString(0), isDir, if (isDir || c.isNull(3)) null else c.getLong(3))
+                    // Two documents with one name (some providers allow it): which one the layout means is unknown.
+                    check(out.put(c.getString(1), entry) == null) { "two items named '$path${c.getString(1)}'" }
                 }
             }
             out
