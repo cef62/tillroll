@@ -122,8 +122,8 @@ tap_on() {
 # Taps App updates until the update shows. Right after boot the emulator can fail to reach the host (10.0.2.2) for
 # a while; the app then says so, and a user would tap again.
 check_until_ready() {
-  local screen
-  for _ in 1 2 3 4 5; do
+  local screen deadline=$((SECONDS + 180))
+  while ((SECONDS < deadline)); do
     tap "App updates"
     for _ in $(seq 1 30); do
       screen=$(dump)
@@ -153,7 +153,9 @@ open_settings() {
   tap Settings exact
   wait_for "App updates" >/dev/null
   # The parsing rules row is the last one and can sit half under the navigation bar on small screens: scroll to it.
-  adb shell input swipe 160 450 160 150 300
+  local w h
+  read -r w h < <(dev wm size | sed -nE 's/.*: ([0-9]+)x([0-9]+).*/\1 \2/p' | tail -1)
+  adb shell input swipe $((w / 2)) $((h * 70 / 100)) $((w / 2)) $((h * 25 / 100)) 300
   wait_for "Payment parsing rules" >/dev/null
 }
 
@@ -188,6 +190,8 @@ echo "1. Tampered rules and an APK with the wrong hash are refused"
 open_settings
 check_until_ready
 wait_for "Version $bundled" exact >/dev/null 5 # a tampered file would show "Version $served"
+# A rules download that failed on the network would also leave "Version $bundled": prove the app got the file.
+grep -q 'GET /download/rules/rules.json.sig' "$log" || fail "the app never fetched the tampered rules file"
 tap "App updates"
 wait_for "failed its security check" >/dev/null 60
 [ "$(info versionCode)" = "$from" ] || fail "an APK with the wrong hash was installed"

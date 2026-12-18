@@ -12,4 +12,7 @@
   - Inside a loop that drives system UI, tap only what the current dump shows (`tap_on`), never a waiting `tap`.
   - Retry a network step the way a user would when the app reports the server unreachable.
   - Scroll a row into view before asserting on it, and assert through `wait_for` so a failure prints the screen.
+- Review (PASS) also asked: prove step 1 fetched the tampered file (server log), bound the network retry by time
+  (180 s), size the swipe from `wm size`.
+- Estimate vs actual: planned 30 minutes; about 45 minutes, most of it reading three CI logs.
 - Learnings that applied: 2026-12-16-3B-self-updater (act on the current screen each pass).
