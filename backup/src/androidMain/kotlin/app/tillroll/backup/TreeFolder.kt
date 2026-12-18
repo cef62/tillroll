@@ -56,6 +56,12 @@ class TreeFolder(
                     "cannot list '$path' in the backup folder"
                 }
             cursor.use { c ->
+                // A provider still fetching (cloud folders) returns a partial list: restore would miss files and
+                // export would think them gone. Fail; the user retries once the folder has loaded.
+                // ponytail: no wait-and-requery; add one with a content observer if users hit this often.
+                check(!c.extras.getBoolean(DocumentsContract.EXTRA_LOADING)) {
+                    "the backup folder is still loading '$path': try again in a moment"
+                }
                 while (c.moveToNext()) {
                     val isDir = c.getString(2) == Document.MIME_TYPE_DIR
                     out[c.getString(1)] = Entry(c.getString(0), isDir, if (isDir || c.isNull(3)) null else c.getLong(3))
