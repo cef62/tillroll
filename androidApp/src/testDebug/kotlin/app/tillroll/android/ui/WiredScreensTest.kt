@@ -194,7 +194,7 @@ class WiredDemo {
     )
 
     val store =
-        MemoryStore(
+        MemoryRepositories(
             expenses =
                 listOf(
                     expense("e1", Money.parse("70.00", Currency.EUR), groceries, 3, "Mercato Centrale"),

@@ -27,7 +27,7 @@ import kotlin.time.Duration
 import kotlin.time.Instant
 
 /** The five repositories in memory, observable like Room's, for UI tests of the wired screens. Newest first. */
-class MemoryStore(
+class MemoryRepositories(
     expenses: List<Expense> = emptyList(),
     categories: List<Category> = emptyList(),
     budgets: List<Budget> = emptyList(),
