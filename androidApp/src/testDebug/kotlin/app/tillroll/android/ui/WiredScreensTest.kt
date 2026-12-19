@@ -1,6 +1,11 @@
 package app.tillroll.android.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -37,6 +42,7 @@ import app.tillroll.shared.ui.theme.TillrollTheme
 import app.tillroll.spending.AlertingExpenses
 import app.tillroll.spending.BudgetStatus
 import app.tillroll.spending.ui.ExpenseDetailRoute
+import app.tillroll.spending.ui.ExpenseDetailScreen
 import app.tillroll.spending.ui.ExpensesRoute
 import app.tillroll.spending.ui.LimitsRoute
 import app.tillroll.spending.ui.OverviewRoute
@@ -125,6 +131,43 @@ class WiredFlowTest {
         navigator.select(Tab.Overview)
         compose.waitForIdle()
         compose.onNodeWithText("Groceries: 82% of the €100.00 limit used").assertExists()
+    }
+
+    @Test
+    fun aTapOnACategoryWinsOverASuggestionThatLoadsLaterAndConfirmWaitsForIt() {
+        val demo = WiredDemo()
+        val draft =
+            demo.store.expenseRows.value
+                .getValue(ExpenseId(WiredDemo.DRAFT))
+        val categories =
+            demo.store.categoryRows.value.values
+                .sortedBy { it.name }
+        var suggestion by mutableStateOf<CategoryId?>(null)
+        var ready by mutableStateOf(false)
+        val confirmed = mutableListOf<CategoryId?>()
+        compose.setContent {
+            TillrollTheme {
+                ExpenseDetailScreen(
+                    draft,
+                    categories,
+                    null,
+                    emptyList(),
+                    suggestion,
+                    {},
+                    {},
+                    { confirmed += it },
+                    {},
+                    suggestionReady = ready,
+                )
+            }
+        }
+        compose.onNodeWithText("Confirm").assertIsNotEnabled()
+        compose.onNodeWithText("Travel").performClick()
+        suggestion = CategoryId("groceries")
+        ready = true
+        compose.waitForIdle()
+        compose.onNodeWithText("Confirm").assertIsEnabled().performClick()
+        assertEquals(listOf<CategoryId?>(CategoryId("travel")), confirmed)
     }
 
     @Test

@@ -101,7 +101,8 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
 - Wallet parsing rules are data: `rules/rules.json` (shipped as the asset `rules.json`). Step 3B owns its `format`,
   `version`, signature and refresh; the `wallet` object is 2A's (ADR 0080). A Wallet format change is a template
   edit there. Open the store only through `AppData.open`, never a second `TillrollData.open`. Save expenses through
-  `Store.expenses`, which raises budget alerts; only backup uses `Store.data` (ADR 0150). In Compose, reach the
+  `Store.expenses`, which raises budget alerts; only backup uses `Store.data` (ADR 0150). The daily reminder check
+  in `:reminders` is the one reader that opens its own handle. In Compose, reach the
   store through `WithStore`, which rebuilds its content when a restore replaces the store.
 - Repository interfaces in `shared/domain/Repositories.kt` and the export schema `docs/export/export-v1.schema.json`
   are frozen: changing either needs an ADR.

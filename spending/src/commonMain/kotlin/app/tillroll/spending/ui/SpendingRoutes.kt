@@ -128,11 +128,14 @@ fun ExpenseDetailRoute(
         value = expense?.accountId?.let { accounts.get(it) }
     }
     val files by produceState(emptyList(), id, expense?.updatedAt) { value = attachments.list(id) }
-    // Only a draft needs one; learned from every confirmed expense (ADR 0100).
-    val suggested by produceState<CategoryId?>(null, expense?.merchant, expense?.status) {
+    // Only a draft needs one; learned from every confirmed expense (ADR 0100). Wrapped, so the screen knows when
+    // it has loaded.
+    val suggestion by produceState<Loaded<CategoryId?>?>(null, expense?.merchant, expense?.status) {
+        // Back to "loading" on every restart: a stale answer must not enable Confirm early.
+        value = null
         val draft = expense?.takeIf { it.status == ExpenseStatus.DRAFT && it.categoryId == null }
-        value =
-            draft?.let { CategoryLearner.learn(expenses.all(), categories.observeAll().first()).suggest(it.merchant) }
+        val learned = draft?.let { CategoryLearner.learn(expenses.all(), categories.observeAll().first()) }
+        value = Loaded(draft?.let { learned?.suggest(it.merchant) })
     }
     if (loaded == null) return
     ExpenseDetailScreen(
@@ -140,7 +143,8 @@ fun ExpenseDetailRoute(
         categories = allCategories,
         account = account,
         attachments = files,
-        suggested = suggested,
+        suggested = suggestion?.value,
+        suggestionReady = suggestion != null,
         onBack = onClose,
         onEdit = onEdit,
         onConfirm = { category -> writes.launch { confirmDraft(expenses, id, category) } },

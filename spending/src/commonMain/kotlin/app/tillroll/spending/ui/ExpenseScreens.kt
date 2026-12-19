@@ -142,7 +142,9 @@ private fun ExpenseListRow(
 
 /**
  * One expense. A draft shows a confirm card with the category choice, preselected with [suggested] when the draft
- * has none, so confirming is one tap and the category is always one the user saw. [expense] null: it was deleted.
+ * has none, so confirming is one tap and the category is always one the user saw. [suggestionReady] false: the
+ * suggestion is still loading, so Confirm waits rather than save "no category" by accident. [expense] null: it was
+ * deleted.
  */
 @Composable
 fun ExpenseDetailScreen(
@@ -156,6 +158,7 @@ fun ExpenseDetailScreen(
     onConfirm: (CategoryId?) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    suggestionReady: Boolean = true,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     ScreenScaffold(
@@ -180,7 +183,7 @@ fun ExpenseDetailScreen(
                 )
             }
             if (expense.status == ExpenseStatus.DRAFT) {
-                DraftCard(expense.categoryId ?: suggested, categories, onConfirm)
+                DraftCard(expense.categoryId ?: suggested, categories, suggestionReady, onConfirm)
             }
             Field(SpendingStrings.DATE, expense.occurrence.date.display())
             expense.converted?.let { Field(SpendingStrings.BILLED_AS, it.display()) }
@@ -230,10 +233,12 @@ fun ExpenseDetailScreen(
 private fun DraftCard(
     initial: CategoryId?,
     categories: List<Category>,
+    ready: Boolean,
     onConfirm: (CategoryId?) -> Unit,
 ) {
-    // Keyed on the starting choice: a suggestion that loads after the screen opens still preselects.
-    var picked by remember(initial) { mutableStateOf(initial) }
+    // The user's own tap wins over a suggestion that loads after it; until the first tap, the suggestion shows.
+    var tapped by remember { mutableStateOf<Tap?>(null) }
+    val picked = tapped?.category ?: initial.takeIf { tapped == null }
     val choices = categories.filter { !it.archived || it.id == initial }
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -252,17 +257,24 @@ private fun DraftCard(
                         FilterChip(
                             selected = picked == category.id,
                             // Tapping the picked category again clears it: no category is a choice too.
-                            onClick = { picked = if (picked == category.id) null else category.id },
+                            onClick = { tapped = Tap(if (picked == category.id) null else category.id) },
                             label = { Text(category.name) },
                             modifier = Modifier.heightIn(min = 48.dp),
                         )
                     }
                 }
             }
-            Button(onClick = { onConfirm(picked) }, Modifier.heightIn(min = 48.dp)) { Text(SpendingStrings.CONFIRM) }
+            Button(onClick = { onConfirm(picked) }, Modifier.heightIn(min = 48.dp), enabled = ready) {
+                Text(SpendingStrings.CONFIRM)
+            }
         }
     }
 }
+
+/** A category chosen by tapping; [category] null: the user cleared it. */
+private class Tap(
+    val category: CategoryId?,
+)
 
 @Composable
 private fun Field(

@@ -67,6 +67,19 @@ class AlertingExpensesTest {
         }
 
     @Test
+    fun deletingARefundThatPushesSpendingBackOver80PercentAlerts() =
+        runTest {
+            repo.upsert(expense(eur("90"), groceries, id = "a"))
+            repo.upsert(expense(eur("-20"), groceries, id = "refund"))
+            repo.delete(ExpenseId("refund"))
+            assertEquals(listOf(listOf("b-groceries-EUR"), listOf("b-groceries-EUR")), raised)
+            assertEquals(null, store.get(ExpenseId("refund")))
+            // Deleting what is not there changes nothing and alerts nothing.
+            repo.delete(ExpenseId("missing"))
+            assertEquals(2, raised.size)
+        }
+
+    @Test
     fun aFailingAlertNeverUndoesTheSave() =
         runTest {
             val failing = AlertingExpenses(store, budgets) { error("notifications off") }

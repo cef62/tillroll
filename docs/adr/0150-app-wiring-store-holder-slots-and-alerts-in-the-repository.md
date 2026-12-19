@@ -35,14 +35,18 @@ and limits, budget alerts after every save, and Settings entries for export and 
   app is unlocked and retries while it is unavailable; the listener opens it when a payment arrives. Screens draw
   through `WithStore(title, onBack) { store -> }`, which shows opening, key-lost and restoring states and is keyed on
   the `Store`, so a restore that replaces it rebuilds every screen. The capture cache is keyed on the `Store` too.
-- **Alerts in the repository.** `Store.expenses` is `AlertingExpenses` (`:spending`): around each `upsert` it reads
+  The daily reminder check (ADR 0130) is the one exception: it runs in `:reminders`, which cannot see `AppData`,
+  and opens its own read-only handle, as before.
+- **Alerts in the repository.** `Store.expenses` is `AlertingExpenses` (`:spending`): around each `upsert` and
+  `delete` (deleting a refund raises spending) it reads
   the budget statuses of the expense's month, saves, reads them again and passes `raisedAlerts` to `BudgetAlerts`,
   which posts one notification per budget (a later level replaces it). Saves through one store run one at a time.
   Alerts are best effort: a failed read or notification never undoes the save. `Store.data` is the plain store for
   backup and restore, which must not alert.
 - **Expenses tab.** Drafts from every month first ("To confirm"), then the month's confirmed expenses with a month
   switcher. The detail shows every field, Edit (the Z2 form), Delete (asks first), and for a draft a confirm card with
-  the category chips, preselected with the learner's suggestion (ADR 0100) when the draft has none. Confirming there
+  the category chips, preselected with the learner's suggestion (ADR 0100) when the draft has none; Confirm waits
+  for the suggestion to load, and a tap always wins over a suggestion that arrives later. Confirming there
   saves the category the user saw, never a hidden guess (the 2B lesson). It reads the stored copy first and leaves an
   expense already confirmed alone.
 - **Backup in Settings.** The folder comes from the system picker (`OpenDocumentTree`) with a persisted grant, kept
@@ -63,3 +67,4 @@ and limits, budget alerts after every save, and Settings entries for export and 
   it is ever seen.
 - Quick confirm duplicates a small part of the Z2 form (status and category only); everything else goes through Edit.
 - Import from a folder into a running app stays out (ADR 0120); restore is the only way back from a folder.
+- The gate test runs on the debug build; the R8 build is checked at the release step (ADR 0151).
