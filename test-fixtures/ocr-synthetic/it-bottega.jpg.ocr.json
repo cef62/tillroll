@@ -1,0 +1,202 @@
+{
+ "version": 1,
+ "engine": "synthetic",
+ "imageWidth": 960,
+ "imageHeight": 784,
+ "ocrMs": 0,
+ "parseMs": 0,
+ "lines": [
+  {
+   "text": "BOTTEGA ROSSI S.R.L.",
+   "left": 30,
+   "top": 40,
+   "right": 390,
+   "bottom": 72,
+   "block": 0
+  },
+  {
+   "text": "Via dei Mille 12 - Milano",
+   "left": 30,
+   "top": 84,
+   "right": 480,
+   "bottom": 116,
+   "block": 0
+  },
+  {
+   "text": "P.IVA 01234567890",
+   "left": 30,
+   "top": 128,
+   "right": 336,
+   "bottom": 160,
+   "block": 0
+  },
+  {
+   "text": "DOCUMENTO COMMERCIALE",
+   "left": 30,
+   "top": 172,
+   "right": 408,
+   "bottom": 204,
+   "block": 0
+  },
+  {
+   "text": "di vendita o prestazione",
+   "left": 30,
+   "top": 216,
+   "right": 462,
+   "bottom": 248,
+   "block": 0
+  },
+  {
+   "text": "DESCRIZIONE",
+   "left": 30,
+   "top": 260,
+   "right": 228,
+   "bottom": 292,
+   "block": 0
+  },
+  {
+   "text": "PANE INTEGRALE",
+   "left": 30,
+   "top": 304,
+   "right": 282,
+   "bottom": 336,
+   "block": 0
+  },
+  {
+   "text": "LATTE FRESCO",
+   "left": 30,
+   "top": 348,
+   "right": 246,
+   "bottom": 380,
+   "block": 0
+  },
+  {
+   "text": "FORMAGGIO",
+   "left": 30,
+   "top": 392,
+   "right": 192,
+   "bottom": 424,
+   "block": 0
+  },
+  {
+   "text": "2 x 2,00",
+   "left": 30,
+   "top": 436,
+   "right": 174,
+   "bottom": 468,
+   "block": 0
+  },
+  {
+   "text": "ACQUA NAT.",
+   "left": 30,
+   "top": 480,
+   "right": 210,
+   "bottom": 512,
+   "block": 0
+  },
+  {
+   "text": "TOTALE COMPLESSIVO",
+   "left": 30,
+   "top": 524,
+   "right": 354,
+   "bottom": 556,
+   "block": 0
+  },
+  {
+   "text": "di cui IVA",
+   "left": 30,
+   "top": 568,
+   "right": 210,
+   "bottom": 600,
+   "block": 0
+  },
+  {
+   "text": "Pagamento elettronico",
+   "left": 30,
+   "top": 612,
+   "right": 408,
+   "bottom": 644,
+   "block": 0
+  },
+  {
+   "text": "03-11-2026 18:42",
+   "left": 30,
+   "top": 656,
+   "right": 318,
+   "bottom": 688,
+   "block": 0
+  },
+  {
+   "text": "DOCUMENTO N. 0123-0045",
+   "left": 30,
+   "top": 700,
+   "right": 426,
+   "bottom": 732,
+   "block": 0
+  },
+  {
+   "text": "IVA  Prezzo(\u20ac)",
+   "left": 648,
+   "top": 262,
+   "right": 900,
+   "bottom": 290,
+   "block": 1
+  },
+  {
+   "text": "4%  3,20",
+   "left": 756,
+   "top": 306,
+   "right": 900,
+   "bottom": 334,
+   "block": 1
+  },
+  {
+   "text": "4%  1,90",
+   "left": 756,
+   "top": 350,
+   "right": 900,
+   "bottom": 378,
+   "block": 1
+  },
+  {
+   "text": "10%  9,60",
+   "left": 738,
+   "top": 394,
+   "right": 900,
+   "bottom": 422,
+   "block": 1
+  },
+  {
+   "text": "22%  4,00",
+   "left": 738,
+   "top": 482,
+   "right": 900,
+   "bottom": 510,
+   "block": 1
+  },
+  {
+   "text": "18,70",
+   "left": 810,
+   "top": 526,
+   "right": 900,
+   "bottom": 554,
+   "block": 1
+  },
+  {
+   "text": "1,52",
+   "left": 828,
+   "top": 570,
+   "right": 900,
+   "bottom": 598,
+   "block": 1
+  },
+  {
+   "text": "18,70",
+   "left": 810,
+   "top": 614,
+   "right": 900,
+   "bottom": 642,
+   "block": 1
+  }
+ ]
+}

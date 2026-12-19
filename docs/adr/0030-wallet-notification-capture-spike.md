@@ -1,6 +1,6 @@
 # 0030. Wallet notification capture: how spike 1A measures formats and access
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-08
 - Step: 1A
 
@@ -81,8 +81,8 @@ Diagnostics to record in the PR: `adb shell appops get app.tillroll ACCESS_RESTR
   purchase on another device. Play services is dropped from the listener's sources.
 - Connect events show the listener came back by itself after each restart, including an OS update.
 
-Parser change: none needed; all 5 real shapes pass. Fixtures are in `WalletParserTest.real`, anonymised (merchant
-names and card nicknames replaced, amounts and spacing kept).
+Parser change: none needed; all 5 real shapes pass. The anonymised fixtures (merchant names and card nicknames
+replaced, amounts and spacing kept) now live in `:capture` `WalletParserTest.real`, which step 2A built on this spike.
 
 Capture rate against Wallet's activity list (owner's screenshots of 4 cards, 2026-12-16): Wallet lists 6 payments
 from 2026-12-08 18:54 to 2026-12-15 10:55; the log has 5 (83%). Missed: one supermarket payment of 2026-12-12 with no
@@ -100,8 +100,13 @@ default name with the last digits (`€51.30 with <Bank> Mastercard ••NNNN`)
 never compete with it. Online purchases confirmed on another device ("Complete your purchase" from Play services) also
 get a normal Wallet payment notification about 25 seconds later.
 
-Open for the gate: 90%+ capture over the whole window (83% after the first week). The USD notification is waived
-(ADR 0031).
+Final capture rate (owner's Wallet screenshots of all 4 cards, 2026-12-19): Wallet lists 11 payments from
+2026-12-08 18:54 to 2026-12-19 15:30; the log has 10 (91%). The only miss is still the payment of 2026-12-12. The
+Wallet website shows USD as `$38.99`, the phone app as `US$18.30`: the symbol depends on the surface, and the parser
+reads both. The USD notification is waived (ADR 0031).
+
+Spike code (`WalletListener`, the draft parser in `:shared`) stays in this PR's history and is not merged: step 2A's
+`:capture` module and `WalletListenerService` replace it.
 
 ## Consequences
 

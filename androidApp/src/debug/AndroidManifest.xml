@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: spike 1B scan screen with its own launcher icon (ADR 0020), reminder reboot check (ADR 0130). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Step 2A device test: the debug app posts fake Wallet notifications on its test channel (ADR 0080). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <activity
+            android:name="app.tillroll.android.spike.ScanSpikeActivity"
+            android:exported="true"
+            android:label="Tillroll scan spike"
+            android:theme="@android:style/Theme.Material.Light">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Step 2F reboot check (ADR 0130). DUMP: only the adb shell can send it, no other app. -->
+        <receiver
+            android:name="app.tillroll.android.debug.RebootArmReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+
+</manifest>

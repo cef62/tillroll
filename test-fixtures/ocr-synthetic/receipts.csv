@@ -1,0 +1,7 @@
+file,total,currency,date,shop,payment,kind
+it-bottega.jpg,18.70,EUR,2026-11-03,Bottega Rossi,card,other
+it-farmacia.jpg,1234.50,EUR,2026-10-21,Farmacia Centrale,card,other
+it-trattoria.jpg,56.00,EUR,2026-12-01,Trattoria da Gino,card,other
+us-market.jpg,23.89,USD,2026-09-14,Corner Market,card,other
+us-pharmacy.jpg,8.62,USD,2026-08-02,Main Street Pharmacy,card,other
+us-diner.jpg,54.00,USD,2026-07-04,Blue Door Diner,card,other

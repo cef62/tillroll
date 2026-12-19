@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Tillroll" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
+    </style>
+
+    <color name="surface">#0E1513</color>
+</resources>

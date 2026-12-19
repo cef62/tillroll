@@ -24,5 +24,8 @@
   captured the account email in a contacts-sync notification. Rule: size a capture window from the owner's real
   payment rate and travel dates, not a fixed 7 days; log only the package you need, since a broad listener sweeps in
   personal data.
+- Close: 10 payments and 91% capture after 11 days; step 2A merged its own listener and parser (with 1A's fixtures)
+  before 1A closed, so 1A's code was dropped at merge and only docs and new fixtures landed. Rule: when a later step
+  builds on a spike before the spike merges, merge the spike as docs and fixtures only.
 - Estimate vs actual: planned at 7 days of calendar time for the log; code done in about an hour, device result
   pending.

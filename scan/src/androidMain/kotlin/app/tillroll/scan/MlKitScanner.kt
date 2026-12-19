@@ -1,0 +1,124 @@
+package app.tillroll.scan
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Rect
+import android.net.Uri
+import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import app.tillroll.scan.receipt.OcrLine
+import app.tillroll.scan.receipt.OcrReceipt
+import com.google.android.gms.tasks.Task
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.google.mlkit.vision.text.Text
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.security.MessageDigest
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * ML Kit document scanner (full mode, one page, gallery import allowed) and bundled Latin text recognition, as in
+ * spike 1B (ADR 0020). Everything runs on the phone; nothing is uploaded. [onLaunch] runs right before the scanner
+ * activity opens, e.g. to tell the app lock that this trip away is the app's own (proposed by 2D in PR 28).
+ */
+@Composable
+fun rememberMlKitScanner(onLaunch: () -> Unit = {}): ReceiptScanner {
+    val context = LocalContext.current
+    val pending = remember { arrayOfNulls<CompletableDeferred<ActivityResult>>(1) }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            pending[0]?.complete(result)
+        }
+    return remember(context, launcher) {
+        ReceiptScanner {
+            val activity = context.findActivity()
+            val options =
+                GmsDocumentScannerOptions
+                    .Builder()
+                    .setGalleryImportAllowed(true)
+                    .setPageLimit(1)
+                    .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                    .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                    .build()
+            val intent = GmsDocumentScanning.getClient(options).getStartScanIntent(activity).await()
+            val result = CompletableDeferred<ActivityResult>().also { pending[0] = it }
+            onLaunch()
+            launcher.launch(IntentSenderRequest.Builder(intent).build())
+            val done = result.await()
+            pending[0] = null
+            val uri =
+                done
+                    .takeIf { it.resultCode == Activity.RESULT_OK }
+                    ?.let { GmsDocumentScanningResult.fromActivityResultIntent(it.data) }
+                    ?.pages
+                    ?.firstOrNull()
+                    ?.imageUri ?: return@ReceiptScanner null
+            read(context, uri)
+        }
+    }
+}
+
+private suspend fun read(
+    context: Context,
+    uri: Uri,
+): ScannedReceipt {
+    val jpeg =
+        withContext(Dispatchers.IO) {
+            checkNotNull(context.contentResolver.openInputStream(uri)) { "scan not readable" }.use { it.readBytes() }
+        }
+    val sha256 = MessageDigest.getInstance("SHA-256").digest(jpeg).joinToString("") { "%02x".format(it) }
+    // The clock starts before decoding, as in spike 1B: "scan to result" includes reading the image.
+    val start = SystemClock.elapsedRealtime()
+    val image = withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) }
+    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    val text = recognizer.use { it.process(image).await() }
+    return ScannedReceipt(jpeg, sha256, text.toOcr(image.width, image.height, SystemClock.elapsedRealtime() - start))
+}
+
+/** ML Kit's result in the `<image>.ocr.json` format: every line with its box and block index (ADR 0020). */
+fun Text.toOcr(
+    width: Int,
+    height: Int,
+    ms: Long,
+) = OcrReceipt(
+    engine = "mlkit-text-recognition-latin",
+    imageWidth = width,
+    imageHeight = height,
+    ocrMs = ms,
+    lines =
+        textBlocks.flatMapIndexed { b, block ->
+            block.lines.map { line ->
+                val r = line.boundingBox ?: Rect()
+                OcrLine(line.text, r.left, r.top, r.right, r.bottom, b)
+            }
+        },
+)
+
+private tailrec fun Context.findActivity(): Activity =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> error("the scanner needs an activity")
+    }
+
+private suspend fun <T> Task<T>.await(): T =
+    suspendCancellableCoroutine { cont ->
+        addOnSuccessListener { cont.resume(it) }
+        addOnFailureListener { cont.resumeWithException(it) }
+        addOnCanceledListener { cont.cancel() }
+    }

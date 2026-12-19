@@ -1,0 +1,202 @@
+{
+ "version": 1,
+ "engine": "synthetic",
+ "imageWidth": 960,
+ "imageHeight": 740,
+ "ocrMs": 0,
+ "parseMs": 0,
+ "lines": [
+  {
+   "text": "CORNER MARKET",
+   "left": 30,
+   "top": 40,
+   "right": 264,
+   "bottom": 72,
+   "block": 0
+  },
+  {
+   "text": "1200 Main St",
+   "left": 30,
+   "top": 84,
+   "right": 246,
+   "bottom": 116,
+   "block": 0
+  },
+  {
+   "text": "Springfield, IL 62701",
+   "left": 30,
+   "top": 128,
+   "right": 408,
+   "bottom": 160,
+   "block": 0
+  },
+  {
+   "text": "(217) 555-0100",
+   "left": 30,
+   "top": 172,
+   "right": 282,
+   "bottom": 204,
+   "block": 0
+  },
+  {
+   "text": "BANANAS",
+   "left": 30,
+   "top": 216,
+   "right": 156,
+   "bottom": 248,
+   "block": 0
+  },
+  {
+   "text": "COFFEE BEANS",
+   "left": 30,
+   "top": 260,
+   "right": 246,
+   "bottom": 292,
+   "block": 0
+  },
+  {
+   "text": "OAT MILK",
+   "left": 30,
+   "top": 304,
+   "right": 174,
+   "bottom": 336,
+   "block": 0
+  },
+  {
+   "text": "SUBTOTAL",
+   "left": 30,
+   "top": 348,
+   "right": 174,
+   "bottom": 380,
+   "block": 0
+  },
+  {
+   "text": "TAX 6.25%",
+   "left": 30,
+   "top": 392,
+   "right": 192,
+   "bottom": 424,
+   "block": 0
+  },
+  {
+   "text": "TOTAL",
+   "left": 30,
+   "top": 436,
+   "right": 120,
+   "bottom": 468,
+   "block": 0
+  },
+  {
+   "text": "**** SECOND TRANSACTION ****",
+   "left": 30,
+   "top": 480,
+   "right": 534,
+   "bottom": 512,
+   "block": 0
+  },
+  {
+   "text": "BREAD",
+   "left": 30,
+   "top": 524,
+   "right": 120,
+   "bottom": 556,
+   "block": 0
+  },
+  {
+   "text": "TOTAL",
+   "left": 30,
+   "top": 568,
+   "right": 120,
+   "bottom": 600,
+   "block": 0
+  },
+  {
+   "text": "VISA CONTACTLESS",
+   "left": 30,
+   "top": 612,
+   "right": 318,
+   "bottom": 644,
+   "block": 0
+  },
+  {
+   "text": "09/14/26 4:12 PM",
+   "left": 30,
+   "top": 656,
+   "right": 318,
+   "bottom": 688,
+   "block": 0
+  },
+  {
+   "text": "1.29",
+   "left": 828,
+   "top": 218,
+   "right": 900,
+   "bottom": 246,
+   "block": 1
+  },
+  {
+   "text": "12.99",
+   "left": 810,
+   "top": 262,
+   "right": 900,
+   "bottom": 290,
+   "block": 1
+  },
+  {
+   "text": "4.49",
+   "left": 828,
+   "top": 306,
+   "right": 900,
+   "bottom": 334,
+   "block": 1
+  },
+  {
+   "text": "18.77",
+   "left": 810,
+   "top": 350,
+   "right": 900,
+   "bottom": 378,
+   "block": 1
+  },
+  {
+   "text": "1.17",
+   "left": 828,
+   "top": 394,
+   "right": 900,
+   "bottom": 422,
+   "block": 1
+  },
+  {
+   "text": "19.94",
+   "left": 810,
+   "top": 438,
+   "right": 900,
+   "bottom": 466,
+   "block": 1
+  },
+  {
+   "text": "3.95",
+   "left": 828,
+   "top": 526,
+   "right": 900,
+   "bottom": 554,
+   "block": 1
+  },
+  {
+   "text": "23.89",
+   "left": 810,
+   "top": 570,
+   "right": 900,
+   "bottom": 598,
+   "block": 1
+  },
+  {
+   "text": "23.89",
+   "left": 810,
+   "top": 614,
+   "right": 900,
+   "bottom": 642,
+   "block": 1
+  }
+ ]
+}

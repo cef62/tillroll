@@ -1,0 +1,146 @@
+{
+ "version": 1,
+ "engine": "synthetic",
+ "imageWidth": 960,
+ "imageHeight": 608,
+ "ocrMs": 0,
+ "parseMs": 0,
+ "lines": [
+  {
+   "text": "FARMACIA CENTRALE",
+   "left": 30,
+   "top": 40,
+   "right": 336,
+   "bottom": 72,
+   "block": 0
+  },
+  {
+   "text": "Dr. Bianchi",
+   "left": 30,
+   "top": 84,
+   "right": 228,
+   "bottom": 116,
+   "block": 0
+  },
+  {
+   "text": "Piazza Garibaldi 3",
+   "left": 30,
+   "top": 128,
+   "right": 354,
+   "bottom": 160,
+   "block": 0
+  },
+  {
+   "text": "Tel. 02 1234567",
+   "left": 30,
+   "top": 172,
+   "right": 300,
+   "bottom": 204,
+   "block": 0
+  },
+  {
+   "text": "SCONTRINO",
+   "left": 30,
+   "top": 216,
+   "right": 192,
+   "bottom": 248,
+   "block": 0
+  },
+  {
+   "text": "APPARECCHIO",
+   "left": 30,
+   "top": 260,
+   "right": 228,
+   "bottom": 292,
+   "block": 0
+  },
+  {
+   "text": "SUBTOTALE",
+   "left": 30,
+   "top": 304,
+   "right": 192,
+   "bottom": 336,
+   "block": 0
+  },
+  {
+   "text": "TOTALE EURO",
+   "left": 30,
+   "top": 348,
+   "right": 228,
+   "bottom": 380,
+   "block": 0
+  },
+  {
+   "text": "CONTANTI",
+   "left": 30,
+   "top": 392,
+   "right": 174,
+   "bottom": 424,
+   "block": 0
+  },
+  {
+   "text": "RESTO",
+   "left": 30,
+   "top": 436,
+   "right": 120,
+   "bottom": 468,
+   "block": 0
+  },
+  {
+   "text": "21/10/2026  09:05",
+   "left": 30,
+   "top": 480,
+   "right": 336,
+   "bottom": 512,
+   "block": 0
+  },
+  {
+   "text": "Punti validi fino al 31/12/2027",
+   "left": 30,
+   "top": 524,
+   "right": 588,
+   "bottom": 556,
+   "block": 0
+  },
+  {
+   "text": "1.234,50",
+   "left": 756,
+   "top": 262,
+   "right": 900,
+   "bottom": 290,
+   "block": 1
+  },
+  {
+   "text": "1.234,50",
+   "left": 756,
+   "top": 306,
+   "right": 900,
+   "bottom": 334,
+   "block": 1
+  },
+  {
+   "text": "1.234,50",
+   "left": 756,
+   "top": 350,
+   "right": 900,
+   "bottom": 378,
+   "block": 1
+  },
+  {
+   "text": "1.300,00",
+   "left": 756,
+   "top": 394,
+   "right": 900,
+   "bottom": 422,
+   "block": 1
+  },
+  {
+   "text": "65,50",
+   "left": 810,
+   "top": 438,
+   "right": 900,
+   "bottom": 466,
+   "block": 1
+  }
+ ]
+}

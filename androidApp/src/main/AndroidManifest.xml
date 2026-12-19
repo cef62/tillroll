@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- allowBackup off: data is local and private; backups go through the app's own export (ADR 0003). -->
+    <!-- Fingerprint unlock (ADR 0110): BiometricManager.canAuthenticate throws SecurityException without it. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <!-- allowBackup off: data is local and private; backups go through the app's own export (ADR 0003).
+         dataExtractionRules also stops device-to-device transfer on Android 12+ (ADR 0052). -->
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:usesCleartextTraffic="${cleartext}"
+        android:theme="@style/Theme.Tillroll">
+        <!-- configChanges: Compose redraws for these itself, and recreating the activity would drop a scan in
+             progress, whose state lives in the composition (ADR 0090). Not uiMode: enableEdgeToEdge picks the
+             status bar icon colour for dark mode only in onCreate. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -16,9 +26,10 @@
             </intent-filter>
         </activity>
 
-        <!-- Spike 1A: reads Google Wallet payment notifications (ADR 0005, ADR 0030). -->
+        <!-- Google Pay capture: reads Google Wallet payment notifications into drafts (ADR 0005, 0080). The
+             permission lets only the system bind it; the system binds it although it is not exported, as in 1A. -->
         <service
-            android:name=".WalletListener"
+            android:name=".capture.WalletListenerService"
             android:exported="false"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">

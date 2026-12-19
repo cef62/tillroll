@@ -1,0 +1,114 @@
+package app.tillroll.shared.ui
+
+import app.tillroll.shared.update.UpdateState
+
+// ponytail: English only, in one object so a move to Compose resources (when a second language comes) is mechanical.
+internal object Strings {
+    const val OVERVIEW = "Overview"
+    const val EXPENSES = "Expenses"
+    const val BUDGETS = "Budgets"
+    const val SETTINGS = "Settings"
+    const val BACK = "Back"
+
+    const val OVERVIEW_EMPTY_TITLE = "No spending yet this month"
+    const val OVERVIEW_EMPTY_BODY = "Google Pay payments and the receipts you scan show up here."
+
+    const val EXPENSES_EMPTY_TITLE = "No expenses yet"
+    const val EXPENSES_EMPTY_BODY = "Add one by hand, or scan a receipt."
+    const val ADD_EXPENSE = "Add expense"
+    const val SCAN_RECEIPT = "Scan receipt"
+
+    const val BUDGETS_EMPTY_TITLE = "No budgets yet"
+    const val BUDGETS_EMPTY_BODY = "Set a monthly limit for a category. Each currency keeps its own total."
+
+    const val SETTINGS_CAPTURE = "Capture"
+    const val GOOGLE_PAY_CAPTURE = "Google Pay payments"
+    const val GOOGLE_PAY_CAPTURE_BODY = "Read payment notifications from Google Wallet"
+    const val SETTINGS_UPDATES = "Updates"
+    const val APP_UPDATES = "App updates"
+    const val PARSING_RULES = "Payment parsing rules"
+
+    fun updateStatus(
+        appVersion: String,
+        state: UpdateState,
+    ): String =
+        when (state) {
+            UpdateState.Idle -> "Version $appVersion. Tap to check for updates"
+            UpdateState.Checking -> "Checking for updates…"
+            UpdateState.UpToDate -> "Version $appVersion is the latest"
+            is UpdateState.Available -> "Version ${state.version} is ready. Tap to install"
+            is UpdateState.Downloading -> "Downloading version ${state.version}…"
+            UpdateState.Installing -> "Confirm the update in the system dialog"
+            is UpdateState.Failed ->
+                when (state.reason) {
+                    UpdateState.Reason.Network -> "Could not reach the update server. Tap to retry"
+                    UpdateState.Reason.Rejected -> "The update failed its security check and was deleted. Tap to retry"
+                    UpdateState.Reason.NotInstalled -> "The update was not installed. Tap to retry"
+                }
+        }
+
+    fun rulesStatus(version: Int) = "Version $version"
+
+    const val CAPTURE_ON = "Capture is on"
+    const val CAPTURE_OFF = "Capture is off"
+    const val CAPTURE_WHAT =
+        "After you pay with your phone, Google Wallet shows a notification. Tillroll reads it and keeps the amount, " +
+            "the shop and the card nickname as a draft for you to confirm. Nothing leaves your phone."
+    const val CAPTURE_TURN_ON = "Turn on notification access"
+    const val CAPTURE_MANAGE = "Notification access settings"
+    const val CAPTURE_RESTRICTED_TITLE = "If the switch is greyed out"
+    const val CAPTURE_RESTRICTED_STEPS =
+        "Android blocks this setting for apps installed from a file. To allow it:\n" +
+            "1. Open App info.\n" +
+            "2. Tap ⋮ at the top right, then Allow restricted settings, and confirm.\n" +
+            "3. Come back here and turn on notification access."
+    const val CAPTURE_APP_INFO = "Open App info"
+    const val CAPTURE_DRAFTS = "Captured payments"
+    const val CAPTURE_NO_DRAFTS = "No payments captured yet."
+    const val CAPTURE_STORE_UNAVAILABLE =
+        "Tillroll's storage is not available, so captured payments wait on this phone and are saved once it opens."
+
+    const val EXPENSE = "Expense"
+    const val EDIT_EXPENSE = "Edit expense"
+    const val NOT_BUILT_TITLE = "Coming soon"
+    const val EXPENSE_DETAIL_BODY = "Amount, shop, category and the attached receipt will show here."
+    const val EDIT_EXPENSE_BODY = "A form for amount, currency, date, shop and category will show here."
+    const val SCAN_BODY = "The camera opens here to scan a paper receipt."
+
+    // App lock (step 2D, ADR 0110).
+    const val SETTINGS_SECURITY = "Security"
+    const val APP_LOCK = "App lock"
+    const val APP_LOCK_ON = "On: locks 30 seconds after you leave Tillroll"
+    const val APP_LOCK_OFF = "Off"
+    const val LOCKED_TITLE = "Tillroll is locked"
+    const val PASSWORD = "Password"
+    const val UNLOCK = "Unlock"
+    const val CHECKING_PASSWORD = "Checking password"
+    const val USE_FINGERPRINT = "Use fingerprint"
+    const val WRONG_PASSWORD = "Wrong password"
+    const val BIOMETRIC_INVALIDATED =
+        "Fingerprints changed on this phone, so fingerprint unlock was turned off. Unlock with your password, " +
+            "then turn it on again in Settings."
+    const val SET_PASSWORD = "Set a password"
+    const val SET_PASSWORD_BODY = "Ask for it when you open Tillroll"
+    const val CHANGE_PASSWORD = "Change password"
+    const val TURN_OFF_LOCK = "Turn off app lock"
+    const val TURN_OFF_LOCK_BODY = "Stop asking for the password"
+    const val CURRENT_PASSWORD = "Current password"
+    const val NEW_PASSWORD = "New password"
+    const val CONFIRM_PASSWORD = "Repeat new password"
+    const val PASSWORDS_DIFFER = "The two passwords differ"
+    const val FINGERPRINT_UNLOCK = "Unlock with fingerprint"
+    const val FINGERPRINT_ON = "Asks for your fingerprint first; the password always works"
+    const val FINGERPRINT_UNAVAILABLE = "Needs a password, Android 11 or later and an enrolled fingerprint"
+    const val SAVE = "Save"
+    const val CANCEL = "Cancel"
+    const val TURN_OFF = "Turn off"
+    const val APP_LOCK_NOTE =
+        "Your data is always encrypted on this phone. The app lock keeps out someone holding your unlocked phone. " +
+            "Forgot the password? There is no reset: clear Tillroll's data in Android settings and import your last export."
+
+    fun tooShort(min: Int) = "Use at least $min characters"
+
+    fun waitSeconds(seconds: Int) = "Too many wrong tries. Try again in $seconds s"
+}

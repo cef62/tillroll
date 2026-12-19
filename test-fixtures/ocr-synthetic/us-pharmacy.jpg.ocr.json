@@ -1,0 +1,170 @@
+{
+ "version": 1,
+ "engine": "synthetic",
+ "imageWidth": 960,
+ "imageHeight": 652,
+ "ocrMs": 0,
+ "parseMs": 0,
+ "lines": [
+  {
+   "text": "Welcome to",
+   "left": 30,
+   "top": 40,
+   "right": 210,
+   "bottom": 72,
+   "block": 0
+  },
+  {
+   "text": "MAIN STREET PHARMACY",
+   "left": 30,
+   "top": 84,
+   "right": 390,
+   "bottom": 116,
+   "block": 0
+  },
+  {
+   "text": "Store #4411",
+   "left": 30,
+   "top": 128,
+   "right": 228,
+   "bottom": 160,
+   "block": 0
+  },
+  {
+   "text": "88 Elm Ave, Boston MA",
+   "left": 30,
+   "top": 172,
+   "right": 408,
+   "bottom": 204,
+   "block": 0
+  },
+  {
+   "text": "SUNSCREEN SPF50",
+   "left": 30,
+   "top": 216,
+   "right": 300,
+   "bottom": 248,
+   "block": 0
+  },
+  {
+   "text": "TOTAL SAVINGS",
+   "left": 30,
+   "top": 260,
+   "right": 264,
+   "bottom": 292,
+   "block": 0
+  },
+  {
+   "text": "SUBTOTAL",
+   "left": 30,
+   "top": 304,
+   "right": 174,
+   "bottom": 336,
+   "block": 0
+  },
+  {
+   "text": "SALES TAX",
+   "left": 30,
+   "top": 348,
+   "right": 192,
+   "bottom": 380,
+   "block": 0
+  },
+  {
+   "text": "BALANCE DUE",
+   "left": 30,
+   "top": 392,
+   "right": 228,
+   "bottom": 424,
+   "block": 0
+  },
+  {
+   "text": "CASH",
+   "left": 30,
+   "top": 436,
+   "right": 102,
+   "bottom": 468,
+   "block": 0
+  },
+  {
+   "text": "CHANGE",
+   "left": 30,
+   "top": 480,
+   "right": 138,
+   "bottom": 512,
+   "block": 0
+  },
+  {
+   "text": "08/02/2026 11:47 AM",
+   "left": 30,
+   "top": 524,
+   "right": 372,
+   "bottom": 556,
+   "block": 0
+  },
+  {
+   "text": "THANK YOU",
+   "left": 30,
+   "top": 568,
+   "right": 192,
+   "bottom": 600,
+   "block": 0
+  },
+  {
+   "text": "7.99",
+   "left": 828,
+   "top": 218,
+   "right": 900,
+   "bottom": 246,
+   "block": 1
+  },
+  {
+   "text": "2.00",
+   "left": 828,
+   "top": 262,
+   "right": 900,
+   "bottom": 290,
+   "block": 1
+  },
+  {
+   "text": "7.99",
+   "left": 828,
+   "top": 306,
+   "right": 900,
+   "bottom": 334,
+   "block": 1
+  },
+  {
+   "text": "0.63",
+   "left": 828,
+   "top": 350,
+   "right": 900,
+   "bottom": 378,
+   "block": 1
+  },
+  {
+   "text": "8.62",
+   "left": 828,
+   "top": 394,
+   "right": 900,
+   "bottom": 422,
+   "block": 1
+  },
+  {
+   "text": "10.00",
+   "left": 810,
+   "top": 438,
+   "right": 900,
+   "bottom": 466,
+   "block": 1
+  },
+  {
+   "text": "1.38",
+   "left": 828,
+   "top": 482,
+   "right": 900,
+   "bottom": 510,
+   "block": 1
+  }
+ ]
+}

@@ -1,0 +1,138 @@
+{
+ "version": 1,
+ "engine": "synthetic",
+ "imageWidth": 960,
+ "imageHeight": 520,
+ "ocrMs": 0,
+ "parseMs": 0,
+ "lines": [
+  {
+   "text": "Trattoria da Gino",
+   "left": 30,
+   "top": 40,
+   "right": 336,
+   "bottom": 72,
+   "block": 0
+  },
+  {
+   "text": "di Gino Verdi & C. snc",
+   "left": 30,
+   "top": 84,
+   "right": 426,
+   "bottom": 116,
+   "block": 0
+  },
+  {
+   "text": "C.so Italia 44",
+   "left": 30,
+   "top": 128,
+   "right": 282,
+   "bottom": 160,
+   "block": 0
+  },
+  {
+   "text": "COPERTO",
+   "left": 30,
+   "top": 172,
+   "right": 156,
+   "bottom": 204,
+   "block": 0
+  },
+  {
+   "text": "CARBONARA",
+   "left": 30,
+   "top": 216,
+   "right": 192,
+   "bottom": 248,
+   "block": 0
+  },
+  {
+   "text": "TAGLIATA",
+   "left": 30,
+   "top": 260,
+   "right": 174,
+   "bottom": 292,
+   "block": 0
+  },
+  {
+   "text": "VINO ROSSO",
+   "left": 30,
+   "top": 304,
+   "right": 210,
+   "bottom": 336,
+   "block": 0
+  },
+  {
+   "text": "TOTALE",
+   "left": 30,
+   "top": 348,
+   "right": 138,
+   "bottom": 380,
+   "block": 0
+  },
+  {
+   "text": "PAGAMENTO CARTA",
+   "left": 30,
+   "top": 392,
+   "right": 300,
+   "bottom": 424,
+   "block": 0
+  },
+  {
+   "text": "1 DIC 2026 21:14",
+   "left": 30,
+   "top": 436,
+   "right": 318,
+   "bottom": 468,
+   "block": 0
+  },
+  {
+   "text": "2 x 2,50",
+   "left": 756,
+   "top": 174,
+   "right": 900,
+   "bottom": 202,
+   "block": 1
+  },
+  {
+   "text": "13,00",
+   "left": 810,
+   "top": 218,
+   "right": 900,
+   "bottom": 246,
+   "block": 1
+  },
+  {
+   "text": "22,00",
+   "left": 810,
+   "top": 262,
+   "right": 900,
+   "bottom": 290,
+   "block": 1
+  },
+  {
+   "text": "16,00",
+   "left": 810,
+   "top": 306,
+   "right": 900,
+   "bottom": 334,
+   "block": 1
+  },
+  {
+   "text": "56,00",
+   "left": 810,
+   "top": 350,
+   "right": 900,
+   "bottom": 378,
+   "block": 1
+  },
+  {
+   "text": "56,00",
+   "left": 810,
+   "top": 394,
+   "right": 900,
+   "bottom": 422,
+   "block": 1
+  }
+ ]
+}
