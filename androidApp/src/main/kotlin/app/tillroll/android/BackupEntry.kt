@@ -101,11 +101,11 @@ object Backups {
         context: Context,
         tree: Uri,
     ) {
-        val app = context.applicationContext
-        AppData.scope.launch {
-            setFolder(app, tree)
-            progress.update { it.copy(result = null) }
-            refresh(app)
+        // A job like the others: no export or restore runs while the folder changes, a failure is shown, and the
+        // actions come back only once the screen names the new folder.
+        launchJob(context.applicationContext, BackupUi.Busy.PICKING) {
+            setFolder(context.applicationContext, tree)
+            null
         }
     }
 
@@ -133,7 +133,7 @@ object Backups {
                 }
 
                 is Restored.NothingToRestore -> {
-                    BackupResult.NothingToRestore
+                    BackupResult.NothingToRestore(r.problems.map { it.path })
                 }
 
                 is Restored.Failed -> {
@@ -147,7 +147,7 @@ object Backups {
     private fun launchJob(
         app: Context,
         busy: BackupUi.Busy,
-        work: suspend () -> BackupResult,
+        work: suspend () -> BackupResult?,
     ) {
         var started = false
         progress.update {
@@ -157,7 +157,7 @@ object Backups {
         }
         if (!started) return
         AppData.scope.launch {
-            var result: BackupResult = BackupResult.Failed(CANCELLED)
+            var result: BackupResult? = BackupResult.Failed(CANCELLED)
             try {
                 result =
                     try {
@@ -170,8 +170,9 @@ object Backups {
                         BackupResult.Failed(e.message ?: e.toString())
                     }
             } finally {
-                progress.update { it.copy(busy = null, result = result) }
+                // Folder name first: the actions come back only once the screen names the folder they will use.
                 withContext(NonCancellable) { refresh(app) }
+                progress.update { it.copy(busy = null, result = result) }
             }
         }
     }

@@ -7,6 +7,7 @@ import android.content.Context
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import app.tillroll.shared.domain.BudgetId
 import app.tillroll.shared.domain.CategoryRepository
 import app.tillroll.spending.BudgetStatus
 import app.tillroll.spending.ui.alertMessage
@@ -62,10 +63,15 @@ class BudgetAlerts(
         }
     }
 
-    /** Takes back the notifications of budgets whose level fell (a delete, a rolled-back scan): the dashboard shows the rest. */
-    fun withdraw(lowered: List<BudgetStatus>) {
-        val manager = NotificationManagerCompat.from(app)
-        lowered.forEach { manager.cancel(NOTIFICATION_TAG + it.budget.id.value, 0) }
+    /** Takes back the notification of a budget whose level fell (a delete, a rolled-back scan): the dashboard shows the rest. */
+    fun withdraw(budget: BudgetId) = NotificationManagerCompat.from(app).cancel(NOTIFICATION_TAG + budget.value, 0)
+
+    /** Takes back every budget alert, e.g. after a restore replaced the data they were about. */
+    fun withdrawAll() {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        manager.activeNotifications.filter { it.tag?.startsWith(NOTIFICATION_TAG) == true }.forEach {
+            manager.cancel(it.tag, it.id)
+        }
     }
 
     companion object {

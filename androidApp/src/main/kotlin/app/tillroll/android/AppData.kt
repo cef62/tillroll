@@ -5,6 +5,9 @@ import android.util.Log
 import app.tillroll.backup.BackupFolder
 import app.tillroll.backup.Restored
 import app.tillroll.data.TillrollData
+import app.tillroll.shared.domain.Budget
+import app.tillroll.shared.domain.BudgetId
+import app.tillroll.shared.domain.BudgetRepository
 import app.tillroll.spending.AlertingExpenses
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -30,11 +33,21 @@ class Store(
     alerts: BudgetAlerts,
 ) {
     val expenses =
-        AlertingExpenses(data.expenses, data.budgets, onLowered = alerts::withdraw) { alerts.show(it, data.categories) }
+        AlertingExpenses(data.expenses, data.budgets, onLowered = { l ->
+            l.forEach { alerts.withdraw(it.budget.id) }
+        }) { alerts.show(it, data.categories) }
     val attachments get() = data.attachments
     val categories get() = data.categories
     val accounts get() = data.accounts
-    val budgets get() = data.budgets
+
+    /** A changed or deleted limit takes back its alert: the old one may no longer hold (the dashboard shows the rest). */
+    val budgets: BudgetRepository =
+        object : BudgetRepository by data.budgets {
+            override suspend fun upsert(budget: Budget) =
+                data.budgets.upsert(budget).also { alerts.withdraw(budget.id) }
+
+            override suspend fun delete(id: BudgetId) = data.budgets.delete(id).also { alerts.withdraw(id) }
+        }
 }
 
 /** Where the process's store stands. A new [Ready] (after a restore) holds a new [Store]: drop the old one. */
@@ -143,7 +156,11 @@ object AppData {
                         throw e
                     }
                 when (result) {
-                    is Restored.Done -> current.value = StoreState.Ready(Store(result.data, BudgetAlerts(app)))
+                    is Restored.Done -> {
+                        // The old store's alerts say nothing about the restored data.
+                        BudgetAlerts(app).withdrawAll()
+                        current.value = StoreState.Ready(Store(result.data, BudgetAlerts(app)))
+                    }
                     is Restored.NothingToRestore -> openLocked(app)
                     is Restored.Failed -> current.value = StoreState.Unavailable(result.reason)
                 }

@@ -159,7 +159,8 @@ internal object Strings {
         when (result) {
             is BackupResult.Exported -> "Exported ${expenses(result.expenses)}." + problems(result.problems)
             is BackupResult.Restored -> "Restored ${expenses(result.expenses)}." + problems(result.problems)
-            BackupResult.NothingToRestore -> "This folder holds no Tillroll export. Nothing was erased."
+            is BackupResult.NothingToRestore ->
+                "This folder holds no Tillroll export. Nothing was erased." + problems(result.problems)
             is BackupResult.Failed -> "Failed: ${result.reason}"
         }
 

@@ -40,7 +40,7 @@ data class BackupUi(
     val busy: Busy? = null,
     val result: BackupResult? = null,
 ) {
-    enum class Busy { EXPORTING, RESTORING }
+    enum class Busy { PICKING, EXPORTING, RESTORING }
 }
 
 /** The outcome of the last export or restore, shown until the next one. */
@@ -55,8 +55,10 @@ sealed interface BackupResult {
         val problems: List<String>,
     ) : BackupResult
 
-    /** The folder holds no export: nothing was erased. */
-    data object NothingToRestore : BackupResult
+    /** The folder holds no export, or only files that could not be used ([problems]): nothing was erased. */
+    data class NothingToRestore(
+        val problems: List<String> = emptyList(),
+    ) : BackupResult
 
     data class Failed(
         val reason: String,
