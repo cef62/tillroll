@@ -43,17 +43,21 @@ fun observeExpense(
 /**
  * Confirms the draft [id] with the category the user picked (null: none). Reads the stored copy first, so a change
  * made meanwhile (capture adding an account, another edit) is kept; an expense already confirmed or gone is left as
- * it is. Returns whether it confirmed.
+ * it is. Read and save run as one write, so a delete meanwhile is never undone. Returns whether it confirmed.
  */
 suspend fun confirmDraft(
-    expenses: ExpenseRepository,
+    expenses: AlertingExpenses,
     id: ExpenseId,
     categoryId: CategoryId?,
     now: Instant = Clock.System.now(),
-): Boolean {
-    val draft = expenses.get(id)?.takeIf { it.status == ExpenseStatus.DRAFT } ?: return false
-    // A phone clock set back must not give updatedAt before createdAt, which the domain refuses.
-    val at = maxOf(now.toMillis(), draft.updatedAt)
-    expenses.upsert(draft.copy(status = ExpenseStatus.CONFIRMED, categoryId = categoryId, updatedAt = at))
-    return true
-}
+): Boolean =
+    expenses.update(id) { stored ->
+        // A phone clock set back must not give updatedAt before createdAt, which the domain refuses.
+        stored.takeIf { it.status == ExpenseStatus.DRAFT }?.let {
+            it.copy(
+                status = ExpenseStatus.CONFIRMED,
+                categoryId = categoryId,
+                updatedAt = maxOf(now.toMillis(), it.updatedAt),
+            )
+        }
+    }

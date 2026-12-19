@@ -68,12 +68,11 @@ object Backups {
     ) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val resolver = context.contentResolver
-        // Release the old folder first: an app may hold only a limited number of persisted grants.
-        folder(context)?.takeIf { it != tree }?.let { old ->
-            runCatching { resolver.releasePersistableUriPermission(old, flags) }
-        }
+        val old = folder(context)?.takeIf { it != tree }
+        // Take and save the new folder before releasing the old one: a failed pick keeps the working folder.
         resolver.takePersistableUriPermission(tree, flags)
         check(prefs(context).edit().putString(FOLDER, tree.toString()).commit()) { "backup folder not saved" }
+        old?.let { runCatching { resolver.releasePersistableUriPermission(it, flags) } }
     }
 
     /** The folder's name as the provider shows it, e.g. "Tillroll"; the URI's last segment if it will not say. */

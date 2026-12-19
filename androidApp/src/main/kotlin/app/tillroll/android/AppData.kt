@@ -5,7 +5,6 @@ import android.util.Log
 import app.tillroll.backup.BackupFolder
 import app.tillroll.backup.Restored
 import app.tillroll.data.TillrollData
-import app.tillroll.shared.domain.ExpenseRepository
 import app.tillroll.spending.AlertingExpenses
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -30,8 +29,8 @@ class Store(
     val data: TillrollData,
     alerts: BudgetAlerts,
 ) {
-    val expenses: ExpenseRepository =
-        AlertingExpenses(data.expenses, data.budgets) { alerts.show(it, data.categories) }
+    val expenses =
+        AlertingExpenses(data.expenses, data.budgets, onLowered = alerts::withdraw) { alerts.show(it, data.categories) }
     val attachments get() = data.attachments
     val categories get() = data.categories
     val accounts get() = data.accounts
@@ -86,6 +85,20 @@ object AppData {
         lock.withLock {
             (current.value as? StoreState.Ready)?.let { return@withLock it }
             openLocked(context.applicationContext)
+        }
+
+    /**
+     * Runs [block] with the store as [open] gives it, holding the lock throughout, so a restore cannot erase or close
+     * the store while [block] writes to it: it waits, and [block] never writes into a store about to be wiped. For the
+     * Wallet listener, whose payment must not be lost; [block] must not call [open] or [restore] (the lock is not
+     * reentrant).
+     */
+    suspend fun <T> withOpen(
+        context: Context,
+        block: suspend (StoreState) -> T,
+    ): T =
+        lock.withLock {
+            block((current.value as? StoreState.Ready) ?: openLocked(context.applicationContext))
         }
 
     private suspend fun openLocked(app: Context): StoreState {

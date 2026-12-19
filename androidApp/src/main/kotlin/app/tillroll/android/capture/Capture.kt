@@ -73,8 +73,19 @@ object Capture {
         val (version, walletRules) = rules(app)
         val queue = Pending.read(app) + listOfNotNull(n)
         if (queue.isEmpty()) return@withLock
+        // The whole capture holds the store (ADR 0150): a restore waits, so it never erases a payment saved here.
+        AppData.withOpen(app) { opened -> captureInto(app, opened, version, walletRules, queue) }
+    }
+
+    private suspend fun captureInto(
+        app: Context,
+        opened: StoreState,
+        version: Int,
+        walletRules: WalletRules,
+        queue: List<WalletNotification>,
+    ) {
         val c =
-            when (val opened = AppData.open(app)) {
+            when (opened) {
                 // Rebuilt when the rules or the store change (a restore replaces the store).
                 is StoreState.Ready -> {
                     capture?.takeIf { it.version == version && it.store === opened.store }?.capture
@@ -97,7 +108,7 @@ object Capture {
             }
         if (c == null) {
             Pending.write(app, queue)
-            return@withLock
+            return
         }
         val left =
             queue.filter { item ->

@@ -67,6 +67,33 @@ class AlertingExpensesTest {
         }
 
     @Test
+    fun aWriteThatLowersALevelReportsItSoItsAlertCanBeWithdrawn() =
+        runTest {
+            val lowered = mutableListOf<List<String>>()
+            val repo = AlertingExpenses(store, budgets, onLowered = { l -> lowered += l.map { it.budget.id.value } }) {}
+            repo.upsert(expense(eur("85"), groceries, id = "a"))
+            // A scan save rolled back after its photo failed: the alert it raised no longer stands.
+            repo.delete(ExpenseId("a"))
+            assertEquals(listOf(listOf("b-groceries-EUR")), lowered)
+            repo.upsert(expense(eur("10"), groceries, id = "b"))
+            repo.delete(ExpenseId("b"))
+            assertEquals(1, lowered.size)
+        }
+
+    @Test
+    fun updateLeavesADeletedExpenseGoneAndAlertsLikeAnUpsert() =
+        runTest {
+            repo.upsert(expense(eur("90"), groceries, status = ExpenseStatus.DRAFT, id = "a"))
+            repo.delete(ExpenseId("a"))
+            assertEquals(false, repo.update(ExpenseId("a")) { it.copy(status = ExpenseStatus.CONFIRMED) })
+            assertEquals(null, store.get(ExpenseId("a")))
+            repo.upsert(expense(eur("70"), groceries, id = "b"))
+            assertEquals(true, repo.update(ExpenseId("b")) { it.copy(amount = eur("85")) })
+            assertEquals(false, repo.update(ExpenseId("b")) { null })
+            assertEquals(listOf(listOf("b-groceries-EUR"), listOf("b-groceries-EUR")), raised)
+        }
+
+    @Test
     fun deletingARefundThatPushesSpendingBackOver80PercentAlerts() =
         runTest {
             repo.upsert(expense(eur("90"), groceries, id = "a"))

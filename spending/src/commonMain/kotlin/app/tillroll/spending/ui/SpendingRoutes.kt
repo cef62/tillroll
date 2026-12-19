@@ -20,6 +20,7 @@ import app.tillroll.shared.domain.ExpenseId
 import app.tillroll.shared.domain.ExpenseRepository
 import app.tillroll.shared.domain.ExpenseStatus
 import app.tillroll.shared.domain.newId
+import app.tillroll.spending.AlertingExpenses
 import app.tillroll.spending.CategoryLearner
 import app.tillroll.spending.MonthSummary
 import app.tillroll.spending.budgetStatuses
@@ -113,7 +114,7 @@ private class Loaded<T>(
 @Composable
 fun ExpenseDetailRoute(
     id: ExpenseId,
-    expenses: ExpenseRepository,
+    expenses: AlertingExpenses,
     attachments: AttachmentRepository,
     categories: CategoryRepository,
     accounts: AccountRepository,

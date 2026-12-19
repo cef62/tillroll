@@ -19,6 +19,7 @@ import kotlin.time.Instant
 class ExpensesTest {
     private val store = MemoryExpenses()
     private val id = ExpenseId("a")
+    private val writes = AlertingExpenses(store, MemoryBudgets()) {}
 
     @Test
     fun observeExpenseFollowsEditsAMoveToAnotherMonthAndTheDelete() =
@@ -53,7 +54,7 @@ class ExpensesTest {
             val draft = expense(eur("10"), groceries, status = ExpenseStatus.DRAFT, id = "a")
             store.upsert(draft)
             val now = Instant.parse("2026-12-11T09:30:00.123456Z")
-            assertTrue(confirmDraft(store, id, dining.id, now))
+            assertTrue(confirmDraft(writes, id, dining.id, now))
             val confirmed = store.get(id)!!
             assertEquals(ExpenseStatus.CONFIRMED, confirmed.status)
             assertEquals(dining.id, confirmed.categoryId)
@@ -61,16 +62,16 @@ class ExpensesTest {
             val expected = draft.copy(status = confirmed.status, categoryId = dining.id, updatedAt = now.toMillis())
             assertEquals(expected, confirmed)
             // Already confirmed: left alone, so a second tap cannot change the category.
-            assertFalse(confirmDraft(store, id, null, now))
+            assertFalse(confirmDraft(writes, id, null, now))
             assertEquals(dining.id, store.get(id)!!.categoryId)
-            assertFalse(confirmDraft(store, ExpenseId("missing"), null, now))
+            assertFalse(confirmDraft(writes, ExpenseId("missing"), null, now))
         }
 
     @Test
     fun confirmDraftNeverPutsUpdatedAtBeforeTheStoredOne() =
         runTest {
             store.upsert(expense(eur("10"), status = ExpenseStatus.DRAFT, updatedAt = "2026-12-10T10:00:00Z", id = "a"))
-            confirmDraft(store, id, null, Instant.parse("2020-01-01T00:00:00Z"))
+            confirmDraft(writes, id, null, Instant.parse("2020-01-01T00:00:00Z"))
             assertEquals(Instant.parse("2026-12-10T10:00:00Z"), store.get(id)!!.updatedAt)
         }
 }

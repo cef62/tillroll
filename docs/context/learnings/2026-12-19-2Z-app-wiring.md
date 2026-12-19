@@ -18,5 +18,8 @@
     instance, caches compare it by identity.
   - Before saving a value the user did not see (a guessed category, a default), check what the learner or a later
     feature reads from it.
+  - A read, check and write sequence (confirm a draft, find the month a write touches) runs under the same lock as
+    the writes it races; a writer from outside the UI (the Wallet listener) holds the store holder's lock while it
+    writes, so a restore cannot erase its save. Copilot found both after review passed.
   - Agree the slot and store API with parallel lanes in the first hour, and push a skeleton early so they build on it.
 - Estimate vs actual: estimated one day; skeleton compiled in CI after about 2 hours of agent time.

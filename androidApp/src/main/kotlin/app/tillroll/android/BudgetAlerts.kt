@@ -62,6 +62,12 @@ class BudgetAlerts(
         }
     }
 
+    /** Takes back the notifications of budgets whose level fell (a delete, a rolled-back scan): the dashboard shows the rest. */
+    fun withdraw(lowered: List<BudgetStatus>) {
+        val manager = NotificationManagerCompat.from(app)
+        lowered.forEach { manager.cancel(NOTIFICATION_TAG + it.budget.id.value, 0) }
+    }
+
     companion object {
         const val CHANNEL = "tillroll.budget-alerts"
         const val NOTIFICATION_TAG = "tillroll.budget:"
