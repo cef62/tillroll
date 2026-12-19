@@ -7,12 +7,14 @@ import android.provider.DocumentsContract
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import app.tillroll.backup.Backup
+import app.tillroll.backup.BackupFolder
 import app.tillroll.backup.Restored
 import app.tillroll.backup.TreeFolder
 import app.tillroll.backup.restorePending
@@ -39,6 +41,16 @@ object Backups {
 
     /** Folder name, busy flag and last outcome; the store fields are filled in when the screen draws. */
     val progress = MutableStateFlow(BackupUi())
+
+    /**
+     * A named folder that replaces the picked one, for the device test that drives export and restore from Settings:
+     * an instrumented test cannot drive the system picker.
+     */
+    @VisibleForTesting
+    internal var testFolder: Pair<String, BackupFolder>? = null
+
+    private fun openFolder(app: Context): BackupFolder? =
+        testFolder?.second ?: folder(app)?.let { TreeFolder(app.contentResolver, it) }
 
     /** The picked folder, while the app still holds access to it (the user can revoke it in system settings). */
     fun folder(context: Context): Uri? {
@@ -80,7 +92,9 @@ object Backups {
     suspend fun refresh(context: Context) {
         val app = context.applicationContext
         val (name, pending) =
-            withContext(Dispatchers.IO) { folder(app)?.let { folderName(app, it) } to restorePending(app) }
+            withContext(Dispatchers.IO) {
+                (testFolder?.first ?: folder(app)?.let { folderName(app, it) }) to restorePending(app)
+            }
         progress.update { it.copy(folder = name, restorePending = pending) }
     }
 
@@ -99,10 +113,9 @@ object Backups {
     fun export(context: Context) {
         val app = context.applicationContext
         launchJob(app, BackupUi.Busy.EXPORTING) {
-            val tree = folder(app) ?: return@launchJob BackupResult.Failed(NO_FOLDER)
+            val target = openFolder(app) ?: return@launchJob BackupResult.Failed(NO_FOLDER)
             val opened = AppData.open(app) as? StoreState.Ready ?: return@launchJob BackupResult.Failed(NOT_OPEN)
-            val store = opened.store
-            val report = Backup(store.data).export(TreeFolder(app.contentResolver, tree))
+            val report = Backup(opened.store.data).export(target)
             BackupResult.Exported(report.expenses, report.problems.map { it.path })
         }
     }
@@ -110,8 +123,8 @@ object Backups {
     fun restore(context: Context) {
         val app = context.applicationContext
         launchJob(app, BackupUi.Busy.RESTORING) {
-            val tree = folder(app) ?: return@launchJob BackupResult.Failed(NO_FOLDER)
-            when (val r = AppData.restore(app, TreeFolder(app.contentResolver, tree))) {
+            val source = openFolder(app) ?: return@launchJob BackupResult.Failed(NO_FOLDER)
+            when (val r = AppData.restore(app, source)) {
                 is Restored.Done -> {
                     val report = r.report
                     val count =
