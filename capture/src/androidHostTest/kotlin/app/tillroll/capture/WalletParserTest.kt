@@ -32,6 +32,10 @@ class WalletParserTest {
             Triple("MARKETMARKET", "€16.32 with my debit", pay(1632, EUR, "MARKETMARKET", "my debit")),
             Triple("RAIL - TICKETS", "€134.80 with credito blu", pay(13480, EUR, "RAIL - TICKETS", "credito blu")),
             Triple("SumUp  *corner kiosk", "€7.40 with my debit", pay(740, EUR, "SumUp  *corner kiosk", "my debit")),
+            // Second log pull: a card with no nickname shows its default name with the last digits.
+            Triple("PIZZA ROMA", "€51.30 with Bank MC ••1234", pay(5130, EUR, "PIZZA ROMA", "Bank MC ••1234")),
+            Triple("AIRLINE-EUR", "€330.00 with Bank MC ••1234", pay(33000, EUR, "AIRLINE-EUR", "Bank MC ••1234")),
+            Triple("THE PUB", "€12.00 with my debit", pay(1200, EUR, "THE PUB", "my debit")),
             // USD as Wallet's activity list shows it with an English UI; not yet seen in a notification (ADR 0031).
             Triple("Burger Place", "US$18.30 with my debit", pay(1830, USD, "Burger Place", "my debit")),
         )
