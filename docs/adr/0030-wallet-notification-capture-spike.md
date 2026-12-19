@@ -95,7 +95,13 @@ USD format, from the same activity list (not from notifications): English UI sho
 `€16.10`. A US merchant can also charge in EUR (currency conversion at the terminal), so the currency comes from the
 amount, never from the merchant's country.
 
-Open for the gate: 10+ payments (5 logged), 90%+ capture (83%). The USD notification is waived (ADR 0031).
+Second pull (2026-12-19): 10 payments in total, all EUR, same shape. New: a card without a nickname shows its
+default name with the last digits (`€51.30 with <Bank> Mastercard ••NNNN`); the amount comes first, so the digits
+never compete with it. Online purchases confirmed on another device ("Complete your purchase" from Play services) also
+get a normal Wallet payment notification about 25 seconds later.
+
+Open for the gate: 90%+ capture over the whole window (83% after the first week). The USD notification is waived
+(ADR 0031).
 
 ## Consequences
 
