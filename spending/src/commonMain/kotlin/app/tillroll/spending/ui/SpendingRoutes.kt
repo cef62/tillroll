@@ -133,6 +133,7 @@ fun ExpenseDetailRoute(
     val suggestion by produceState<Loaded<CategoryId?>?>(null, expense?.merchant, expense?.status) {
         // Back to "loading" on every restart: a stale answer must not enable Confirm early.
         value = null
+        if (expense == null) return@produceState
         val draft = expense?.takeIf { it.status == ExpenseStatus.DRAFT && it.categoryId == null }
         val learned = draft?.let { CategoryLearner.learn(expenses.all(), categories.observeAll().first()) }
         value = Loaded(draft?.let { learned?.suggest(it.merchant) })

@@ -1,6 +1,6 @@
 # 0151. The R8 check of the wired app moves to the release step
 
-- Status: accepted
+- Status: proposed
 - Date: 2026-12-19
 - Step: 2Z (lane Z1 of the trip-ready release)
 - Supersedes: 0070 (in part: the consequence "2Z must run its test against the R8 build"; the rest of 0070 stands)

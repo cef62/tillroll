@@ -27,23 +27,27 @@ class AlertingExpenses(
 ) : ExpenseRepository by delegate {
     private val saves = Mutex()
 
-    override suspend fun upsert(expense: Expense) = alerting(expense.occurrence.month) { delegate.upsert(expense) }
+    // The month the stored copy is in, which differs from the new one when an edit moves the expense: moving a
+    // refund out of a month raises that month's spending.
+    override suspend fun upsert(expense: Expense) =
+        alerting(setOfNotNull(expense.occurrence.month, storedMonth(expense.id))) { delegate.upsert(expense) }
 
-    override suspend fun delete(id: ExpenseId) {
-        val month = bestEffort { delegate.get(id) }?.occurrence?.month
-        if (month == null) delegate.delete(id) else alerting(month) { delegate.delete(id) }
-    }
+    override suspend fun delete(id: ExpenseId) = alerting(setOfNotNull(storedMonth(id))) { delegate.delete(id) }
+
+    private suspend fun storedMonth(id: ExpenseId): YearMonth? = bestEffort { delegate.get(id) }?.occurrence?.month
 
     private suspend fun alerting(
-        month: YearMonth,
+        months: Set<YearMonth>,
         write: suspend () -> Unit,
     ) {
         saves.withLock {
-            val before = bestEffort { statuses(month) }
+            val before = months.associateWith { bestEffort { statuses(it) } }
             write()
-            if (before != null) {
-                bestEffort { raisedAlerts(before, statuses(month)).takeIf { it.isNotEmpty() }?.let { onRaised(it) } }
-            }
+            val raised =
+                before.flatMap { (month, was) ->
+                    was?.let { bestEffort { raisedAlerts(it, statuses(month)) } }.orEmpty()
+                }
+            if (raised.isNotEmpty()) bestEffort { onRaised(raised) }
         }
     }
 

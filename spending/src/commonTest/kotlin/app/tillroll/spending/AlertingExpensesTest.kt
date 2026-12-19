@@ -80,6 +80,16 @@ class AlertingExpensesTest {
         }
 
     @Test
+    fun movingARefundToAnotherMonthAlertsInTheMonthItLeft() =
+        runTest {
+            repo.upsert(expense(eur("90"), groceries, id = "a"))
+            repo.upsert(expense(eur("-20"), groceries, id = "refund"))
+            val january = Occurrence(LocalDate(2027, 1, 5), null, rome)
+            repo.upsert(expense(eur("-20"), groceries, occurrence = january, id = "refund"))
+            assertEquals(listOf(listOf("b-groceries-EUR"), listOf("b-groceries-EUR")), raised)
+        }
+
+    @Test
     fun aFailingAlertNeverUndoesTheSave() =
         runTest {
             val failing = AlertingExpenses(store, budgets) { error("notifications off") }
