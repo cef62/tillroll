@@ -11,12 +11,12 @@ export in an open layout (ADR 0006). Distributed as a signed APK (ADR 0010). iOS
 ## Status
 
 Phase 2 contracts: steps 2.0a (domain and data contract), 2.0b (app shell) and 3A (release pipeline, ADR 0070) are
-merged. Feature lanes 2A-2F run in parallel; 3B adds the self-updater and signed parsing rules (ADR 0140, 0141); 2D adds the app lock; 2A (Google Pay capture, ADR 0080) is built,
-its 7-day phone trial waits for the 1A log pull; 2B (scan and confirm, ADR 0090) adds the `:scan` module. Spikes 1B
-and 1C are done; 1A (Google Pay) is still
-logging payments. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and their gate criteria) is
-kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate evidence" table,
-so the repository stays self-contained.
+merged. Feature lanes 2A-2F run in parallel, each in its own module (2E: `:backup`); 3B adds the self-updater and signed
+parsing rules (ADR 0140, 0141); 2D adds the app lock; 2A (Google Pay capture, ADR 0080) is built, its 7-day phone trial
+waits for the 1A log pull; 2B (scan and confirm, ADR 0090) adds the `:scan` module. Spikes 1B and 1C are done; 1A
+(Google Pay) is still logging payments. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and
+their gate criteria) is kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate
+evidence" table, so the repository stays self-contained.
 
 ## Modules
 
@@ -31,6 +31,7 @@ so the repository stays self-contained.
 | `:security` | The app lock (ADR 0110) behind `:shared` `ui/lock/AppLock`: `LockController` (password check, back-off, auto-lock, fingerprint fallback, host-tested with fakes), `PasswordHash` (PBKDF2) and `AndroidAppLock` (SharedPreferences, Keystore key, framework `BiometricPrompt`) |
 | `:reminders` | Return and warranty reminders (ADR 0130): `commonMain` holds the logic (`checkReminders`, `nextCheck`) with fake-clock tests; `androidMain` the daily WorkManager check (`Reminders`, `ReminderWorker`) and its notifications. Device tests and the reboot check run in the `reminders-device` workflow |
 | `:updater` | Self-updater (ADR 0140): `update.json` parsing, verified download, APK checks, `PackageInstaller`; signed parsing rules (`Rules`, `RulesStore`, ADR 0141). Host tests in `androidHostTest`. The UI talks to it through `AppUpdates` in `:shared` `update/` |
+| `:backup` | Export, import and restore in the open layout (ADR 0120): `Backup.export`/`import`, `scan`, `restore` after a lost key, `TreeFolder` over `DocumentsContract`. Host tests over in-memory fakes; device tests (round trip, 500-receipt timing) in the `data-device` workflow through a test documents provider |
 | `:androidApp` | Android shell: `MainActivity`, manifest, `AppData` (the one store per process, shared by UI and listener), `Updates` (the one self-updater, shared the same way), `ScanEntry` (fills the scan slot), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test. `src/debug` holds the spike 1B scan screen and the reminder reboot-check receiver (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
@@ -55,7 +56,7 @@ so the repository stays self-contained.
 | Receipt accuracy per country on the 0C set, with failures | `scripts/receipt-report.sh <0C folder>` (needs the Android SDK) |
 | Put the 0C set in CI (owner; after the set or its CSV changes) | `scripts/set-receipt-secret.sh <0C folder>` (needs only `gh`) |
 | Show a copied database cannot be opened (debug build on the phone, needs `adb` and `sqlite3`) | `scripts/check-db-copy.sh` |
-| Data device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest` |
+| Data and backup device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest :backup:connectedAndroidDeviceTest` |
 | Capture device test (emulator or phone over adb, debug build) | `./gradlew :androidApp:connectedDebugAndroidTest` |
 | Read the capture log on a phone (debug build) | `adb exec-out run-as app.tillroll.debug cat files/capture-log.jsonl` |
 | Reminder device tests | `./gradlew :reminders:connectedAndroidDeviceTest` |
@@ -74,7 +75,8 @@ A release also publishes `update.json`, the self-updater's version file (ADR 014
 that the app updates itself through the system installer and refuses a bad APK and tampered rules
 (`scripts/self-update-check.sh`). `.github/workflows/rules.yml` on a `rules-vN` tag signs `rules/rules.json` with the
 release key and publishes it on the pre-release `rules` (ADR 0141).
-`.github/workflows/data-device.yml` runs the `:data` device tests on an emulator when `data/` or the domain changes;
+`.github/workflows/data-device.yml` runs the `:data` and `:backup` device tests on an emulator when `data/`,
+`backup/` or the domain changes, and prints the backup timings (`BackupPerf` in logcat) to the job log;
 `.github/workflows/capture-device.yml` runs the capture device test when capture, rules, data or the app change.
 `.github/workflows/reminders-device.yml` runs the `:reminders` device tests and the reboot check on an emulator.
 The gate fails when the build changes `data/schemas/`: a schema change needs a new version and a migration test.
@@ -104,6 +106,11 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   AES-GCM files. Never open the database file with the framework SQLite: it deletes files it reads as corrupt.
   `TillrollData.open` returns `KeyLost` (and changes nothing) when a database exists without a working key.
   Don't use Room's `@Upsert` or `REPLACE` on tables with a second unique index or cascading children (ADR 0052).
+- Backup (ADR 0120): export never drops what the folder holds and the store lacks, and deletes only old copies of
+  files it rewrote elsewhere (an expense that moved month); import merges and never deletes (expenses by
+  `updatedAt`, other entities only when missing) and reports bad files one by one. Restore after `KeyLost` scans
+  first and erases nothing if the folder holds no export; `restorePending()` flags a restore cut short. The picker,
+  export action and restore screen are wired in step 2Z.
 - App lock (ADR 0110): a UI lock; the data key never depends on the password, so background writers keep working.
   `App(appLock)` shows only the lock screen while locked; `MainActivity` calls `onStart`/`onStop` for the 30 s
   auto-lock. Call `AndroidAppLock.allowExternalActivity()` right before launching an activity that returns a result

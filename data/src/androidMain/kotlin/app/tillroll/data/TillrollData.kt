@@ -64,6 +64,28 @@ class TillrollData private constructor(
             sqlcipherLoaded = true
         }
 
+        private fun attachmentDir(app: Context) = File(app.noBackupFilesDir, "attachments")
+
+        /**
+         * Deletes the database [name], the data key and every attachment file, so the next [open] starts empty with
+         * a new key. For a restore after [Opened.KeyLost] (ADR 0120): the old data cannot be read without its key.
+         * Irreversible: the app asks the user first, and calls it only with no [TillrollData] open. The key and the
+         * attachment folder are app-wide, so every database name loses them.
+         */
+        suspend fun erase(
+            context: Context,
+            name: String = DB_NAME,
+        ): Unit =
+            opening.withLock {
+                val app = context.applicationContext
+                // Deletes the file and its -wal, -shm and -journal without opening it (the framework would see "corrupt").
+                app.deleteDatabase(name)
+                // The key goes only once the database is gone: a database left behind with a new key reads as KeyLost.
+                check(!app.getDatabasePath(name).exists()) { "cannot delete database $name" }
+                DataKey.destroy(app)
+                attachmentDir(app).deleteRecursively()
+            }
+
         /** Opens the store, creating the key and the database on first run. [name] is for tests. */
         suspend fun open(
             context: Context,
@@ -109,7 +131,7 @@ class TillrollData private constructor(
                     db.close()
                     return@withLock Opened.KeyLost("database does not open: ${e.message}")
                 }
-                val vault = AttachmentVault(File(app.noBackupFilesDir, "attachments").apply { mkdirs() }, key.fileKey)
+                val vault = AttachmentVault(attachmentDir(app).apply { mkdirs() }, key.fileKey)
                 return@withLock Opened.Ready(TillrollData(db, vault))
             }
     }
