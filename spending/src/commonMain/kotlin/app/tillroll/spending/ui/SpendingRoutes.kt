@@ -4,22 +4,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import app.tillroll.shared.domain.Account
+import app.tillroll.shared.domain.AccountRepository
+import app.tillroll.shared.domain.AttachmentRepository
 import app.tillroll.shared.domain.BudgetRepository
 import app.tillroll.shared.domain.Category
 import app.tillroll.shared.domain.CategoryId
 import app.tillroll.shared.domain.CategoryRepository
+import app.tillroll.shared.domain.Expense
+import app.tillroll.shared.domain.ExpenseId
 import app.tillroll.shared.domain.ExpenseRepository
+import app.tillroll.shared.domain.ExpenseStatus
 import app.tillroll.shared.domain.newId
+import app.tillroll.spending.CategoryLearner
 import app.tillroll.spending.MonthSummary
 import app.tillroll.spending.budgetStatuses
+import app.tillroll.spending.confirmDraft
 import app.tillroll.spending.limitSave
+import app.tillroll.spending.observeExpense
 import app.tillroll.spending.observeMonthSummary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,8 +38,18 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.yearMonth
 
-// The screens wired to the repositories. The app shell calls these from its Overview and Budgets entries once it
-// opens the store (step 2Z); the screens themselves stay stateless for tests.
+// The screens wired to the repositories. The Android app fills the shell's slots with these once the store is open
+// (step 2Z, ADR 0150); the screens themselves stay stateless for tests.
+
+/**
+ * A month that survives configuration changes, starting at [today]'s, and a function that moves it by a number of
+ * months. Months are counted from year 0, so moving is plain arithmetic and the value is saveable.
+ */
+@Composable
+private fun rememberMonth(today: LocalDate): Pair<YearMonth, (Int) -> Unit> {
+    var index by rememberSaveable { mutableIntStateOf(today.year * 12 + today.month.ordinal) }
+    return YearMonth(index / 12, index % 12 + 1) to { step: Int -> index += step }
+}
 
 /** The month view, starting at [today]'s month. The shown month survives configuration changes. */
 @Composable
@@ -38,17 +59,95 @@ fun OverviewRoute(
     categories: CategoryRepository,
     budgets: BudgetRepository,
 ) {
-    // Months counted from year 0, so prev/next is plain arithmetic and the value is saveable.
-    var index by rememberSaveable { mutableIntStateOf(today.year * 12 + today.month.ordinal) }
-    val month = YearMonth(index / 12, index % 12 + 1)
+    val (month, move) = rememberMonth(today)
     val summary by remember(month) { observeMonthSummary(month, expenses, categories, budgets) }
         .collectAsState(null)
     val allCategories by remember { categories.observeAll() }.collectAsState(emptyList())
     MonthScreen(
         summary = summary?.takeIf { it.month == month } ?: MonthSummary(month, emptyList(), emptyList()),
         categories = allCategories,
-        onPrevious = { index-- },
-        onNext = { index++ },
+        onPrevious = { move(-1) },
+        onNext = { move(1) },
+    )
+}
+
+/** The Expenses tab: drafts from every month, then [today]'s month's confirmed expenses; the month can move. */
+@Composable
+fun ExpensesRoute(
+    today: LocalDate,
+    expenses: ExpenseRepository,
+    categories: CategoryRepository,
+    onOpen: (ExpenseId) -> Unit,
+    onAdd: () -> Unit,
+    onScan: () -> Unit,
+) {
+    val (month, move) = rememberMonth(today)
+    val drafts by remember { expenses.observeDrafts() }.collectAsState(emptyList())
+    // Paired with its month, so a list still loading after a month change never shows under the new month's title.
+    val confirmed by remember(month) {
+        expenses.observeMonth(month).map { list -> month to list.filter { it.status == ExpenseStatus.CONFIRMED } }
+    }.collectAsState(null)
+    val allCategories by remember { categories.observeAll() }.collectAsState(emptyList())
+    ExpensesScreen(
+        month = month,
+        drafts = drafts,
+        confirmed = confirmed?.takeIf { it.first == month }?.second.orEmpty(),
+        categories = allCategories,
+        onPrevious = { move(-1) },
+        onNext = { move(1) },
+        onOpen = { onOpen(it.id) },
+        onAdd = onAdd,
+        onScan = onScan,
+    )
+}
+
+/** Wraps a loaded value, so "not loaded yet" (null wrapper) differs from "loaded, gone" (null value). */
+private class Loaded<T>(
+    val value: T,
+)
+
+/**
+ * One expense, kept up to date. Confirm and delete run in [writes], the app's scope, so leaving the screen right away
+ * does not cancel them; [onClose] runs after a delete is queued, never before the user asked for it.
+ */
+@Composable
+fun ExpenseDetailRoute(
+    id: ExpenseId,
+    expenses: ExpenseRepository,
+    attachments: AttachmentRepository,
+    categories: CategoryRepository,
+    accounts: AccountRepository,
+    writes: CoroutineScope,
+    onEdit: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val loaded by remember(id) { observeExpense(expenses, id).map { Loaded(it) } }.collectAsState(null)
+    val expense: Expense? = loaded?.value
+    val allCategories by remember { categories.observeAll() }.collectAsState(emptyList())
+    val account by produceState<Account?>(null, expense?.accountId) {
+        value = expense?.accountId?.let { accounts.get(it) }
+    }
+    val files by produceState(emptyList(), id, expense?.updatedAt) { value = attachments.list(id) }
+    // Only a draft needs one; learned from every confirmed expense (ADR 0100).
+    val suggested by produceState<CategoryId?>(null, expense?.merchant, expense?.status) {
+        val draft = expense?.takeIf { it.status == ExpenseStatus.DRAFT && it.categoryId == null }
+        value =
+            draft?.let { CategoryLearner.learn(expenses.all(), categories.observeAll().first()).suggest(it.merchant) }
+    }
+    if (loaded == null) return
+    ExpenseDetailScreen(
+        expense = expense,
+        categories = allCategories,
+        account = account,
+        attachments = files,
+        suggested = suggested,
+        onBack = onClose,
+        onEdit = onEdit,
+        onConfirm = { category -> writes.launch { confirmDraft(expenses, id, category) } },
+        onDelete = {
+            writes.launch { expenses.delete(id) }
+            onClose()
+        },
     )
 }
 

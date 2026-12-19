@@ -18,6 +18,7 @@ import app.tillroll.scan.ui.ScanFlow
 import app.tillroll.shared.domain.AttachmentKind
 import app.tillroll.shared.domain.ExpenseStatus
 import app.tillroll.shared.domain.Source
+import app.tillroll.shared.ui.AppSlots
 import app.tillroll.shared.ui.TillrollApp
 import app.tillroll.shared.ui.navigation.Navigator
 import app.tillroll.shared.ui.navigation.Route
@@ -50,9 +51,13 @@ class ScanFlowTest {
         val scanner = FakeScanner(scanned, failAfterFirst)
         compose.setContent {
             TillrollTheme {
-                TillrollApp(navigator) { onClose ->
-                    ScanFlow(scanner, expenses, attachments, onClose, now = { NOW }, zone = ROME)
-                }
+                TillrollApp(
+                    navigator,
+                    slots =
+                        AppSlots(scan = { onClose ->
+                            ScanFlow(scanner, expenses, attachments, onClose, now = { NOW }, zone = ROME)
+                        }),
+                )
             }
         }
         compose.onNodeWithContentDescription("Scan receipt").performClick()

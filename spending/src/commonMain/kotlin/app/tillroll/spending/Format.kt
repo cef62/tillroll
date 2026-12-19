@@ -2,6 +2,7 @@ package app.tillroll.spending
 
 import app.tillroll.shared.domain.Currency
 import app.tillroll.shared.domain.Money
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 
 // ponytail: English formats only (`€1,234.56`, `December 2026`), like ui/Strings.kt; move to locale-aware
@@ -28,6 +29,16 @@ fun Money.display(): String {
 
 /** E.g. `December 2026`. */
 fun YearMonth.display(): String = month.name.lowercase().replaceFirstChar { it.uppercase() } + " $year"
+
+/** E.g. `Dec 10`, for list rows inside a month. */
+fun LocalDate.displayShort(): String =
+    month.name
+        .take(3)
+        .lowercase()
+        .replaceFirstChar { it.uppercase() } + " $day"
+
+/** E.g. `December 10, 2026`. */
+fun LocalDate.display(): String = month.name.lowercase().replaceFirstChar { it.uppercase() } + " $day, $year"
 
 /** A positive amount typed by the user, `250`, `99.50` or `99,50`; null when it is not one. */
 fun parseLimit(

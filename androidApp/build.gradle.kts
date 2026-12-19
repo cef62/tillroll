@@ -128,8 +128,8 @@ dependencies {
     implementation(project(":updater"))
     implementation(project(":security"))
     implementation(project(":reminders"))
-    // Step 2C screens: tested here until the app shell wires them in (step 2Z).
-    testImplementation(project(":spending"))
+    implementation(project(":spending"))
+    implementation(project(":backup"))
     implementation(libs.androidx.activity.compose)
     // Spike 1B scan screen (src/debug): not in release builds. It reads photos through ML Kit directly.
     debugImplementation(libs.kotlinx.serialization.json)

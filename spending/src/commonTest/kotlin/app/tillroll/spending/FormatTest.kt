@@ -1,5 +1,6 @@
 package app.tillroll.spending
 
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +21,13 @@ class FormatTest {
     fun months() {
         assertEquals("December 2026", YearMonth(2026, 12).display())
         assertEquals("February 2028", YearMonth(2028, 2).display())
+    }
+
+    @Test
+    fun dates() {
+        assertEquals("Dec 10", LocalDate(2026, 12, 10).displayShort())
+        assertEquals("May 1", LocalDate(2027, 5, 1).displayShort())
+        assertEquals("January 5, 2027", LocalDate(2027, 1, 5).display())
     }
 }
 

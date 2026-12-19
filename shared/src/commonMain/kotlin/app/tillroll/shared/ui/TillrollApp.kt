@@ -9,6 +9,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -21,6 +22,8 @@ import app.tillroll.shared.ui.navigation.Navigator
 import app.tillroll.shared.ui.navigation.Route
 import app.tillroll.shared.ui.navigation.Tab
 import app.tillroll.shared.ui.screens.AppLockScreen
+import app.tillroll.shared.ui.screens.BackupScreen
+import app.tillroll.shared.ui.screens.BackupUi
 import app.tillroll.shared.ui.screens.BudgetsScreen
 import app.tillroll.shared.ui.screens.CaptureScreen
 import app.tillroll.shared.ui.screens.CaptureUi
@@ -33,12 +36,27 @@ import app.tillroll.shared.ui.screens.SettingsScreen
 import app.tillroll.shared.update.AppUpdates
 
 /**
+ * The feature screens that live in modules above :shared (scan, spending, backup) or need the platform's store, so
+ * the platform fills them in (ADR 0090, 0150). A null slot shows the shell's placeholder, which keeps the shell
+ * testable alone. Expense ids are [app.tillroll.shared.domain.ExpenseId] values, as the routes carry them.
+ */
+@Immutable
+data class AppSlots(
+    val overview: (@Composable () -> Unit)? = null,
+    val expenses: (@Composable (onOpen: (expenseId: String) -> Unit, onAdd: () -> Unit, onScan: () -> Unit) -> Unit)? =
+        null,
+    val budgets: (@Composable () -> Unit)? = null,
+    val expenseDetail: (@Composable (expenseId: String, onEdit: () -> Unit, onClose: () -> Unit) -> Unit)? = null,
+    /** Adds an expense when the id is null, edits it otherwise (the shared expense form, lane Z2). */
+    val editExpense: (@Composable (expenseId: String?, onClose: () -> Unit) -> Unit)? = null,
+    val scan: (@Composable (onClose: () -> Unit) -> Unit)? = null,
+    val backup: (@Composable (onClose: () -> Unit) -> Unit)? = null,
+)
+
+/**
  * The app shell: the navigation graph and, on top-level screens, the navigation bar. Each screen draws its own top
  * app bar, so this outer scaffold takes no window insets of its own. [capture] is the platform's Google Pay capture
- * state (ADR 0080).
- *
- * [scan] draws the scan flow; its feature module lives above :shared, so the Android app passes it in (step 2B).
- * The default is the empty placeholder.
+ * state (ADR 0080); [slots] the feature screens.
  */
 @Composable
 fun TillrollApp(
@@ -46,7 +64,7 @@ fun TillrollApp(
     appLock: AppLock = FixedAppLock(),
     capture: CaptureUi = CaptureUi(),
     updates: AppUpdates = AppUpdates.Fixed(appVersion = "0.0.1"),
-    scan: @Composable (onClose: () -> Unit) -> Unit = { ScanScreen(it) },
+    slots: AppSlots = AppSlots(),
 ) {
     val lockState by appLock.state.collectAsState()
     val update by updates.state.collectAsState()
@@ -67,19 +85,27 @@ fun TillrollApp(
             onBack = { navigator.back() },
             entryProvider =
                 entryProvider {
-                    entry<Route.Overview> { OverviewScreen() }
-                    entry<Route.Expenses> {
-                        ExpensesScreen(
-                            onAdd = { navigator.open(Route.EditExpense()) },
-                            onScan = { navigator.open(Route.Scan) },
-                        )
+                    entry<Route.Overview> {
+                        val slot = slots.overview
+                        if (slot != null) slot() else OverviewScreen()
                     }
-                    entry<Route.Budgets> { BudgetsScreen() }
+                    entry<Route.Expenses> {
+                        val onOpen = { id: String -> navigator.open(Route.ExpenseDetail(id)) }
+                        val onAdd = { navigator.open(Route.EditExpense()) }
+                        val onScan = { navigator.open(Route.Scan) }
+                        val slot = slots.expenses
+                        if (slot != null) slot(onOpen, onAdd, onScan) else ExpensesScreen(onAdd, onScan)
+                    }
+                    entry<Route.Budgets> {
+                        val slot = slots.budgets
+                        if (slot != null) slot() else BudgetsScreen()
+                    }
                     entry<Route.Settings> {
                         SettingsScreen(
                             onGooglePayCapture = { navigator.open(Route.NotificationAccess) },
                             appLockOn = lockState.enabled,
                             onAppLock = { navigator.open(Route.AppLock) },
+                            onBackup = { navigator.open(Route.Backup) },
                             appVersion = updates.appVersion,
                             update = update,
                             rulesVersion = rulesVersion,
@@ -88,13 +114,31 @@ fun TillrollApp(
                         )
                     }
                     // Back buttons pop only their own screen (see Navigator.backFrom).
-                    entry<Route.ExpenseDetail> { ExpenseDetailScreen { navigator.backFrom(it) } }
-                    entry<Route.EditExpense> {
-                        EditExpenseScreen(
-                            isNew = it.expenseId == null,
-                        ) { navigator.backFrom(it) }
+                    entry<Route.ExpenseDetail> { route ->
+                        val onClose: () -> Unit = { navigator.backFrom(route) }
+                        val onEdit = { navigator.open(Route.EditExpense(route.expenseId)) }
+                        val slot = slots.expenseDetail
+                        if (slot != null) slot(route.expenseId, onEdit, onClose) else ExpenseDetailScreen(onClose)
                     }
-                    entry<Route.Scan> { route -> scan { navigator.backFrom(route) } }
+                    entry<Route.EditExpense> { route ->
+                        val onClose: () -> Unit = { navigator.backFrom(route) }
+                        val slot = slots.editExpense
+                        if (slot != null) {
+                            slot(route.expenseId, onClose)
+                        } else {
+                            EditExpenseScreen(route.expenseId == null, onClose)
+                        }
+                    }
+                    entry<Route.Scan> { route ->
+                        val onClose: () -> Unit = { navigator.backFrom(route) }
+                        val slot = slots.scan
+                        if (slot != null) slot(onClose) else ScanScreen(onClose)
+                    }
+                    entry<Route.Backup> { route ->
+                        val onClose: () -> Unit = { navigator.backFrom(route) }
+                        val slot = slots.backup
+                        if (slot != null) slot(onClose) else BackupScreen(BackupUi(), onBack = onClose)
+                    }
                     entry<Route.NotificationAccess> {
                         CaptureScreen(
                             capture,

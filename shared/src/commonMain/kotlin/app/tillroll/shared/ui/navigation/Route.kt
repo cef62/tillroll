@@ -39,6 +39,10 @@ sealed interface Route {
 
     @Serializable
     data object AppLock : Route
+
+    /** Backup folder, export and restore (ADR 0120, 0150). */
+    @Serializable
+    data object Backup : Route
 }
 
 /** The top-level destinations in the navigation bar, in display order. */

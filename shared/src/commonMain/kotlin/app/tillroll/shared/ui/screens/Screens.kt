@@ -1,17 +1,23 @@
 package app.tillroll.shared.ui.screens
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.tillroll.shared.ui.Strings
 import app.tillroll.shared.ui.components.EmptyState
 import app.tillroll.shared.ui.components.NavigationRow
@@ -85,6 +91,7 @@ fun SettingsScreen(
     rulesVersion: Int = 1,
     onCheckUpdate: () -> Unit = {},
     onInstallUpdate: () -> Unit = {},
+    onBackup: () -> Unit = {},
     onGooglePayCapture: () -> Unit,
 ) {
     ScreenScaffold(Strings.SETTINGS) { padding ->
@@ -103,6 +110,8 @@ fun SettingsScreen(
                 TillrollIcons.Lock,
                 onClick = onAppLock,
             )
+            SectionHeader(Strings.SETTINGS_BACKUP)
+            NavigationRow(Strings.BACKUP, Strings.BACKUP_ROW_BODY, TillrollIcons.Folder, onClick = onBackup)
             // Network is used only when the user taps this row (ADR 0140).
             SectionHeader(Strings.SETTINGS_UPDATES)
             NavigationRow(
@@ -147,5 +156,39 @@ private fun PlaceholderScreen(
 ) {
     ScreenScaffold(title, onBack = onBack) { padding ->
         EmptyState(icon, Strings.NOT_BUILT_TITLE, body, Modifier.padding(padding))
+    }
+}
+
+/** Why a screen that needs the store cannot show it yet (ADR 0150). */
+enum class DataProblem { OPENING, KEY_LOST, UNAVAILABLE }
+
+/** What a screen shows in place of its content while the store opens, or when it cannot be opened. */
+@Composable
+fun DataProblemScreen(
+    title: String,
+    problem: DataProblem,
+    onBack: (() -> Unit)? = null,
+) {
+    ScreenScaffold(title, onBack = onBack) { padding ->
+        when (problem) {
+            DataProblem.OPENING ->
+                Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.semantics { contentDescription = Strings.DATA_OPENING })
+                }
+            DataProblem.KEY_LOST ->
+                EmptyState(
+                    TillrollIcons.Lock,
+                    Strings.DATA_KEY_LOST_TITLE,
+                    Strings.DATA_KEY_LOST_BODY,
+                    Modifier.padding(padding),
+                )
+            DataProblem.UNAVAILABLE ->
+                EmptyState(
+                    TillrollIcons.Lock,
+                    Strings.DATA_KEY_LOST_TITLE,
+                    Strings.DATA_UNAVAILABLE_BODY,
+                    Modifier.padding(padding),
+                )
+        }
     }
 }
