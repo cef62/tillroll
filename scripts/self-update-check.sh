@@ -112,6 +112,47 @@ tap() {
   # shellcheck disable=SC2086 # "x y"
   adb shell input tap $xy
 }
+# tap_on <screen> <text> [exact]: tap a node of a screen already dumped; no wait, so a screen that moved on is no error.
+tap_on() {
+  local xy
+  xy=$(find_node "$2" "${3:-contains}" <<<"$1") || return 0
+  # shellcheck disable=SC2086 # "x y"
+  adb shell input tap $xy
+}
+# Taps App updates until the update shows and the rules refresh reached the server. Right after boot the emulator can
+# fail to reach the host (10.0.2.2) for a while; a user would try again. The rules are fetched first and their failure
+# is silent in the UI, so the app's log tells: on "rules refresh failed" the app is restarted (back to Idle; tapping
+# the ready row would start the install) and checked again. Leaves this attempt's updater log in $rules_log.
+check_until_ready() {
+  local screen deadline=$((SECONDS + 180))
+  while ((SECONDS < deadline)); do
+    adb logcat -c
+    tap "App updates"
+    for _ in $(seq 1 30); do
+      screen=$(dump)
+      if find_node "Version $version is ready" <<<"$screen" >/dev/null; then
+        for _ in $(seq 1 10); do
+          rules_log=$(adb logcat -d -s TillrollUpdater:I | tr -d '\r')
+          [[ $rules_log == *"rules refresh"* ]] && break
+          sleep 1
+        done
+        [[ $rules_log == *"rules refresh failed"* ]] || return 0
+        echo "  rules download failed, restarting the app to check again" >&2
+        open_settings
+        continue 2
+      fi
+      if find_node "Could not reach the update server" <<<"$screen" >/dev/null; then
+        echo "  update server not reachable yet, retrying" >&2
+        sleep 5
+        continue 2
+      fi
+      sleep 1
+    done
+    break # neither answer: tapping again could start the install, so fail with the screen
+  done
+  dump >&2
+  fail "no 'Version $version is ready' on screen"
+}
 open_settings() {
   local out
   # Bounded and retried: right after a package update, API 28 can leave `am start -W` waiting forever.
@@ -125,6 +166,11 @@ open_settings() {
   [[ $out == *"Status: ok"* ]] || { adb shell dumpsys activity activities >&2 || true; fail "$pkg did not start"; }
   tap Settings exact
   wait_for "App updates" >/dev/null
+  # The parsing rules row is the last one and can sit half under the navigation bar on small screens: scroll to it.
+  local w h
+  read -r w h < <(dev wm size | sed -nE 's/.*: ([0-9]+)x([0-9]+).*/\1 \2/p' | tail -1)
+  adb shell input swipe $((w / 2)) $((h * 70 / 100)) $((w / 2)) $((h * 25 / 100)) 300
+  wait_for "Payment parsing rules" >/dev/null
 }
 
 # Rules: the repository's file as version 2 (the app also runs the Wallet parser on it), signed; the tampered copy
@@ -156,9 +202,11 @@ from=$(info versionCode)
 
 echo "1. Tampered rules and an APK with the wrong hash are refused"
 open_settings
-tap "App updates"
-wait_for "Version $version is ready" >/dev/null
-dump | find_node "Version $bundled" exact >/dev/null || fail "tampered rules file was accepted"
+check_until_ready
+wait_for "Version $bundled" exact >/dev/null 5 # a tampered file would show "Version $served"
+# A rules download that failed on the network would also leave "Version $bundled": prove the app got the file and
+# refused it.
+[[ $rules_log == *"rules refresh: Rejected"* ]] || fail "the app did not refuse the tampered rules file (no 'rules refresh: Rejected')"
 tap "App updates"
 wait_for "failed its security check" >/dev/null 60
 [ "$(info versionCode)" = "$from" ] || fail "an APK with the wrong hash was installed"
@@ -166,8 +214,7 @@ wait_for "failed its security check" >/dev/null 60
 echo "2. Signed rules are taken; the update installs over the old version"
 signed_rules
 update_file "$(sha256sum "$new" | cut -d' ' -f1)"
-tap "App updates"
-wait_for "Version $version is ready" >/dev/null
+check_until_ready
 wait_for "Version $served" exact >/dev/null
 tap "App updates"
 # First update: Android asks the user to allow installs from Tillroll ("Install unknown apps"), then to confirm.
@@ -187,16 +234,17 @@ for _ in $(seq 1 60); do
     [[ $screen == *'checkable="true" checked="true"'* ]] || adb shell input tap $xy
     sleep 1
     adb shell input keyevent KEYCODE_BACK
+    sleep 1
   elif find_node "install unknown apps" <<<"$screen" >/dev/null; then
     echo "  unknown-sources dialog" >&2
-    tap Settings exact
+    tap_on "$screen" Settings exact
   elif find_node "was not installed. Tap to retry" <<<"$screen" >/dev/null; then
     echo "  install aborted, retrying" >&2
     # API 35 can abort the session when the permission lands late ("User rejected permissions"): retry it,
     # as a user would. The retry abandons the old session.
-    tap "App updates"
+    tap_on "$screen" "App updates"
   elif find_node "Version $version is ready" <<<"$screen" >/dev/null; then
-    tap "App updates" # the retry above only checked again; this tap starts the new install
+    tap_on "$screen" "App updates" # the retry above only checked again; this tap starts the new install
   fi
   sleep 1
 done
