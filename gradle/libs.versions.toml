@@ -2,7 +2,7 @@
 # AGP 9.5: needs Gradle >= 9.6, JDK 17, compileSdk <= 37. Built-in Kotlin is on by default.
 # Kotlin 2.4.21 is tested by JetBrains up to Gradle 9.7.0 and AGP 9.3.1; AGP 9.5 is above that range (ADR 0011).
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 composeMultiplatform = "1.13.0"
 androidxActivity = "1.13.0"
 ktlintGradle = "14.2.0"
@@ -18,7 +18,7 @@ ksp = "2.3.15"
 room3 = "3.0.3"
 sqlcipher = "4.21.0"
 androidxSqlite = "2.7.1"
-kotlinxDatetime = "0.8.0"
+kotlinxDatetime = "0.9.0"
 # Test only: checks the export against its published JSON Schema (ADR 0051).
 jsonSchemaValidator = "3.0.9"
 androidxTestRunner = "1.7.0"
