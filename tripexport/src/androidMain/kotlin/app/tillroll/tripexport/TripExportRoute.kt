@@ -103,11 +103,19 @@ fun TripExportRoute(
         trip = null
         if (!rangeOk) return@LaunchedEffect
         delay(300)
-        trip =
-            withContext(Dispatchers.IO) {
-                loadTrip(expenses, categories, accounts, attachments, fromDate, toDate)
-            }
-        tripRange = fromDate to toDate
+        // A store read can fail (store closed by a restore, disk error): say so instead of crashing the app.
+        try {
+            trip =
+                withContext(Dispatchers.IO) {
+                    loadTrip(expenses, categories, accounts, attachments, fromDate, toDate)
+                }
+            tripRange = fromDate to toDate
+            if (error?.startsWith(LOAD_FAILED) == true) error = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = "$LOAD_FAILED: ${e::class.simpleName}. Go back and open Trip export again."
+        }
     }
 
     suspend fun refreshRate(force: Boolean): Boolean {
@@ -290,6 +298,7 @@ private data class ExportInputs(
     val rates: List<String>,
 )
 
+private const val LOAD_FAILED = "Your expenses could not be read"
 private const val NOT_SET = "Not set: get the ECB rate or type it"
 private const val LAST_USED = "Last rate used"
 private const val TYPED = "Typed by you"
