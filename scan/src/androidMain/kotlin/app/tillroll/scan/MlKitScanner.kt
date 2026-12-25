@@ -34,10 +34,40 @@ import kotlin.coroutines.resumeWithException
 /**
  * ML Kit document scanner (full mode, one page, gallery import allowed) and bundled Latin text recognition, as in
  * spike 1B (ADR 0020). Everything runs on the phone; nothing is uploaded. [onLaunch] runs right before the scanner
- * activity opens, e.g. to tell the app lock that this trip away is the app's own (proposed by 2D in PR 28).
+ * activity opens: the app lock's allowance for an activity that returns (ADR 0111).
  */
 @Composable
 fun rememberMlKitScanner(onLaunch: () -> Unit = {}): ReceiptScanner {
+    val context = LocalContext.current
+    val scanPage = rememberDocumentScanner(onLaunch)
+    return remember(context, scanPage) { ReceiptScanner { scanPage()?.let { read(context, it) } } }
+}
+
+/**
+ * The same document scanner without text recognition: a photo of a receipt or a paper proof as JPEG bytes, or null
+ * when the user closes the scanner. [onLaunch] as for [rememberMlKitScanner].
+ */
+@Composable
+fun rememberPhotoScanner(onLaunch: () -> Unit = {}): suspend () -> ByteArray? {
+    val context = LocalContext.current
+    val scanPage = rememberDocumentScanner(onLaunch)
+    return remember(context, scanPage) {
+        val scan: suspend () -> ByteArray? = {
+            scanPage()?.let { uri ->
+                withContext(Dispatchers.IO) {
+                    checkNotNull(
+                        context.contentResolver.openInputStream(uri),
+                    ) { "scan not readable" }.use { it.readBytes() }
+                }
+            }
+        }
+        scan
+    }
+}
+
+/** Opens the scanner for one JPEG page; the page's URI, or null when closed without a scan. */
+@Composable
+private fun rememberDocumentScanner(onLaunch: () -> Unit): suspend () -> Uri? {
     val context = LocalContext.current
     val pending = remember { arrayOfNulls<CompletableDeferred<ActivityResult>>(1) }
     val launcher =
@@ -45,7 +75,7 @@ fun rememberMlKitScanner(onLaunch: () -> Unit = {}): ReceiptScanner {
             pending[0]?.complete(result)
         }
     return remember(context, launcher) {
-        ReceiptScanner {
+        val scan: suspend () -> Uri? = {
             val activity = context.findActivity()
             val options =
                 GmsDocumentScannerOptions
@@ -61,15 +91,14 @@ fun rememberMlKitScanner(onLaunch: () -> Unit = {}): ReceiptScanner {
             launcher.launch(IntentSenderRequest.Builder(intent).build())
             val done = result.await()
             pending[0] = null
-            val uri =
-                done
-                    .takeIf { it.resultCode == Activity.RESULT_OK }
-                    ?.let { GmsDocumentScanningResult.fromActivityResultIntent(it.data) }
-                    ?.pages
-                    ?.firstOrNull()
-                    ?.imageUri ?: return@ReceiptScanner null
-            read(context, uri)
+            done
+                .takeIf { it.resultCode == Activity.RESULT_OK }
+                ?.let { GmsDocumentScanningResult.fromActivityResultIntent(it.data) }
+                ?.pages
+                ?.firstOrNull()
+                ?.imageUri
         }
+        scan
     }
 }
 

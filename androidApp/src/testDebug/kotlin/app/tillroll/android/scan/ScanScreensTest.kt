@@ -5,9 +5,9 @@ import androidx.compose.ui.test.onRoot
 import app.tillroll.android.ui.PHONE
 import app.tillroll.android.ui.assertAccessible
 import app.tillroll.android.ui.screenshot
-import app.tillroll.scan.ScanForm
 import app.tillroll.scan.ui.ConfirmScanScreen
 import app.tillroll.shared.domain.Currency
+import app.tillroll.shared.expense.ExpenseForm
 import app.tillroll.shared.ui.theme.TillrollTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -31,15 +31,18 @@ class ScanScreensTest(
     fun screen() {
         val form =
             if (linked) {
-                ScanForm("23.45", Currency.EUR, "2026-12-08", "15:32", "BOTTEGA VERDI")
+                // A suggested category: the hint under the chips shows.
+                ExpenseForm("23.45", Currency.EUR, "2026-12-08", "15:32", "BOTTEGA VERDI", categoryId = BAR.id)
             } else {
-                ScanForm("", Currency.USD, "2026-12-08", "", "")
+                ExpenseForm("", Currency.USD, "2026-12-08", "", "")
             }
         compose.setContent {
             TillrollTheme(darkTheme = dark) {
                 ConfirmScanScreen(
                     form = form,
                     onFormChange = {},
+                    categories = listOf(BAR, FOOD),
+                    onAddCategory = {},
                     payment = DRAFT.takeIf { linked },
                     linked = linked,
                     onLinkedChange = {},
