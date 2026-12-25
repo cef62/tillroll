@@ -91,6 +91,9 @@ fun TripExportRoute(
     var tripRange by remember { mutableStateOf<Pair<LocalDate, LocalDate>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    // Kept apart from [error] so Export or a rate refresh cannot hide it; cleared only by a successful load.
+    var loadError by remember { mutableStateOf<String?>(null) }
     var done by remember { mutableStateOf<Pair<ExportDone, List<File>>?>(null) }
     var showErrors by remember { mutableStateOf(false) }
 
@@ -110,11 +113,11 @@ fun TripExportRoute(
                     loadTrip(expenses, categories, accounts, attachments, fromDate, toDate)
                 }
             tripRange = fromDate to toDate
-            if (error?.startsWith(LOAD_FAILED) == true) error = null
+            loadError = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = "$LOAD_FAILED: ${e::class.simpleName}. Go back and open Trip export again."
+            loadError = "Your expenses could not be read: ${e::class.simpleName}. Go back and open Trip export again."
         }
     }
 
@@ -187,7 +190,7 @@ fun TripExportRoute(
                 rates = shownRates,
                 summary = trip?.let { TripStrings.summary(it.rows.size, it.receiptCount, it.draftsLeftOut) } ?: "",
                 busy = busy,
-                error = error,
+                error = loadError ?: error,
                 done = done?.first,
             ),
         onFrom = {
@@ -298,7 +301,6 @@ private data class ExportInputs(
     val rates: List<String>,
 )
 
-private const val LOAD_FAILED = "Your expenses could not be read"
 private const val NOT_SET = "Not set: get the ECB rate or type it"
 private const val LAST_USED = "Last rate used"
 private const val TYPED = "Typed by you"
