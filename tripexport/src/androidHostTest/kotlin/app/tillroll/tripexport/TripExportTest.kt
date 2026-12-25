@@ -232,6 +232,7 @@ class TripExportTest {
                 t(extra = """"extra":1,""") to "not valid",
                 t(extra = """"receipts":"{category}",""") to "need {date}",
                 t(extra = """"receipts":"../{date}",""") to "need {date}",
+                t(extra = """"receipts":".{date}",""") to "need {date}",
                 t(extra = """"receipts":"{date}:{shop}",""") to "only {date}",
                 t(extra = """"receipts":"{date}${"a".repeat(101)}",""") to "up to 100",
                 // Review round 2 (N2): a placeholder repeated would get around the cap.
@@ -239,6 +240,8 @@ class TripExportTest {
                 // Review round 1 (m3): a column is named by number, never by its header text.
                 t(columns = """{"header":"secret-header-text","value":"amount"}""") to "column 1 has no currency",
             )
+        // A dot between placeholders is fine; only a leading one (a hidden file) is refused.
+        Templates.parse(t(extra = """"receipts":"{date}.{category}","""))
         bad.forEach { (text, reason) ->
             val e = assertFailsWith<TemplateException>(text) { Templates.parse(text) }
             assertTrue(reason.lowercase() in e.message!!.lowercase(), "${e.message} should say '$reason'")

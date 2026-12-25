@@ -49,4 +49,7 @@
   Third Copilot round (3 fixed): `String.hashCode` collides on short tails ("!_" and "\"@"), so the template file
   name could overwrite another template; one typed rate made the opening fetch skip both fields; lookups ran once
   per expense. Rules: never key files by `hashCode`; apply async results field by field.
+  Fourth Copilot round (2 fixed): the startup cleanup ran as a background job and could delete a newer export;
+  it now runs on the main thread before any screen draws. The leading-dot check ran on the placeholder-stripped
+  text, refusing `{date}.{category}`.
 - Estimate vs actual: estimated one day; about 2 hours of agent time to the first CI run.

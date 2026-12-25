@@ -121,7 +121,8 @@ object Templates {
         if (placeholders.size != names.size) fail("Receipt names may use {date} and {category} once each")
         // Letters, digits, space, dot, dash and underscore only: safe on every file system a zip is unpacked to.
         val literal = t.receipts.replace("{date}", "").replace("{category}", "")
-        if (!names.contains("date") || !Regex("[A-Za-z0-9 ._-]{0,100}").matches(literal) || literal.startsWith(".")) {
+        val literalOk = Regex("[A-Za-z0-9 ._-]{0,100}").matches(literal)
+        if (!names.contains("date") || !literalOk || t.receipts.startsWith(".")) {
             fail(
                 "Receipt names need {date} and may add up to 100 letters, digits, spaces, dots, dashes and underscores",
             )
