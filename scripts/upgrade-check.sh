@@ -72,11 +72,12 @@ to=${to%% *}
 launch
 # After the first start too: the new build must not drop data while it opens.
 [ "$(dev cat "$data")" = "$token" ] || fail "app data lost across the update"
-# launch cleared the log, so this line comes from the new build. Logged by AppData once per open.
+# launch cleared the log, so these lines come from the new build. Logged by AppData once per open. "unavailable" is
+# retried by MainActivity (a Keystore hiccup), so only "ready" or "key lost" ends the wait.
 store=""
-for _ in $(seq 15); do
+for _ in $(seq 30); do
   store=$(adb logcat -d -s Tillroll:I | tr -d '\r' | grep -o 'store open: .*' | tail -n 1 || true)
-  [ -n "$store" ] && break
+  [ "$store" = "store open: ready" ] || [ "$store" = "store open: key lost" ] && break
   sleep 1
 done
 [ "$store" = "store open: ready" ] || fail "new build did not open the store (${store:-no 'store open' line in logcat})"
