@@ -52,4 +52,7 @@
   Fourth Copilot round (2 fixed): the startup cleanup ran as a background job and could delete a newer export;
   it now runs on the main thread before any screen draws. The leading-dot check ran on the placeholder-stripped
   text, refusing `{date}.{category}`.
+  Fifth round (2 fixed): Export read this composition's copies (parsed rates, trip, range), so an edit and a tap
+  before recomposition exported stale values; queued taps could start two operations. Rule: a Compose callback
+  reads state, not values computed at composition, and sets `busy` before it launches.
 - Estimate vs actual: estimated one day; about 2 hours of agent time to the first CI run.

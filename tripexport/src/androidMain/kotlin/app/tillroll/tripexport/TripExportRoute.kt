@@ -88,6 +88,7 @@ fun TripExportRoute(
         )
     }
     var trip by remember { mutableStateOf<Trip?>(null) }
+    var tripRange by remember { mutableStateOf<Pair<LocalDate, LocalDate>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var done by remember { mutableStateOf<Pair<ExportDone, List<File>>?>(null) }
@@ -106,6 +107,7 @@ fun TripExportRoute(
             withContext(Dispatchers.IO) {
                 loadTrip(expenses, categories, accounts, attachments, fromDate, toDate)
             }
+        tripRange = fromDate to toDate
     }
 
     suspend fun refreshRate(force: Boolean): Boolean {
@@ -200,9 +202,11 @@ fun TripExportRoute(
             rates = rates.toMutableList().also { it[i] = it[i].copy(text = text, source = TYPED) }
             done = null
         },
-        onRefreshRate = {
+        onRefreshRate = refresh@{
+            // Set before launching: a second tap queued before recomposition must not start a second operation.
+            if (busy) return@refresh
+            busy = true
             scope.launch {
-                busy = true
                 error =
                     if (refreshRate(
                             force = true,
@@ -216,15 +220,23 @@ fun TripExportRoute(
             }
         },
         onExport = export@{
+            if (busy) return@export
             showErrors = true
             error = null
+            // Everything from the current state, not this composition's copies: an edit and a tap can both land
+            // before the screen recomposes.
+            val start = parseDate(from)
+            val end = parseDate(to)
             val current = trip ?: return@export
-            if (!rangeOk || needed.any { parsed[PAIRS.indexOf(it)] == null }) return@export
-            val chosen = Rates(PAIRS.indices.mapNotNull { i -> parsed[i]?.let { PAIRS[i] to it } }.toMap())
+            if (start == null || end == null || end < start || tripRange != start to end) return@export
+            val chosenTemplate = templates[selected]
+            val typed = rates.map { Rate.parse(it.text) }
+            if (neededRates(chosenTemplate, current.rows).any { typed[PAIRS.indexOf(it)] == null }) return@export
+            val chosen = Rates(PAIRS.indices.mapNotNull { i -> typed[i]?.let { PAIRS[i] to it } }.toMap())
             // The old files are about to be deleted and rewritten: Share must not offer them meanwhile.
             done = null
             busy = true
-            val inputs = ExportInputs(from, to, template, rates.map { it.text })
+            val inputs = ExportInputs(from, to, chosenTemplate, rates.map { it.text })
             scope.launch {
                 try {
                     val result =
@@ -232,10 +244,10 @@ fun TripExportRoute(
                             writeExport(
                                 context,
                                 current,
-                                template,
+                                chosenTemplate,
                                 chosen,
-                                fromDate,
-                                toDate,
+                                start,
+                                end,
                             ) { attachments.read(it) }
                         }
                     // Edited while it ran: the files match fields no longer shown, so drop them.
@@ -252,7 +264,7 @@ fun TripExportRoute(
                                 i,
                                 (a, b),
                                 ->
-                                parsed[i]?.let { putString("rate_${a}_$b", it.toString()) }
+                                typed[i]?.let { putString("rate_${a}_$b", it.toString()) }
                             }
                         }.apply()
                     done = result
