@@ -121,6 +121,16 @@ object AppData {
                 is TillrollData.Opened.KeyLost -> StoreState.KeyLost(o.reason)
                 is TillrollData.Opened.Unavailable -> StoreState.Unavailable(o.reason)
             }
+        // The release update check (scripts/upgrade-check.sh) reads this line: an update must open the same store.
+        // Plain words, not class names, which R8 renames.
+        Log.i(
+            "Tillroll",
+            when (opened) {
+                is StoreState.Ready -> "store open: ready"
+                is StoreState.KeyLost -> "store open: key lost"
+                else -> "store open: unavailable"
+            },
+        )
         current.value = opened
         return opened
     }

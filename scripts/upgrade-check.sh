@@ -45,6 +45,19 @@ data="/data/data/$pkg/files/upgrade-check"
 token="$(date +%s)-$RANDOM"
 owner=$(dev stat -c %u "/data/data/$pkg")
 dev "mkdir -p /data/data/$pkg/files && echo $token > $data && chown -R $owner:$owner /data/data/$pkg/files && restorecon -R /data/data/$pkg/files"
+# The real store (ADR 0040): a build that has one creates it, with its Keystore-wrapped key, at first start (no app
+# lock is set yet). The update must open that same store, not report its key lost. Releases from before the store
+# (v0.1.0) skip the file check; the new build must still open a store.
+db="/data/data/$pkg/databases/tillroll.db"
+had_store=false
+for _ in $(seq 15); do
+  if adb shell "[ -f $db ]"; then had_store=true; break; fi
+  sleep 1
+done
+echo "old build created the store: $had_store"
+# Only v0.1.0 predates the store; any later build that makes none is a failure, not a skip.
+old_name=$(info versionName)
+$had_store || [ "$old_name" = 0.1.0 ] || fail "old build $old_name has a store but created no $db"
 first=$(info firstInstallTime)
 from=$(info versionCode)
 from=${from%% *} # "2 minSdk=26 targetSdk=36"
@@ -59,4 +72,16 @@ to=${to%% *}
 launch
 # After the first start too: the new build must not drop data while it opens.
 [ "$(dev cat "$data")" = "$token" ] || fail "app data lost across the update"
-echo "UPGRADE OK: versionCode $from -> $to, data kept, app starts"
+# launch cleared the log, so these lines come from the new build. Logged by AppData once per open. "unavailable" is
+# retried by MainActivity (a Keystore hiccup), so only "ready" or "key lost" ends the wait.
+store=""
+for _ in $(seq 30); do
+  store=$(adb logcat -d -s Tillroll:I | tr -d '\r' | grep -o 'store open: .*' | tail -n 1 || true)
+  [ "$store" = "store open: ready" ] || [ "$store" = "store open: key lost" ] && break
+  sleep 1
+done
+[ "$store" = "store open: ready" ] || fail "new build did not open the store (${store:-no 'store open' line in logcat})"
+if $had_store; then
+  adb shell "[ -f $db ]" || fail "store file gone after the update"
+fi
+echo "UPGRADE OK: versionCode $from -> $to, data kept, store opens (old store: $had_store), app starts"
