@@ -1,0 +1,2 @@
+# Golden CSVs are byte-exact specs (CRLF, BOM): never convert their line ends (ADR 0170).
+tripexport/src/androidHostTest/golden/*.csv -text

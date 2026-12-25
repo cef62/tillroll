@@ -92,6 +92,7 @@ fun SettingsScreen(
     onCheckUpdate: () -> Unit = {},
     onInstallUpdate: () -> Unit = {},
     onBackup: () -> Unit = {},
+    onTripExport: () -> Unit = {},
     onGooglePayCapture: () -> Unit,
 ) {
     ScreenScaffold(Strings.SETTINGS) { padding ->
@@ -102,6 +103,13 @@ fun SettingsScreen(
                 Strings.GOOGLE_PAY_CAPTURE_BODY,
                 TillrollIcons.Notifications,
                 onClick = onGooglePayCapture,
+            )
+            SectionHeader(Strings.SETTINGS_EXPORT)
+            NavigationRow(
+                Strings.TRIP_EXPORT,
+                Strings.TRIP_EXPORT_BODY,
+                TillrollIcons.Expenses,
+                onClick = onTripExport,
             )
             SectionHeader(Strings.SETTINGS_SECURITY)
             NavigationRow(
@@ -146,6 +154,11 @@ fun EditExpenseScreen(
 @Composable
 fun ScanScreen(onBack: () -> Unit) =
     PlaceholderScreen(Strings.SCAN_RECEIPT, TillrollIcons.Scan, Strings.SCAN_BODY, onBack)
+
+/** Trip export placeholder; the Android app passes the real screen in (ADR 0170). */
+@Composable
+fun TripExportPlaceholder(onBack: () -> Unit) =
+    PlaceholderScreen(Strings.TRIP_EXPORT, TillrollIcons.Expenses, Strings.TRIP_EXPORT_BODY, onBack)
 
 @Composable
 private fun PlaceholderScreen(

@@ -1,12 +1,14 @@
 name: Data device tests
 
 # The encrypted store (ADR 0052) needs a real Android runtime: SQLCipher's native library and the Keystore.
-# The backup round trip and its 500-receipt timing (step 2E, ADR 0120) run here too, on the real store.
+# The backup round trip and its 500-receipt timing (step 2E, ADR 0120) run here too, on the real store, and the
+# trip export's receipt shrinking on the real Bitmap codecs (ADR 0170).
 on:
   pull_request:
     paths:
       - data/**
       - backup/**
+      - tripexport/**
       - shared/src/commonMain/**
       - .github/workflows/data-device.yml
       - gradle/libs.versions.toml
@@ -15,6 +17,7 @@ on:
     paths:
       - data/**
       - backup/**
+      - tripexport/**
       - shared/src/commonMain/**
       - .github/workflows/data-device.yml
       - gradle/libs.versions.toml
@@ -43,7 +46,7 @@ jobs:
 
       # Build before the emulator starts, so its boot timeout does not include compiling.
       - name: Build device test APK
-        run: ./gradlew --no-daemon :data:assembleAndroidDeviceTest :backup:assembleAndroidDeviceTest
+        run: ./gradlew --no-daemon :data:assembleAndroidDeviceTest :backup:assembleAndroidDeviceTest :tripexport:assembleAndroidDeviceTest
 
       - name: Enable KVM
         run: |
@@ -63,8 +66,8 @@ jobs:
           # Prints the JUnit XML on failure: report artifacts are not readable from every agent sandbox.
           # The backup timings go to logcat; the second line prints them to the job log.
           script: |
-            ./gradlew --no-daemon :data:connectedAndroidDeviceTest :backup:connectedAndroidDeviceTest || (find data/build/outputs backup/build/outputs -name '*.xml' -path '*androidTest-results*' -exec cat {} + ; adb logcat -d -s BackupPerf:I ; exit 1)
-            adb logcat -d -s BackupPerf:I
+            ./gradlew --no-daemon :data:connectedAndroidDeviceTest :backup:connectedAndroidDeviceTest :tripexport:connectedAndroidDeviceTest || (find data/build/outputs backup/build/outputs tripexport/build/outputs -name '*.xml' -path '*androidTest-results*' -exec cat {} + ; adb logcat -d -s BackupPerf:I TripExportPerf:I ; exit 1)
+            adb logcat -d -s BackupPerf:I TripExportPerf:I
 
       - name: Upload test reports
         if: always()
@@ -74,4 +77,5 @@ jobs:
           path: |
             data/build/reports/
             backup/build/reports/
+            tripexport/build/reports/
           if-no-files-found: ignore
