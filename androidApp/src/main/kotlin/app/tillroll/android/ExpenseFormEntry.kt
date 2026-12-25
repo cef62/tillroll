@@ -104,7 +104,15 @@ private suspend fun read(
                 bytes to type
             } else {
                 check(type.startsWith("image/")) { "unsupported type $type" }
-                val bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)) { "image not readable" }
+                // Bounds first: a small, highly compressed file can still decode to a gigabyte of pixels.
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                check(bounds.outWidth > 0 && bounds.outHeight > 0) { "image not readable" }
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_SIDE) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                val bitmap =
+                    checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)) { "image not readable" }
                 val out = ByteArrayOutputStream()
                 bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
                 bitmap.recycle()
@@ -118,4 +126,7 @@ private fun sha256(bytes: ByteArray) =
 
 private const val MAX_BYTES = NewAttachment.MAX_BYTES
 private const val JPEG_QUALITY = 90
+
+// Longest side kept for a converted photo: legible for any receipt, at most ~64 MB while converting.
+private const val MAX_SIDE = 4096
 private const val BUFFER = 64 * 1024
