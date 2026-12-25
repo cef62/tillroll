@@ -4,10 +4,15 @@ import app.tillroll.scan.ReceiptScanner
 import app.tillroll.scan.ScannedReceipt
 import app.tillroll.scan.receipt.OcrLine
 import app.tillroll.scan.receipt.OcrReceipt
+import app.tillroll.shared.domain.Account
 import app.tillroll.shared.domain.AccountId
+import app.tillroll.shared.domain.AccountRepository
 import app.tillroll.shared.domain.Attachment
 import app.tillroll.shared.domain.AttachmentId
 import app.tillroll.shared.domain.AttachmentRepository
+import app.tillroll.shared.domain.Category
+import app.tillroll.shared.domain.CategoryId
+import app.tillroll.shared.domain.CategoryRepository
 import app.tillroll.shared.domain.Currency
 import app.tillroll.shared.domain.Expense
 import app.tillroll.shared.domain.ExpenseId
@@ -16,6 +21,8 @@ import app.tillroll.shared.domain.ExpenseStatus
 import app.tillroll.shared.domain.Money
 import app.tillroll.shared.domain.Occurrence
 import app.tillroll.shared.domain.Source
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -138,3 +145,36 @@ class FakeAttachments : AttachmentRepository {
         stored.remove(id)
     }
 }
+
+class FakeCategories(
+    vararg initial: Category,
+) : CategoryRepository {
+    val all = MutableStateFlow(initial.toList())
+
+    override fun observeAll(): Flow<List<Category>> = all
+
+    override suspend fun get(id: CategoryId) = all.value.firstOrNull { it.id == id }
+
+    override suspend fun upsert(category: Category) {
+        all.value = all.value.filter { it.id != category.id } + category
+    }
+}
+
+class FakeAccounts(
+    vararg initial: Account,
+) : AccountRepository {
+    val all = MutableStateFlow(initial.toList())
+
+    override fun observeAll(): Flow<List<Account>> = all
+
+    override suspend fun get(id: AccountId) = all.value.firstOrNull { it.id == id }
+
+    override suspend fun findByWalletLabel(label: String) = all.value.firstOrNull { it.walletLabel == label }
+
+    override suspend fun upsert(account: Account) {
+        all.value = all.value.filter { it.id != account.id } + account
+    }
+}
+
+val BAR = Category(CategoryId("cat-bar"), "Bar", null, archived = false)
+val FOOD = Category(CategoryId("cat-food"), "Food", null, archived = false)

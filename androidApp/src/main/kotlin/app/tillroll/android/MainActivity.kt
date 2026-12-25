@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
 
         /**
          * The feature screens on the real store. Every screen that needs the store draws through [WithStore]; writes
-         * that must outlive a screen run in [AppData.scope]. The expense form (lane Z2) fills [AppSlots.editExpense].
+         * that must outlive a screen run in [AppData.scope].
          */
         val slots =
             AppSlots(
@@ -178,6 +178,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 },
+                editExpense = { id, onClose -> ExpenseFormEntry(id, onClose) },
                 scan = { ScanEntry(it) },
                 backup = { BackupEntry(it) },
             )
