@@ -54,7 +54,9 @@ suspend fun writeReceiptZip(
                 unreadable++
                 continue
             }
-            val content = if (file.isImage) shrink(bytes) else bytes
+            // Only images are rebuilt; anything else goes in as is, so it must really be a PDF: a photo stored with
+            // the wrong type would otherwise carry its EXIF (GPS location) into the zip.
+            val content = if (file.isImage) shrink(bytes) else bytes.takeIf { it.startsWith(PDF_MAGIC) }
             if (content == null) {
                 unreadable++
                 continue
@@ -68,6 +70,11 @@ suspend fun writeReceiptZip(
     }
     return ZipReport(written, unreadable)
 }
+
+private val PDF_MAGIC = "%PDF-".encodeToByteArray()
+
+private fun ByteArray.startsWith(prefix: ByteArray) =
+    size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
 
 /**
  * [bytes] as a JPEG of at most [MAX_PIXELS] pixels, at [QUALITY], upright per its EXIF orientation and on

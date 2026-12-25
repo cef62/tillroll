@@ -226,17 +226,19 @@ class ReceiptZipDeviceTest {
                 Instant.fromEpochMilliseconds(1_800_000_000_000),
             )
             val pdf = "%PDF-1.4 test".encodeToByteArray()
-            val store = mapOf("photo" to photo(3), "pdf" to pdf, "junk" to byteArrayOf(9, 9))
+            val store = mapOf("photo" to photo(3), "pdf" to pdf, "junk" to byteArrayOf(9, 9), "fakepdf" to photo(4))
             val files =
                 listOf(
                     ReceiptFile(attachment("photo", "image/jpeg"), "2026-03-05_food"),
                     ReceiptFile(attachment("pdf", "application/pdf"), "2026-03-05_food"),
                     ReceiptFile(attachment("junk", "image/png"), "2026-03-06_taxi"),
                     ReceiptFile(attachment("gone", "image/jpeg"), "2026-03-07_hotel"),
+                    // A photo stored as a PDF is never copied raw: its EXIF would go with it.
+                    ReceiptFile(attachment("fakepdf", "application/pdf"), "2026-03-08_food"),
                 )
             val out = ByteArrayOutputStream()
             val report = writeReceiptZip(files, { store[it.value] }, out)
-            assertEquals(ZipReport(files = 2, unreadable = 2), report)
+            assertEquals(ZipReport(files = 2, unreadable = 3), report)
             val entries = mutableMapOf<String, ByteArray>()
             ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { zip ->
                 while (true) entries[(zip.nextEntry ?: break).name] = zip.readBytes()
