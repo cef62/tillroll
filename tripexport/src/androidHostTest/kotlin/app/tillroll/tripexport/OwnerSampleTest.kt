@@ -7,6 +7,7 @@ import kotlinx.datetime.Month
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Rebuilds the owner's real claim sheet (CSV export of it) row for row. The sheet is personal data and never in the
@@ -22,6 +23,8 @@ class OwnerSampleTest {
     fun ownerSheetRebuildsRowForRow() {
         val path = System.getenv("TRIP_SAMPLE_CSV") ?: return
         val lines = File(path).readLines().drop(1).dropLast(1)
+        // An empty or truncated sample would pass as "0 of 0".
+        assertTrue(lines.isNotEmpty(), "the sample has no expense rows")
         val usdToEur = Fixtures.rates.rates.getValue(Currency.USD to Currency.EUR)
         var matched = 0
         lines.forEachIndexed { i, line ->
@@ -66,8 +69,12 @@ class OwnerSampleTest {
         val cells = mutableListOf<String>()
         val cell = StringBuilder()
         var quoted = false
-        for (c in line) {
+        var i = 0
+        // A doubled quote inside a quoted field is one literal quote.
+        while (i < line.length) {
+            val c = line[i++]
             when {
+                c == '"' && quoted && line.getOrNull(i) == '"' -> cell.append(c).also { i++ }
                 c == '"' -> quoted = !quoted
                 c == ',' && !quoted -> cells += cell.toString().also { cell.clear() }
                 else -> cell.append(c)
