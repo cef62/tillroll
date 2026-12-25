@@ -28,7 +28,7 @@ Use real data where it says so: it stays in the app. Test entries can be deleted
 | 8 | Edit that expense: change the category and the amount | Changes show in the list and the Overview |
 | 9 | Scan a paper receipt (real). While the scanner is open, wait 40 s. On the confirm form turn on "Work expense, to be paid back", note the receipt date, Save | Scan returns to the confirm form, not to the lock screen; suggested category is editable; Save works |
 | 10 | Settings → Export → Trip export: pick dates covering steps 7-9, including the scanned receipt's printed date, template "Expense claim (USD and EUR)", keep the prefilled rate | CSV and receipts zip are made; the zip size shows; Share opens the share sheet. Open the CSV on the laptop: one row per work expense, $ and € columns, totals row |
-| 11 | Settings → Backup: pick a folder, Export now | Export finishes; the folder has the export |
+| 11 | Settings → Backup: pick a folder, Export now | Export finishes with no "could not be used" line; the folder has the export. **Any problem line: stop here, do not run step 12** (restore erases first, and real expenses missing from the export would be lost) |
 | 12 | Settings → Backup: Erase and restore from that folder | Everything from steps 4-9 is back, each with its attachment rows |
 | 13 | Update safety: `scripts/install-release.sh vX.Y.Z` again (same APK, installed as an update) | App opens after unlock with every expense; no "data key lost" screen |
 | 14 | Settings → App updates | Says up to date. Once a newer release exists: it shows the new version; tap it to download, and it reaches "Confirm the update in the system dialog" (or Advanced Protection blocks the install), never "failed its security check" (ADR 0180) |
