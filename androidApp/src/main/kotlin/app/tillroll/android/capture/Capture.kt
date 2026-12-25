@@ -4,11 +4,12 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.AtomicFile
 import app.tillroll.android.AppData
+import app.tillroll.android.Store
+import app.tillroll.android.StoreState
 import app.tillroll.android.Updates
 import app.tillroll.capture.WalletCapture
 import app.tillroll.capture.WalletNotification
 import app.tillroll.capture.WalletRules
-import app.tillroll.data.TillrollData
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -26,15 +27,21 @@ object Capture {
 
     private val lock = Mutex()
 
-    // Only touched under [lock]; tagged with the rules version it was built on.
-    private var capture: Pair<Int, WalletCapture>? = null
+    private class Built(
+        val version: Int,
+        val store: Store,
+        val capture: WalletCapture,
+    )
+
+    // Only touched under [lock]; tagged with the rules version and the store it was built on.
+    private var capture: Built? = null
 
     @Volatile
     private var rules: Pair<Int, WalletRules>? = null
 
     /**
      * The Wallet rules from the self-updater (ADR 0141): the bundled file or a newer signed copy, parsed again when a
-     * refresh changes the version. [process] rebuilds its [WalletCapture] when the version moves.
+     * refresh changes the version. [process] rebuilds its [WalletCapture] when the version or the store changes.
      */
     fun rules(context: Context): Pair<Int, WalletRules> {
         val current = Updates.get(context).rules()
@@ -66,30 +73,42 @@ object Capture {
         val (version, walletRules) = rules(app)
         val queue = Pending.read(app) + listOfNotNull(n)
         if (queue.isEmpty()) return@withLock
+        // The whole capture holds the store (ADR 0150): a restore waits, so it never erases a payment saved here.
+        AppData.withOpen(app) { opened -> captureInto(app, opened, version, walletRules, queue) }
+    }
+
+    private suspend fun captureInto(
+        app: Context,
+        opened: StoreState,
+        version: Int,
+        walletRules: WalletRules,
+        queue: List<WalletNotification>,
+    ) {
         val c =
-            capture?.takeIf { it.first == version }?.second ?: when (val opened = AppData.open(app)) {
-                is TillrollData.Opened.Ready -> {
-                    WalletCapture(walletRules, opened.data.expenses, opened.data.accounts, testSource(app))
-                        .also { capture = version to it }
+            when (opened) {
+                // Rebuilt when the rules or the store change (a restore replaces the store).
+                is StoreState.Ready -> {
+                    capture?.takeIf { it.version == version && it.store === opened.store }?.capture
+                        ?: WalletCapture(walletRules, opened.store.expenses, opened.store.accounts, testSource(app))
+                            .also { capture = Built(version, opened.store, it) }
                 }
 
-                is TillrollData.Opened.KeyLost -> {
-                    null.also {
-                        CaptureLog.append(
-                            app,
-                            "store-key-lost",
-                            mapOf("reason" to opened.reason),
-                        )
-                    }
+                is StoreState.KeyLost -> {
+                    null.also { CaptureLog.append(app, "store-key-lost", mapOf("reason" to opened.reason)) }
                 }
 
-                is TillrollData.Opened.Unavailable -> {
+                is StoreState.Unavailable -> {
                     null.also { CaptureLog.append(app, "store-unavailable", mapOf("reason" to opened.reason)) }
+                }
+
+                // open() never returns these; a payment waits like any other.
+                StoreState.Opening, StoreState.Restoring -> {
+                    null
                 }
             }
         if (c == null) {
             Pending.write(app, queue)
-            return@withLock
+            return
         }
         val left =
             queue.filter { item ->

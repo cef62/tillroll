@@ -68,7 +68,7 @@ fun MonthScreen(
         } else {
             LazyColumn(contentPadding = padding) {
                 item { MonthSwitcher(month, onPrevious, onNext) }
-                items(summary.alerts) { AlertCard(it, categoryName(it, categories)) }
+                items(summary.alerts) { AlertCard(it, alertMessage(it, categories)) }
                 summary.currencies.forEach { currency ->
                     item { CurrencyHeader(currency) }
                     val largest = currency.categories.maxOfOrNull { it.spent.minor }?.coerceAtLeast(1) ?: 1
@@ -102,7 +102,7 @@ internal fun MonthSwitcher(
 @Composable
 private fun AlertCard(
     status: BudgetStatus,
-    name: String,
+    message: String,
 ) {
     val over = status.level == AlertLevel.OVER
     val colors =
@@ -118,15 +118,7 @@ private fun AlertCard(
             )
         }
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), colors = colors) {
-        Text(
-            if (over) {
-                SpendingStrings.over(name, status.spent.display(), status.limit.display())
-            } else {
-                SpendingStrings.near(name, status.percent, status.limit.display())
-            },
-            Modifier.padding(16.dp),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Text(message, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -212,6 +204,19 @@ internal fun levelColor(
         AlertLevel.NEAR -> MaterialTheme.colorScheme.tertiary
         else -> normal
     }
+
+/** The alert for a budget at 80 % or more, as the dashboard card and the system notification show it. */
+fun alertMessage(
+    status: BudgetStatus,
+    categories: List<Category>,
+): String {
+    val name = categoryName(status, categories)
+    return if (status.level == AlertLevel.OVER) {
+        SpendingStrings.over(name, status.spent.display(), status.limit.display())
+    } else {
+        SpendingStrings.near(name, status.percent, status.limit.display())
+    }
+}
 
 internal fun categoryName(
     status: BudgetStatus,

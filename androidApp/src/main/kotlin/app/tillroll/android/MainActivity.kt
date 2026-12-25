@@ -21,17 +21,24 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.tillroll.android.capture.NotificationAccess
-import app.tillroll.data.TillrollData
 import app.tillroll.reminders.Reminders
 import app.tillroll.security.AndroidAppLock
 import app.tillroll.shared.App
 import app.tillroll.shared.domain.Expense
+import app.tillroll.shared.domain.ExpenseId
+import app.tillroll.shared.ui.AppSlots
 import app.tillroll.shared.ui.screens.CaptureUi
-import kotlinx.coroutines.Dispatchers
+import app.tillroll.spending.ui.ExpenseDetailRoute
+import app.tillroll.spending.ui.ExpensesRoute
+import app.tillroll.spending.ui.LimitsRoute
+import app.tillroll.spending.ui.OverviewRoute
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 
 class MainActivity : ComponentActivity() {
     private val appLock by lazy { AndroidAppLock.get(this) }
@@ -64,18 +71,26 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 LaunchedEffect(state.enabled) { setRecentsScreenshotEnabled(!state.enabled) }
             }
-            // Null until the store opens. A failed open is retried, so drafts show once the store is ready (e.g. the
-            // listener opened it meanwhile); until then the capture screen says payments cannot be saved.
-            val drafts by produceState<List<Expense>?>(null) {
+            // The store opens once the app is unlocked (ADR 0150), and again whenever it is unavailable (a failed
+            // restore, a Keystore hiccup), every few seconds until it opens or its key turns out lost.
+            LaunchedEffect(state.locked) {
+                if (state.locked) return@LaunchedEffect
                 while (true) {
-                    val opened = withContext(Dispatchers.IO) { AppData.open(applicationContext) }
-                    if (opened is TillrollData.Opened.Ready) {
-                        opened.data.expenses
-                            .observeDrafts()
-                            .collect { value = it.take(RECENT_DRAFTS) }
+                    if (AppData.open(applicationContext) is StoreState.Unavailable) {
+                        delay(STORE_RETRY_MS)
+                    } else {
+                        AppData.state.first { it is StoreState.Unavailable }
                     }
-                    delay(STORE_RETRY_MS)
                 }
+            }
+            val store by AppData.state.collectAsState()
+            // Null until the store opens; until then the capture screen says payments cannot be saved.
+            val drafts by produceState<List<Expense>?>(null, store) {
+                value = null
+                val ready = store as? StoreState.Ready ?: return@produceState
+                ready.store.expenses
+                    .observeDrafts()
+                    .collect { value = it.take(RECENT_DRAFTS) }
             }
             App(
                 appLock,
@@ -87,7 +102,7 @@ class MainActivity : ComponentActivity() {
                     onAppInfo = { open(NotificationAccess.appInfoIntent(this)) },
                 ),
                 updates,
-                scan = { ScanEntry(it) },
+                slots,
             )
         }
         Reminders.start(this)
@@ -127,5 +142,44 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val RECENT_DRAFTS = 20
         const val STORE_RETRY_MS = 5_000L
+
+        fun today() = Clock.System.todayIn(TimeZone.currentSystemDefault())
+
+        /**
+         * The feature screens on the real store. Every screen that needs the store draws through [WithStore]; writes
+         * that must outlive a screen run in [AppData.scope]. The expense form (lane Z2) fills [AppSlots.editExpense].
+         */
+        val slots =
+            AppSlots(
+                overview = {
+                    WithStore("Overview") { s -> OverviewRoute(today(), s.expenses, s.categories, s.budgets) }
+                },
+                expenses = { onOpen, onAdd, onScan ->
+                    WithStore("Expenses") { s ->
+                        ExpensesRoute(today(), s.expenses, s.categories, { onOpen(it.value) }, onAdd, onScan)
+                    }
+                },
+                budgets = {
+                    WithStore("Budgets") { s ->
+                        LimitsRoute(today(), s.expenses, s.categories, s.budgets, AppData.scope)
+                    }
+                },
+                expenseDetail = { id, onEdit, onClose ->
+                    WithStore("Expense", onClose) { s ->
+                        ExpenseDetailRoute(
+                            ExpenseId(id),
+                            s.expenses,
+                            s.attachments,
+                            s.categories,
+                            s.accounts,
+                            AppData.scope,
+                            onEdit,
+                            onClose,
+                        )
+                    }
+                },
+                scan = { ScanEntry(it) },
+                backup = { BackupEntry(it) },
+            )
     }
 }

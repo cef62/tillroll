@@ -14,7 +14,8 @@ Phase 2 contracts: steps 2.0a (domain and data contract), 2.0b (app shell) and 3
 merged. Feature lanes 2A-2F run in parallel, each in its own module (2E: `:backup`); 3B adds the self-updater and signed
 parsing rules (ADR 0140, 0141); 2D adds the app lock; 2A (Google Pay capture, ADR 0080) is built, its 7-day phone trial
 waits for the 1A log pull; 2B (scan and confirm, ADR 0090) adds the `:scan` module. Spikes 1B and 1C are done; 1A
-(Google Pay) is still logging payments. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and
+(Google Pay) is still logging payments. Step 2Z (ADR 0150) wires the tabs to the store: one store holder, the
+Expenses list and detail, the dashboard and limits, budget alerts after every save, and backup in Settings. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and
 their gate criteria) is kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate
 evidence" table, so the repository stays self-contained.
 
@@ -25,14 +26,14 @@ evidence" table, so the repository stays self-contained.
 | `:shared` | Domain logic and Compose Multiplatform UI. KMP with `com.android.kotlin.multiplatform.library`. Tests in `commonTest` run as Android host tests; JVM-only tests (file access) go in `androidHostTest`. `ui/` holds the app shell (ADR 0060): `theme/`, `navigation/` (`Route`, `Navigator`), `components/`, `screens/` and `TillrollApp` |
 | `:shared` `domain/` | The domain contract (ADR 0050): `Money`, `Occurrence`, `Expense`, `Category`, `Account`, `Attachment`, `Budget`, the frozen repository interfaces, and the export layout types (ADR 0051) |
 | `:capture` | Google Pay capture logic (ADR 0080), common code only: `WalletRules` (the `wallet` part of `rules/rules.json`), `WalletParser`, `WalletCapture` (notification → draft expense, deduplicated by `sourceRef`). Host tests run every 1A fixture against the bundled rules file |
-| `:spending` | Step 2C (ADR 0100, 0101): `CategoryLearner` (category from the latest confirmed choice per shop), budget logic (`budgetStatuses`, levels at 80 % and 100 %, `raisedAlerts`, `limitSave`), `MonthSummary`, money and month display, the stateless `MonthScreen` and `LimitsScreen`, and `OverviewRoute` / `LimitsRoute` wired to the repositories. The shell switches its Overview and Budgets entries to the routes at step 2Z |
+| `:spending` | Step 2C (ADR 0100, 0101): `CategoryLearner` (category from the latest confirmed choice per shop), budget logic (`budgetStatuses`, levels at 80 % and 100 %, `raisedAlerts`, `limitSave`), `MonthSummary`, money and date display, `AlertingExpenses` (alerts after every save, ADR 0150), the stateless `MonthScreen`, `LimitsScreen`, `ExpensesScreen` and `ExpenseDetailScreen`, and their routes (`OverviewRoute`, `LimitsRoute`, `ExpensesRoute`, `ExpenseDetailRoute`) wired to the repositories, which `MainActivity` puts in the shell's slots |
 | `:scan` | Step 2B scan and confirm (ADR 0090): `receipt/` (OCR JSON format and parser, ADR 0020), `Scan.kt` (matching a scan to a Google Pay draft, the form, saving), `ui/` (`ScanFlow`, `ConfirmScanScreen`), `androidMain` ML Kit scanner. Real-set accuracy test in `androidHostTest` (ADR 0091) |
 | `:data` | Room 3 on SQLCipher behind the repository interfaces (ADR 0052): entities, DAOs, `TillrollData.open`, `DataKey`, encrypted attachment files. Schema exported to `data/schemas/`. Device tests only (`data-device` workflow, API 35 emulator) |
 | `:security` | The app lock (ADR 0110) behind `:shared` `ui/lock/AppLock`: `LockController` (password check, back-off, auto-lock, fingerprint fallback, host-tested with fakes), `PasswordHash` (PBKDF2) and `AndroidAppLock` (SharedPreferences, Keystore key, framework `BiometricPrompt`) |
 | `:reminders` | Return and warranty reminders (ADR 0130): `commonMain` holds the logic (`checkReminders`, `nextCheck`) with fake-clock tests; `androidMain` the daily WorkManager check (`Reminders`, `ReminderWorker`) and its notifications. Device tests and the reboot check run in the `reminders-device` workflow |
 | `:updater` | Self-updater (ADR 0140): `update.json` parsing, verified download, APK checks, `PackageInstaller`; signed parsing rules (`Rules`, `RulesStore`, ADR 0141). Host tests in `androidHostTest`. The UI talks to it through `AppUpdates` in `:shared` `update/` |
 | `:backup` | Export, import and restore in the open layout (ADR 0120): `Backup.export`/`import`, `scan`, `restore` after a lost key, `TreeFolder` over `DocumentsContract`. Host tests over in-memory fakes; device tests (round trip, 500-receipt timing) in the `data-device` workflow through a test documents provider |
-| `:androidApp` | Android shell: `MainActivity`, manifest, `AppData` (the one store per process, shared by UI and listener), `Updates` (the one self-updater, shared the same way), `ScanEntry` (fills the scan slot), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test. `src/debug` holds the spike 1B scan screen and the reminder reboot-check receiver (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
+| `:androidApp` | Android shell: `MainActivity` (fills `AppSlots`), manifest, `AppData` (the one store holder per process, shared by UI and listener: `StoreState`, `Store` whose `expenses` alert, restore), `WithStore` (screens that need the store), `BudgetAlerts` (notifications), `BackupEntry` (Settings → Backup), `Updates` (the one self-updater, shared the same way), `ScanEntry` (fills the scan slot), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test and the 2Z gate test (`AppGateDeviceTest`: draft to alert, export, erase and restore from Settings). `src/debug` holds the spike 1B scan screen and the reminder reboot-check receiver (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
 
@@ -57,7 +58,7 @@ evidence" table, so the repository stays self-contained.
 | Put the 0C set in CI (owner; after the set or its CSV changes) | `scripts/set-receipt-secret.sh <0C folder>` (needs only `gh`) |
 | Show a copied database cannot be opened (debug build on the phone, needs `adb` and `sqlite3`) | `scripts/check-db-copy.sh` |
 | Data and backup device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest :backup:connectedAndroidDeviceTest` |
-| Capture device test (emulator or phone over adb, debug build) | `./gradlew :androidApp:connectedDebugAndroidTest` |
+| Capture and app gate device tests (emulator or phone over adb, debug build; the gate test erases the store) | `./gradlew :androidApp:connectedDebugAndroidTest` |
 | Read the capture log on a phone (debug build) | `adb exec-out run-as app.tillroll.debug cat files/capture-log.jsonl` |
 | Reminder device tests | `./gradlew :reminders:connectedAndroidDeviceTest` |
 | Reminder fires after reboot (reboots the device: emulator only) | `./gradlew :androidApp:assembleDebug`, then `scripts/reminder-reboot-check.sh androidApp/build/outputs/apk/debug/*.apk` |
@@ -77,7 +78,7 @@ that the app updates itself through the system installer and refuses a bad APK a
 release key and publishes it on the pre-release `rules` (ADR 0141).
 `.github/workflows/data-device.yml` runs the `:data` and `:backup` device tests on an emulator when `data/`,
 `backup/` or the domain changes, and prints the backup timings (`BackupPerf` in logcat) to the job log;
-`.github/workflows/capture-device.yml` runs the capture device test when capture, rules, data or the app change.
+`.github/workflows/capture-device.yml` runs the capture and app gate device tests when capture, rules, data or the app change.
 `.github/workflows/reminders-device.yml` runs the `:reminders` device tests and the reboot check on an emulator.
 The gate fails when the build changes `data/schemas/`: a schema change needs a new version and a migration test.
 `.github/workflows/pr-retro.yml` fails a PR whose body has no `## Retro` section.
@@ -99,7 +100,10 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   from the phone's current zone. Instants are millisecond precision.
 - Wallet parsing rules are data: `rules/rules.json` (shipped as the asset `rules.json`). Step 3B owns its `format`,
   `version`, signature and refresh; the `wallet` object is 2A's (ADR 0080). A Wallet format change is a template
-  edit there. Open the store only through `AppData.open`, never a second `TillrollData.open`.
+  edit there. Open the store only through `AppData.open`, never a second `TillrollData.open`. Save expenses through
+  `Store.expenses`, which raises budget alerts; only backup uses `Store.data` (ADR 0150). The daily reminder check
+  in `:reminders` is the one reader that opens its own handle. In Compose, reach the
+  store through `WithStore`, which rebuilds its content when a restore replaces the store.
 - Repository interfaces in `shared/domain/Repositories.kt` and the export schema `docs/export/export-v1.schema.json`
   are frozen: changing either needs an ADR.
 - Storage (ADR 0040): Room 3 on SQLCipher's `androidx.sqlite` driver; a Keystore key wraps the data key; images are
@@ -110,13 +114,14 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   files it rewrote elsewhere (an expense that moved month); import merges and never deletes (expenses by
   `updatedAt`, other entities only when missing) and reports bad files one by one. Restore after `KeyLost` scans
   first and erases nothing if the folder holds no export; `restorePending()` flags a restore cut short. The picker,
-  export action and restore screen are wired in step 2Z.
+  export action and restore screen are in Settings → Backup (ADR 0150); import has no UI yet (ADR 0120).
 - App lock (ADR 0110): a UI lock; the data key never depends on the password, so background writers keep working.
   `App(appLock)` shows only the lock screen while locked; `MainActivity` calls `onStart`/`onStop` for the 30 s
   auto-lock. Call `AndroidAppLock.allowExternalActivity()` right before launching an activity that returns a result
   (the document scanner): that one stay away may last 10 minutes. Password fields use `remember`, never `rememberSaveable` (it would put the password in the Bundle).
 - UI (ADR 0060): fixed Material 3 colours from one seed, light and dark, no dynamic colour. One back stack with
   Overview at the root; a new screen adds a `Route`, an `entry` in `TillrollApp` and a case in `ScreensTest`.
+  Feature screens from modules above `:shared` go in an `AppSlots` slot that `MainActivity` fills (ADR 0150).
   Screens take callbacks, not the navigator. Strings live in `ui/Strings.kt`.
 - `TillrollApp` takes feature flows that live above `:shared` as slots (the scan flow, ADR 0090). `MainActivity`
   handles rotation, size, density and keyboard changes itself (`android:configChanges`), so state kept in the

@@ -1,5 +1,6 @@
 package app.tillroll.shared.ui
 
+import app.tillroll.shared.ui.screens.BackupResult
 import app.tillroll.shared.update.UpdateState
 
 // ponytail: English only, in one object so a move to Compose resources (when a second language comes) is mechanical.
@@ -111,4 +112,66 @@ internal object Strings {
     fun tooShort(min: Int) = "Use at least $min characters"
 
     fun waitSeconds(seconds: Int) = "Too many wrong tries. Try again in $seconds s"
+
+    // Backup (step 2E, ADR 0120; Settings wiring ADR 0150).
+    const val SETTINGS_BACKUP = "Backup"
+    const val BACKUP = "Backup"
+    const val BACKUP_ROW_BODY = "Export to a folder, or restore from one"
+    const val BACKUP_WHAT =
+        "Tillroll keeps your data only on this phone. An export copies every expense, photo, category and limit " +
+            "into a folder you pick, as readable JSON files. Pick a folder that is copied off the phone, such as a " +
+            "cloud drive."
+    const val BACKUP_FOLDER = "Backup folder"
+    const val BACKUP_NO_FOLDER = "None yet. Tap to pick one"
+    const val BACKUP_ACTIONS = "Actions"
+    const val EXPORT_NOW = "Export now"
+    const val EXPORTING = "Exporting…"
+    const val EXPORT_NOW_BODY = "Write this phone's data to the folder. Nothing in the folder is removed"
+    const val EXPORT_UNAVAILABLE = "Your data is not open, so there is nothing to export"
+    const val PICK_FOLDER_FIRST = "Pick a backup folder first"
+    const val RESTORE = "Erase and restore"
+    const val RESTORING = "Restoring…"
+    const val RESTORE_BODY = "Replace this phone's data with the export in the folder"
+    const val RESTORE_CONFIRM_TITLE = "Erase and restore?"
+    const val RESTORE_CONFIRM = "Erase and restore"
+    const val BACKUP_KEY_LOST =
+        "Your data could not be opened on this phone, so nothing can be shown or exported. Nothing was changed or " +
+            "deleted. Pick the folder with your last export and restore it."
+    const val BACKUP_RESTORE_PENDING =
+        "The last restore did not finish, so some data may be missing. Restore again from the same folder."
+    const val DATA_KEY_LOST_TITLE = "Your data could not be opened"
+    const val DATA_KEY_LOST_BODY =
+        "Nothing was changed or deleted. To get it back, restore your last export in Settings, Backup."
+    const val DATA_UNAVAILABLE_BODY = "Nothing was changed or deleted. Close Tillroll and open it again."
+    const val DATA_OPENING = "Opening your data…"
+
+    fun restoreConfirm(
+        folder: String,
+        keyLost: Boolean,
+    ) = if (keyLost) {
+        "The unreadable data on this phone is erased, then the export in $folder is imported."
+    } else {
+        "Every expense, photo, category and limit on this phone is erased, then the export in $folder is imported. " +
+            "Anything not in that export is lost. Export first if you are not sure."
+    }
+
+    fun backupResult(result: BackupResult): String =
+        when (result) {
+            is BackupResult.Exported -> "Exported ${expenses(result.expenses)}." + problems(result.problems)
+            is BackupResult.Restored -> "Restored ${expenses(result.expenses)}." + problems(result.problems)
+            is BackupResult.NothingToRestore ->
+                "This folder holds no Tillroll export. Nothing was erased." + problems(result.problems)
+            is BackupResult.Failed -> "Failed: ${result.reason}"
+        }
+
+    private fun expenses(count: Int) = if (count == 1) "1 expense" else "$count expenses"
+
+    // ponytail: lists at most 5 paths; the rest are only counted.
+    private fun problems(paths: List<String>) =
+        when {
+            paths.isEmpty() -> ""
+            else ->
+                " ${paths.size} " + (if (paths.size == 1) "file" else "files") + " could not be used: " +
+                    paths.take(5).joinToString() + (if (paths.size > 5) ", …" else "") + "."
+        }
 }

@@ -8,7 +8,7 @@ import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.tillroll.android.AppData
-import app.tillroll.data.TillrollData
+import app.tillroll.android.StoreState
 import app.tillroll.shared.domain.Currency
 import app.tillroll.shared.domain.Expense
 import app.tillroll.shared.domain.ExpenseRepository
@@ -78,8 +78,8 @@ class WalletCaptureDeviceTest {
 
     private suspend fun expenses(): ExpenseRepository {
         val opened = AppData.open(context)
-        assertTrue(opened is TillrollData.Opened.Ready, "store does not open: $opened")
-        return opened.data.expenses
+        assertTrue(opened is StoreState.Ready, "store does not open: $opened")
+        return opened.store.expenses
     }
 
     private suspend fun draftOf(merchant: String): Expense =

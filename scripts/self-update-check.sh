@@ -165,12 +165,17 @@ open_settings() {
   done
   [[ $out == *"Status: ok"* ]] || { adb shell dumpsys activity activities >&2 || true; fail "$pkg did not start"; }
   tap Settings exact
-  wait_for "App updates" >/dev/null
-  # The parsing rules row is the last one and can sit half under the navigation bar on small screens: scroll to it.
+  wait_for "Capture" >/dev/null
+  # The Updates rows come last and sit below the fold on small screens (320x640 on API 35) once other sections
+  # are above them: scroll until the last row, the parsing rules, shows, then make sure App updates does too.
   local w h
   read -r w h < <(dev wm size | sed -nE 's/.*: ([0-9]+)x([0-9]+).*/\1 \2/p' | tail -1)
-  adb shell input swipe $((w / 2)) $((h * 70 / 100)) $((w / 2)) $((h * 25 / 100)) 300
+  for _ in 1 2 3 4; do
+    find_node "Payment parsing rules" <<<"$(dump)" >/dev/null && break
+    adb shell input swipe $((w / 2)) $((h * 70 / 100)) $((w / 2)) $((h * 25 / 100)) 300
+  done
   wait_for "Payment parsing rules" >/dev/null
+  wait_for "App updates" >/dev/null
 }
 
 # Rules: the repository's file as version 2 (the app also runs the Wallet parser on it), signed; the tampered copy
