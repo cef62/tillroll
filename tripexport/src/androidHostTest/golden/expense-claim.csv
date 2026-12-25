@@ -1,0 +1,12 @@
+﻿expense date,expense reason,amount $,amount €,"payment form (cash, cc, …)"
+"March 2, 2026",airport parking,196.20,180.00,card
+"March 2, 2026",travel insurance,59.84,54.90,card
+"March 3, 2026",US sim,25.00,23.00,card
+"March 3, 2026",restaurant,12.35,11.36,card
+"March 4, 2026",supermarket,6.75,6.21,cash
+"March 5, 2026",hotel,1385.29,1274.47,card
+"March 5, 2026",restaurant,-4.10,-3.77,card
+"March 6, 2026","taxi, ""shared""",19.99,18.39,card
+"March 7, 2026",,33.33,30.66,card
+"March 9, 2026",'=fee,0.05,0.05,other
+,,1734.70,1595.27,

@@ -23,6 +23,9 @@ internal object Strings {
     const val BUDGETS_EMPTY_BODY = "Set a monthly limit for a category. Each currency keeps its own total."
 
     const val SETTINGS_CAPTURE = "Capture"
+    const val SETTINGS_EXPORT = "Export"
+    const val TRIP_EXPORT = "Trip export"
+    const val TRIP_EXPORT_BODY = "Work expenses to CSV, with a zip of receipts"
     const val GOOGLE_PAY_CAPTURE = "Google Pay payments"
     const val GOOGLE_PAY_CAPTURE_BODY = "Read payment notifications from Google Wallet"
     const val SETTINGS_UPDATES = "Updates"

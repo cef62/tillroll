@@ -130,6 +130,7 @@ dependencies {
     implementation(project(":reminders"))
     implementation(project(":spending"))
     implementation(project(":backup"))
+    implementation(project(":tripexport"))
     implementation(libs.androidx.activity.compose)
     // Spike 1B scan screen (src/debug): not in release builds. It reads photos through ML Kit directly.
     debugImplementation(libs.kotlinx.serialization.json)

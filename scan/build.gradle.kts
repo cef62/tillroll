@@ -44,6 +44,10 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
+        // The Z2 gate checks a confirmed scan against the 2C category learner (ADR 0160).
+        getByName("androidHostTest").dependencies {
+            implementation(project(":spending"))
+        }
     }
 }
 

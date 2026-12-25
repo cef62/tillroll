@@ -1,0 +1,18 @@
+{
+    "format": 1,
+    "name": "Expense claim (USD and EUR)",
+    "date": "long-en",
+    "columns": [
+        { "header": "expense date", "value": "date" },
+        { "header": "expense reason", "value": "category" },
+        { "header": "amount $", "value": "amount", "currency": "USD" },
+        { "header": "amount €", "value": "amount", "currency": "EUR" },
+        {
+            "header": "payment form (cash, cc, …)",
+            "value": "payment",
+            "labels": { "CARD": "card", "CASH": "cash", "BANK": "bank transfer", "OTHER": "other", "NONE": "card" }
+        }
+    ],
+    "totals": true,
+    "receipts": "{date}_{category}"
+}

@@ -1,12 +1,15 @@
 package app.tillroll.android.scan
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,14 +18,20 @@ import androidx.compose.ui.test.performTextReplacement
 import app.tillroll.android.ui.PHONE
 import app.tillroll.scan.ScannedReceipt
 import app.tillroll.scan.ui.ScanFlow
+import app.tillroll.shared.App
 import app.tillroll.shared.domain.AttachmentKind
+import app.tillroll.shared.domain.CategoryId
 import app.tillroll.shared.domain.ExpenseStatus
 import app.tillroll.shared.domain.Source
 import app.tillroll.shared.ui.AppSlots
 import app.tillroll.shared.ui.TillrollApp
+import app.tillroll.shared.ui.lock.AppLock
+import app.tillroll.shared.ui.lock.FixedAppLock
+import app.tillroll.shared.ui.lock.LockState
 import app.tillroll.shared.ui.navigation.Navigator
 import app.tillroll.shared.ui.navigation.Route
 import app.tillroll.shared.ui.theme.TillrollTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -42,27 +51,41 @@ class ScanFlowTest {
 
     private val expenses = FakeExpenses(DRAFT)
     private val attachments = FakeAttachments()
+    private val categories = FakeCategories(BAR, FOOD)
+    private val accounts = FakeAccounts()
     private val navigator = Navigator(listOf(Route.Overview, Route.Expenses))
 
     private fun start(
         scanned: ScannedReceipt? = SCANNED,
         failAfterFirst: Boolean = false,
+        suggestion: CategoryId? = null,
     ): FakeScanner {
         val scanner = FakeScanner(scanned, failAfterFirst)
         compose.setContent {
             TillrollTheme {
-                TillrollApp(
-                    navigator,
-                    slots =
-                        AppSlots(scan = { onClose ->
-                            ScanFlow(scanner, expenses, attachments, onClose, now = { NOW }, zone = ROME)
-                        }),
-                )
+                TillrollApp(navigator, slots = AppSlots(scan = { onClose -> flow(scanner, onClose, suggestion) }))
             }
         }
         compose.onNodeWithContentDescription("Scan receipt").performClick()
         return scanner
     }
+
+    @Composable
+    private fun flow(
+        scanner: FakeScanner,
+        onClose: () -> Unit,
+        suggestion: CategoryId? = null,
+    ) = ScanFlow(
+        scanner,
+        expenses,
+        attachments,
+        categories,
+        accounts,
+        suggest = { suggestion },
+        onClose = onClose,
+        now = { NOW },
+        zone = ROME,
+    )
 
     private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label, substring = true))
 
@@ -158,4 +181,56 @@ class ScanFlowTest {
             assertEquals(listOf(DRAFT), expenses.byId.values.toList())
         }
     }
+
+    // Z2 gate: the suggestion shows in the form; the category the user picks instead is the one saved (ADR 0100).
+    @Test
+    fun theSuggestedCategoryShowsAndTheEditedOneIsSaved() {
+        start(suggestion = BAR.id)
+        // The lookup waits for a pause in typing (300 ms).
+        compose.waitUntil(5_000) {
+            compose
+                .onAllNodesWithText(
+                    "Suggested from your past choices",
+                    substring = true,
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        compose.onNodeWithText("Bar").assertIsSelected()
+        compose.onNodeWithText("Food").performScrollTo().performClick()
+        compose.onNodeWithText("Suggested from your past choices", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("No expenses yet").assertExists()
+        compose.runOnIdle { assertEquals(FOOD.id, expenses.byId.getValue(DRAFT.id).categoryId) }
+    }
+
+    // Z2 gate: a scan survives a 60 s app lock (ADR 0161), and is dropped when the flow is left.
+    @Test
+    fun aScanSurvivesTheAppLockWithoutScanningAgain() {
+        val lock = ToggleLock()
+        val scanner = FakeScanner(SCANNED)
+        compose.setContent { App(lock, slots = AppSlots(scan = { onClose -> flow(scanner, onClose) })) }
+        compose.onNodeWithText("Expenses").performClick()
+        compose.onNodeWithContentDescription("Scan receipt").performClick()
+        field("Shop").performTextReplacement("Bottega Verdi Milano")
+        field("Shop").assert(hasText("Bottega Verdi Milano"))
+
+        lock.state.value = LockState(enabled = true, locked = true)
+        compose.onNodeWithText("Tillroll is locked").assertExists()
+        compose.mainClock.advanceTimeBy(60_000)
+        lock.state.value = LockState(enabled = true, locked = false)
+
+        compose.runOnIdle { assertEquals("the scanner must not open again after unlocking", 1, scanner.calls) }
+        field("Shop").assert(hasText("Bottega Verdi Milano"))
+
+        // Back leaves the flow while unlocked: the next scan starts over.
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Scan receipt").performClick()
+        field("Shop").assert(hasText("BOTTEGA VERDI"))
+        compose.runOnIdle { assertEquals(2, scanner.calls) }
+    }
+}
+
+/** A lock the test opens and closes by setting [state]. */
+private class ToggleLock : AppLock by FixedAppLock() {
+    override val state = MutableStateFlow(LockState(enabled = true))
 }
