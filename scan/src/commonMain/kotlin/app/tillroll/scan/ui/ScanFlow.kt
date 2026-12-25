@@ -137,7 +137,9 @@ fun ScanFlow(
                     s.failed = false
                 },
                 categories = shownCategories(allCategories, current.categoryId),
-                onAddCategory = { name ->
+                onAddCategory = add@{ name ->
+                    // One at a time: a second add's end must not clear the first one's flag.
+                    if (s.addingCategory || s.saving) return@add
                     s.addingCategory = true
                     scope.launch {
                         try {

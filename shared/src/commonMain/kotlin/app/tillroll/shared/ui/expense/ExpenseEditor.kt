@@ -136,7 +136,9 @@ fun ExpenseEditor(
                     state.saveFailed = false
                 },
                 categories = shownCategories(allCategories, form.categoryId),
-                onAddCategory = { name ->
+                onAddCategory = add@{ name ->
+                    // One thing at a time: a second operation's end must not clear the first one's busy flag.
+                    if (state.busy || state.saving) return@add
                     state.busy = true
                     scope.launch {
                         try {
