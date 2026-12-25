@@ -22,7 +22,7 @@ Use real data where it says so: it stays in the app. Test entries can be deleted
 | 2 | Settings → App lock: set a password, turn on fingerprint. Leave the app for 1 minute, come back | Lock screen; fingerprint and password both unlock |
 | 3 | Settings → Google Pay payments: grant notification access | Screen says "Capture is on" |
 | 4 | Pay something small with Google Pay (real) | A draft appears in Expenses within a minute |
-| 5 | Open the draft, pick a category, Confirm | It shows as confirmed; Overview counts it |
+| 5 | Open the draft, pick a category, Confirm (quick confirm on the detail) or Save (in the editor) | It shows as confirmed; Overview counts it |
 | 6 | Budgets: set a monthly limit below this month's spend in that currency | A budget alert notification appears after the next save |
 | 7 | Expenses → Add expense: amount in USD, converted EUR, work expense, return-by date, attach a PDF or photo | Saves; detail shows both amounts, the work status and the attachment |
 | 8 | Edit that expense: change the category and the amount | Changes show in the list and the Overview |
