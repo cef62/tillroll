@@ -55,6 +55,9 @@ for _ in $(seq 15); do
   sleep 1
 done
 echo "old build created the store: $had_store"
+# Only v0.1.0 predates the store; any later build that makes none is a failure, not a skip.
+old_name=$(info versionName)
+$had_store || [ "$old_name" = 0.1.0 ] || fail "old build $old_name has a store but created no $db"
 first=$(info firstInstallTime)
 from=$(info versionCode)
 from=${from%% *} # "2 minSdk=26 targetSdk=36"

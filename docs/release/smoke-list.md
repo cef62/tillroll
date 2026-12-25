@@ -23,15 +23,15 @@ Use real data where it says so: it stays in the app. Test entries can be deleted
 | 3 | Settings → Google Pay payments: grant notification access | Screen says "Capture is on" |
 | 4 | Pay something small with Google Pay (real) | A draft appears in Expenses within a minute |
 | 5 | Open the draft, pick a category, Confirm (quick confirm on the detail) or Save (in the editor) | It shows as confirmed; Overview counts it |
-| 6 | Budgets: set a monthly limit below this month's spend in that currency | A budget alert notification appears after the next save |
-| 7 | Expenses → Add expense: amount in USD, converted EUR, work expense, return-by date, attach a PDF or photo | Saves; detail shows both amounts, the work status and the attachment |
+| 6 | Budgets: set a USD monthly limit of $10 (alerts fire only when a save crosses 80 % or 100 %, not for a limit already passed) | Limit shows with this month's USD spend, below 80 % |
+| 7 | Expenses → Add expense: amount in USD above $10, converted EUR, work expense, return-by date, attach a PDF or photo | Saves; detail shows both amounts, the work status and the attachment; a budget alert notification for the USD limit appears |
 | 8 | Edit that expense: change the category and the amount | Changes show in the list and the Overview |
 | 9 | Scan a paper receipt (real). While the scanner is open, wait 40 s. On the confirm form turn on "Work expense, to be paid back", note the receipt date, Save | Scan returns to the confirm form, not to the lock screen; suggested category is editable; Save works |
 | 10 | Settings → Export → Trip export: pick dates covering steps 7-9, including the scanned receipt's printed date, template "Expense claim (USD and EUR)", keep the prefilled rate | CSV and receipts zip are made; the zip size shows; Share opens the share sheet. Open the CSV on the laptop: one row per work expense, $ and € columns, totals row |
 | 11 | Settings → Backup: pick a folder, Export now | Export finishes; the folder has the export |
 | 12 | Settings → Backup: Erase and restore from that folder | Everything from steps 4-9 is back, each with its attachment rows |
 | 13 | Update safety: `scripts/install-release.sh vX.Y.Z` again (same APK, installed as an update) | App opens after unlock with every expense; no "data key lost" screen |
-| 14 | Settings → App updates | Says up to date. Once a newer release exists: it downloads and reaches "Confirm the update in the system dialog" (or Advanced Protection blocks the install), never "failed its security check" (ADR 0180) |
+| 14 | Settings → App updates | Says up to date. Once a newer release exists: it shows the new version; tap it to download, and it reaches "Confirm the update in the system dialog" (or Advanced Protection blocks the install), never "failed its security check" (ADR 0180) |
 | 15 | Photos survived restore and update: repeat step 10 | The zip holds the receipt from step 7 and the scan from step 9, no "could not be read" line; one image opens on the laptop. No screen opens an attachment yet, so this export is the only check that the encrypted files still decrypt |
 
 ## After

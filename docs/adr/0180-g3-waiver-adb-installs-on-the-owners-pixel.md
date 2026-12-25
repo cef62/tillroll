@@ -27,9 +27,10 @@ Advanced Protection off for a test is not wanted.
 Option 3, approved by the owner on 2026-12-16. G3 on the Pixel is met when:
 
 - the signed release installs over `adb` (`scripts/install-release.sh`, which checks the release's SHA-256), and
-- once a newer release exists, Settings → App updates on the Pixel downloads it and passes its checks (it reaches
-  "Confirm the update in the system dialog", or Advanced Protection blocks the install there; never "failed its
-  security check"), and the owner installs that release with `scripts/install-release.sh`, keeping all data.
+- once a newer release exists, Settings → App updates on the Pixel shows it, and after a tap downloads it and passes
+  its checks (it reaches "Confirm the update in the system dialog", or Advanced Protection blocks the install there;
+  never "failed its security check"), and the owner installs that release with `scripts/install-release.sh`,
+  keeping all data.
 
 v0.1.0 has no self-updater, so the second point runs at the first release after v0.2.0 (a dry-run fix or v0.2.1).
 The in-app install step stays covered by `self-update.yml` on every change to the updater.
