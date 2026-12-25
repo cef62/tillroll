@@ -43,6 +43,10 @@ sealed interface Route {
     /** Backup folder, export and restore (ADR 0120, 0150). */
     @Serializable
     data object Backup : Route
+
+    /** Trip export: CSV and receipts for a work trip (ADR 0170). */
+    @Serializable
+    data object TripExport : Route
 }
 
 /** The top-level destinations in the navigation bar, in display order. */

@@ -33,6 +33,7 @@ import app.tillroll.shared.ui.screens.ExpensesScreen
 import app.tillroll.shared.ui.screens.OverviewScreen
 import app.tillroll.shared.ui.screens.ScanScreen
 import app.tillroll.shared.ui.screens.SettingsScreen
+import app.tillroll.shared.ui.screens.TripExportPlaceholder
 import app.tillroll.shared.update.AppUpdates
 
 /**
@@ -51,6 +52,8 @@ data class AppSlots(
     val editExpense: (@Composable (expenseId: String?, onClose: () -> Unit) -> Unit)? = null,
     val scan: (@Composable (onClose: () -> Unit) -> Unit)? = null,
     val backup: (@Composable (onClose: () -> Unit) -> Unit)? = null,
+    /** Trip export (ADR 0170). */
+    val tripExport: (@Composable (onClose: () -> Unit) -> Unit)? = null,
 )
 
 /**
@@ -106,6 +109,7 @@ fun TillrollApp(
                             appLockOn = lockState.enabled,
                             onAppLock = { navigator.open(Route.AppLock) },
                             onBackup = { navigator.open(Route.Backup) },
+                            onTripExport = { navigator.open(Route.TripExport) },
                             appVersion = updates.appVersion,
                             update = update,
                             rulesVersion = rulesVersion,
@@ -138,6 +142,11 @@ fun TillrollApp(
                         val onClose: () -> Unit = { navigator.backFrom(route) }
                         val slot = slots.backup
                         if (slot != null) slot(onClose) else BackupScreen(BackupUi(), onBack = onClose)
+                    }
+                    entry<Route.TripExport> { route ->
+                        val onClose: () -> Unit = { navigator.backFrom(route) }
+                        val slot = slots.tripExport
+                        if (slot != null) slot(onClose) else TripExportPlaceholder(onClose)
                     }
                     entry<Route.NotificationAccess> {
                         CaptureScreen(

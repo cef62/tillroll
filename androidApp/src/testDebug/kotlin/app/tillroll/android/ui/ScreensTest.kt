@@ -49,6 +49,7 @@ class ScreensTest(
                 "notification_access" to listOf(Route.Overview, Route.Settings, Route.NotificationAccess),
                 "app_lock" to listOf(Route.Overview, Route.Settings, Route.AppLock),
                 "backup" to listOf(Route.Overview, Route.Settings, Route.Backup),
+                "trip_export" to listOf(Route.Overview, Route.Settings, Route.TripExport),
             )
 
         @JvmStatic

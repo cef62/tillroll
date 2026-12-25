@@ -32,6 +32,8 @@ import app.tillroll.spending.ui.ExpenseDetailRoute
 import app.tillroll.spending.ui.ExpensesRoute
 import app.tillroll.spending.ui.LimitsRoute
 import app.tillroll.spending.ui.OverviewRoute
+import app.tillroll.tripexport.clearTripExportFiles
+import app.tillroll.tripexport.clearTripExportFilesOncePerProcess
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -106,6 +108,15 @@ class MainActivity : ComponentActivity() {
             )
         }
         Reminders.start(this)
+        // The last trip export's plain files (ADR 0170): a fresh start means no share is still reading them, and a new
+        // process (also one restoring this activity after process death) means the share that read them has ended.
+        // On the main thread, before any screen draws: a background job could run after a new export and delete it
+        // while the screen still offers Share. It removes at most one CSV and one zip, so it costs well under a frame.
+        if (savedInstanceState == null) {
+            clearTripExportFiles(applicationContext)
+        } else {
+            clearTripExportFilesOncePerProcess(applicationContext)
+        }
         if (savedInstanceState == null &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -181,6 +192,7 @@ class MainActivity : ComponentActivity() {
                 editExpense = { id, onClose -> ExpenseFormEntry(id, onClose) },
                 scan = { ScanEntry(it) },
                 backup = { BackupEntry(it) },
+                tripExport = { TripExportEntry(it) },
             )
     }
 }

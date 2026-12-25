@@ -15,7 +15,8 @@ merged. Feature lanes 2A-2F run in parallel, each in its own module (2E: `:backu
 parsing rules (ADR 0140, 0141); 2D adds the app lock; 2A (Google Pay capture, ADR 0080) is built, its 7-day phone trial
 waits for the 1A log pull; 2B (scan and confirm, ADR 0090) adds the `:scan` module. Spikes 1B and 1C are done; 1A
 (Google Pay) is still logging payments. Step 2Z (ADR 0150) wires the tabs to the store: one store holder, the
-Expenses list and detail, the dashboard and limits, budget alerts after every save, and backup in Settings. The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and
+Expenses list and detail, the dashboard and limits, budget alerts after every save, and backup in Settings. Lane T1 of the trip-ready release (v0.2.0) adds the trip export (`:tripexport`, ADR 0170,
+0171). The 0C receipt set is pinned (ADR 0012). The delivery plan (phases, steps and
 their gate criteria) is kept by the owner outside the repository; each PR restates its step's gate criteria in the "Gate
 evidence" table, so the repository stays self-contained.
 
@@ -34,7 +35,8 @@ evidence" table, so the repository stays self-contained.
 | `:reminders` | Return and warranty reminders (ADR 0130): `commonMain` holds the logic (`checkReminders`, `nextCheck`) with fake-clock tests; `androidMain` the daily WorkManager check (`Reminders`, `ReminderWorker`) and its notifications. Device tests and the reboot check run in the `reminders-device` workflow |
 | `:updater` | Self-updater (ADR 0140): `update.json` parsing, verified download, APK checks, `PackageInstaller`; signed parsing rules (`Rules`, `RulesStore`, ADR 0141). Host tests in `androidHostTest`. The UI talks to it through `AppUpdates` in `:shared` `update/` |
 | `:backup` | Export, import and restore in the open layout (ADR 0120): `Backup.export`/`import`, `scan`, `restore` after a lost key, `TreeFolder` over `DocumentsContract`. Host tests over in-memory fakes; device tests (round trip, 500-receipt timing) in the `data-device` workflow through a test documents provider |
-| `:androidApp` | Android shell: `MainActivity` (fills `AppSlots`), manifest, `AppData` (the one store holder per process, shared by UI and listener: `StoreState`, `Store` whose `expenses` alert, restore), `WithStore` (screens that need the store), `BudgetAlerts` (notifications), `BackupEntry` (Settings → Backup), `Updates` (the one self-updater, shared the same way), `ScanEntry` (fills the scan slot), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test and the 2Z gate test (`AppGateDeviceTest`: draft to alert, export, erase and restore from Settings). `src/debug` holds the spike 1B scan screen and the reminder reboot-check receiver (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
+| `:tripexport` | Trip export (ADR 0170): `Template` (JSON format, built-in template 1 = `templates/expense-claim.json`), `Rate`/`convert` (integer millionths, half away from zero), `select` (confirmed work expenses by date range), `csv`, `receiptNames`, `parseEcbDaily`; `ui/TripExportScreen` (stateless). `androidMain`: `TripExportRoute` (state, last rates, ECB fetch, user templates), `ReceiptZip` (`shrink` to a 1.92 MP budget, 1600 x 1200 for a 4:3 photo, JPEG q70, zip; `clearTripExportFiles` at app start). Golden CSVs in `src/androidHostTest/golden`; shrink device test in the `data-device` workflow |
+| `:androidApp` | Android shell: `MainActivity` (fills `AppSlots`), manifest, `AppData` (the one store holder per process, shared by UI and listener: `StoreState`, `Store` whose `expenses` alert, restore), `WithStore` (screens that need the store), `BudgetAlerts` (notifications), `BackupEntry` (Settings → Backup), `Updates` (the one self-updater, shared the same way), `TripExportEntry` (fills the trip export slot and shares through the `FileProvider` on `cache/trip-export/` only), `ScanEntry` (fills the scan slot), `capture/` (the Wallet `WalletListenerService`, `NotificationAccess`, pending queue and diagnostic log, ADR 0080). `src/androidTest` holds the capture device test and the 2Z gate test (`AppGateDeviceTest`: draft to alert, export, erase and restore from Settings). `src/debug` holds the spike 1B scan screen and the reminder reboot-check receiver (debug builds only). `src/testDebug` holds the UI tests (Robolectric + Roborazzi, ADR 0061); `screenshots/` their reference images |
 
 ## Commands
 
@@ -59,6 +61,9 @@ evidence" table, so the repository stays self-contained.
 | Put the 0C set in CI (owner; after the set or its CSV changes) | `scripts/set-receipt-secret.sh <0C folder>` (needs only `gh`) |
 | Show a copied database cannot be opened (debug build on the phone, needs `adb` and `sqlite3`) | `scripts/check-db-copy.sh` |
 | Data and backup device tests (emulator or phone over adb) | `./gradlew :data:connectedAndroidDeviceTest :backup:connectedAndroidDeviceTest` |
+| Trip export: rewrite golden CSVs after a deliberate change (review the diff) | `UPDATE_GOLDEN=1 ./gradlew :tripexport:testAndroidHostTest` |
+| Trip export: rebuild the owner's real claim sheet row for row (local only, prints counts) | `TRIP_SAMPLE_CSV=<sheet.csv> ./gradlew :tripexport:testAndroidHostTest` |
+| Receipt shrink device test | `./gradlew :tripexport:connectedAndroidDeviceTest` |
 | Capture and app gate device tests (emulator or phone over adb, debug build; the gate test erases the store) | `./gradlew :androidApp:connectedDebugAndroidTest` |
 | Read the capture log on a phone (debug build) | `adb exec-out run-as app.tillroll.debug cat files/capture-log.jsonl` |
 | Reminder device tests | `./gradlew :reminders:connectedAndroidDeviceTest` |
@@ -77,8 +82,9 @@ A release also publishes `update.json`, the self-updater's version file (ADR 014
 that the app updates itself through the system installer and refuses a bad APK and tampered rules
 (`scripts/self-update-check.sh`). `.github/workflows/rules.yml` on a `rules-vN` tag signs `rules/rules.json` with the
 release key and publishes it on the pre-release `rules` (ADR 0141).
-`.github/workflows/data-device.yml` runs the `:data` and `:backup` device tests on an emulator when `data/`,
-`backup/` or the domain changes, and prints the backup timings (`BackupPerf` in logcat) to the job log;
+`.github/workflows/data-device.yml` runs the `:data`, `:backup` and `:tripexport` device tests on an emulator when
+`data/`, `backup/`, `tripexport/` or the domain changes, and prints the backup timings and receipt sizes
+(`BackupPerf`, `TripExportPerf` in logcat) to the job log;
 `.github/workflows/capture-device.yml` runs the capture and app gate device tests when capture, rules, data or the app change.
 `.github/workflows/reminders-device.yml` runs the `:reminders` device tests and the reboot check on an emulator.
 The gate fails when the build changes `data/schemas/`: a schema change needs a new version and a migration test.
@@ -89,7 +95,8 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
 - Versions only in `gradle/libs.versions.toml`. GitHub Actions pinned by commit SHA with the version in a comment.
 - Package root `app.tillroll`. Application id `app.tillroll`; debug builds `app.tillroll.debug` (ADR 0071). minSdk 26,
   compileSdk 37.1, targetSdk 36. Version from the release tag (`-Ptillroll.version`), default `0.0.1`.
-- Network only for the self-updater, only when the user taps "App updates" (ADR 0140). Read the parsing rules
+- Network only for the self-updater, only when the user taps "App updates" (ADR 0140), and the ECB daily rate
+  file when Trip export opens (ADR 0171). Read the parsing rules
   through `Updates.get(context).rules()`, never the asset directly: it is the bundled file or a newer signed copy that
   the Wallet parser accepts (ADR 0141).
 - Signing keys only in GitHub secrets and the owner's backup, never in the repository (ADR 0070).
@@ -131,7 +138,10 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
 - `TillrollApp` takes feature flows that live above `:shared` as slots (the scan flow, ADR 0090). `MainActivity`
   handles rotation, size, density and keyboard changes itself (`android:configChanges`), so state kept in the
   composition survives them; dark mode, font scale and locale changes still recreate it.
-- Real receipt text never reaches the repository, a CI log or an artifact: tests print counts only (ADR 0091).
+- Real receipt text never reaches the repository, a CI log or an artifact: tests print counts only (ADR 0091). The
+  owner's claim sheet likewise stays out; its check runs only locally (`TRIP_SAMPLE_CSV`).
+- Trip export (ADR 0170): the trip is a date range plus the work flag, confirmed expenses only; totals sum the
+  rounded cells; templates are JSON (`tripexport/templates/README.md`), unknown keys refused.
 - Every screen has light and dark screenshots and passes the accessibility checks (ATF plus labels and 48 dp
   targets). Record references only from CI (ADR 0061).
 - Reminders (ADR 0130): one WorkManager check a day at 09:00 local, no per-reminder jobs; a worker that queues its
