@@ -16,7 +16,7 @@ androidxCompose = "1.13.0"
 # Storage (ADR 0040, 0052): Room 3 on SQLCipher's androidx.sqlite driver.
 ksp = "2.3.15"
 room3 = "3.0.3"
-sqlcipher = "4.21.0"
+sqlcipher = "4.22.0"
 androidxSqlite = "2.7.1"
 kotlinxDatetime = "0.8.0"
 # Test only: checks the export against its published JSON Schema (ADR 0051).
