@@ -14,9 +14,14 @@ gh release download "$tag" -R cef62/tillroll -p 'tillroll-*.apk' -p 'tillroll-*.
 cd "$dir"
 sum=$(ls ./*.sha256)
 if command -v sha256sum >/dev/null; then sha256sum -c "$sum"; else shasum -a 256 -c "$sum"; fi
-adb install -r ./tillroll-*.apk || {
-  echo "If INSTALL_FAILED_UPDATE_INCOMPATIBLE: the installed app.tillroll has another key (the spike 1A logger)."
-  echo "Pull anything you need from it, then: adb uninstall app.tillroll (its data is lost), and rerun."
+# adb's own error comes first. With more than one device connected, set ANDROID_SERIAL (see `adb devices`).
+if ! out=$(adb install -r ./tillroll-*.apk 2>&1); then
+  echo "$out"
+  if [[ $out == *INSTALL_FAILED_UPDATE_INCOMPATIBLE* ]]; then
+    echo "The installed app.tillroll has another key (the spike 1A logger)."
+    echo "Pull anything you need from it, then: adb uninstall app.tillroll (its data is lost), and rerun."
+  fi
   exit 1
-}
+fi
+echo "$out"
 echo "Installed $tag"
