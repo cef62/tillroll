@@ -45,6 +45,16 @@ data="/data/data/$pkg/files/upgrade-check"
 token="$(date +%s)-$RANDOM"
 owner=$(dev stat -c %u "/data/data/$pkg")
 dev "mkdir -p /data/data/$pkg/files && echo $token > $data && chown -R $owner:$owner /data/data/$pkg/files && restorecon -R /data/data/$pkg/files"
+# The real store (ADR 0040): a build that has one creates it, with its Keystore-wrapped key, at first start (no app
+# lock is set yet). The update must open that same store, not report its key lost. Releases from before the store
+# (v0.1.0) skip the file check; the new build must still open a store.
+db="/data/data/$pkg/databases/tillroll.db"
+had_store=false
+for _ in $(seq 15); do
+  if adb shell "[ -f $db ]"; then had_store=true; break; fi
+  sleep 1
+done
+echo "old build created the store: $had_store"
 first=$(info firstInstallTime)
 from=$(info versionCode)
 from=${from%% *} # "2 minSdk=26 targetSdk=36"
@@ -59,4 +69,15 @@ to=${to%% *}
 launch
 # After the first start too: the new build must not drop data while it opens.
 [ "$(dev cat "$data")" = "$token" ] || fail "app data lost across the update"
-echo "UPGRADE OK: versionCode $from -> $to, data kept, app starts"
+# launch cleared the log, so this line comes from the new build. Logged by AppData once per open.
+store=""
+for _ in $(seq 15); do
+  store=$(adb logcat -d -s Tillroll:I | tr -d '\r' | grep -o 'store open: .*' | tail -n 1 || true)
+  [ -n "$store" ] && break
+  sleep 1
+done
+[ "$store" = "store open: ready" ] || fail "new build did not open the store (${store:-no 'store open' line in logcat})"
+if $had_store; then
+  adb shell "[ -f $db ]" || fail "store file gone after the update"
+fi
+echo "UPGRADE OK: versionCode $from -> $to, data kept, store opens (old store: $had_store), app starts"

@@ -47,6 +47,7 @@ evidence" table, so the repository stays self-contained.
 | Make the signing keys (owner, once; needs `openssl` and `gh`) | `scripts/make-signing-keys.sh` → `~/tillroll-keys`, back it up |
 | Install on a phone (USB debugging on) | `./gradlew :androidApp:installDebug` |
 | Install the latest green CI APK (no local build; needs `gh` and `adb`) | `scripts/install-ci-apk.sh [branch]` (default `main`) |
+| Install a published release on the phone (checks its SHA-256; needs `gh` and `adb`) | `scripts/install-release.sh [vX.Y.Z]` (default the latest), then run `docs/release/smoke-list.md` |
 | Check and pin the receipt set (0C) | `scripts/check-receipts.py <folder> [--write]`, see `test-fixtures/README.md` |
 | Publish new parsing rules (owner; bump `version` in `rules/rules.json` and merge first) | tag `main` with `rules-vN` (N = that version) and push the tag (ADR 0141) |
 | Sign a rules file by hand (`$KEYPASS` = keystore password) | `scripts/sign-rules.sh <release.p12> <rules.json>` |
@@ -69,8 +70,10 @@ screenshots, and prints the screenshots and full test failures to the log.
 Its `receipts` job runs the parser over the owner's real receipt set from the `RECEIPT_SET_0C` secret and fails below
 the spike 1B result; it prints counts only and uploads nothing (ADR 0091).
 `.github/workflows/release.yml` on a `vX.Y.Z` tag builds the signed R8 APK, checks on an emulator that it updates the
-previous release with data kept (`scripts/upgrade-check.sh`) and publishes a GitHub Release; on PRs it runs the same
-checks with a throwaway key.
+previous release with data kept (`scripts/upgrade-check.sh`: a planted file survives, and the new build logs
+`store open: ready` on the store the old build made) and publishes a GitHub Release; on PRs it runs the same
+checks with a throwaway key. The R8 check of every screen is the owner's smoke list on the signed APK
+(`docs/release/smoke-list.md`, ADR 0151).
 A release also publishes `update.json`, the self-updater's version file (ADR 0140).
 `.github/workflows/self-update.yml` builds two release versions against a local server and checks on an emulator
 that the app updates itself through the system installer and refuses a bad APK and tampered rules
@@ -148,8 +151,9 @@ The gate fails when the build changes `data/schemas/`: a schema change needs a n
   still fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` over a copy with another key (older builds, fork PRs): then
   uninstall first (app data is lost).
 - Advanced Protection also blocks the self-updater's install step (ADR 0140): on the owner's Pixel, install
-  updates over `adb`.
-- The spike 1A logger is installed as `app.tillroll` with a one-off key: pull its log before installing a release.
+  updates over `adb` with `scripts/install-release.sh` (G3 waiver, ADR 0180).
+- The spike 1A logger was installed as `app.tillroll` with a one-off key: uninstall it before the first release
+  install (spike 1A is closed).
 - Package state (stopped flag, enabled components) reaches disk only 10 s after it changes, and `adb reboot` skips
   the flush. A device check that reboots waits 15 s first and uses `adb shell svc power reboot`
   (learning 2026-12-17-2F-reboot-check-flake).

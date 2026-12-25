@@ -15,6 +15,12 @@ on:
       - updater/**
       - rules/**
       - reminders/**
+      - capture/**
+      - spending/**
+      - scan/**
+      - backup/**
+      - security/**
+      - tripexport/**
       - "*.gradle.kts"
       - gradle.properties
       - gradlew*
