@@ -111,16 +111,23 @@ fun TripExportRoute(
     suspend fun refreshRate(force: Boolean): Boolean {
         val before = rates
         val ecb = withContext(Dispatchers.IO) { runCatching { fetchEcb() }.getOrNull() } ?: return false
-        // Never overwrite a rate typed while the fetch ran; the fetch on open also keeps one typed before it.
-        if (rates != before || (!force && rates.any { it.source == TYPED })) return true
         val source = "ECB rate of ${ecb.date}"
-        rates =
-            listOf(
-                rates[0].copy(text = ecb.usdPerEur.toString(), source = source, error = null),
-                rates[1].copy(text = ecb.usdPerEur.inverse().toString(), source = source, error = null),
-            )
-        // A finished export used the old rates: it must not be shared as if it matched the fields.
-        done = null
+        val fetched = listOf(ecb.usdPerEur, ecb.usdPerEur.inverse())
+        // Field by field: one edited while the fetch ran keeps its text, and so does one typed before the fetch on
+        // open; the other field still gets the ECB rate, so a mixed-currency export is not left without it.
+        val updated =
+            rates.mapIndexed { i, r ->
+                if (r != before[i] || (!force && r.source == TYPED)) {
+                    r
+                } else {
+                    r.copy(text = fetched[i].toString(), source = source, error = null)
+                }
+            }
+        if (updated != rates) {
+            rates = updated
+            // A finished export used the old rates: it must not be shared as if it matched the fields.
+            done = null
+        }
         return true
     }
 
@@ -376,9 +383,16 @@ private class TemplateFiles(
         }
         // One file per template name, so adding it again replaces it; written aside first so a failure keeps the old.
         dir.mkdirs()
-        // Named after the normalised name, so "Acme " replaces "acme".
-        val key = Templates.nameKey(template.name)
-        val file = File(dir, "${slug(key)}-${key.hashCode().toUInt()}.json")
+        // The file of a template with the same normalised name is replaced ("Acme " replaces "acme"); any other name
+        // gets a new file, so two names can never share one by a slug or hash collision.
+        val file =
+            dir
+                .listFiles { f -> f.name.endsWith(".json") }
+                .orEmpty()
+                .firstOrNull { f ->
+                    runCatching { Templates.sameName(Templates.parse(f.readText()).name, template.name) }
+                        .getOrDefault(false)
+                } ?: File(dir, "${slug(Templates.nameKey(template.name))}-${UUID.randomUUID()}.json")
         val tmp = File(dir, file.name + ".tmp")
         tmp.writeText(Templates.encode(template))
         if (!tmp.renameTo(file)) throw TemplateException("The template could not be saved")

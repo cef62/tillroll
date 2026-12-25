@@ -46,4 +46,7 @@
   the shared URI, so an app keeping an old read grant could open the new files; a parse error in the owner sample
   check would print a private cell. Rules: compare whole values, not keys; each share gets a fresh path; a
   counts-only check catches every exception per row.
+  Third Copilot round (3 fixed): `String.hashCode` collides on short tails ("!_" and "\"@"), so the template file
+  name could overwrite another template; one typed rate made the opening fetch skip both fields; lookups ran once
+  per expense. Rules: never key files by `hashCode`; apply async results field by field.
 - Estimate vs actual: estimated one day; about 2 hours of agent time to the first CI run.

@@ -26,9 +26,17 @@ suspend fun loadTrip(
     to: LocalDate,
 ): Trip {
     val selection = select(expenses.all(), from, to)
-    val rows =
-        selection.expenses.map { e ->
-            TripRow(e, e.categoryId?.let { categories.get(it)?.name }, e.accountId?.let { accounts.get(it)?.kind })
-        }
+    // Each distinct category and account is read once: a trip shares a few of them across many expenses.
+    val names =
+        selection.expenses
+            .mapNotNull { it.categoryId }
+            .distinct()
+            .associateWith { categories.get(it)?.name }
+    val kinds =
+        selection.expenses
+            .mapNotNull { it.accountId }
+            .distinct()
+            .associateWith { accounts.get(it)?.kind }
+    val rows = selection.expenses.map { e -> TripRow(e, names[e.categoryId], kinds[e.accountId]) }
     return Trip(rows, rows.map { it to attachments.list(it.expense.id) }, selection.draftsLeftOut)
 }
