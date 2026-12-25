@@ -26,8 +26,8 @@ Use real data where it says so: it stays in the app. Test entries can be deleted
 | 6 | Budgets: set a monthly limit below this month's spend in that currency | A budget alert notification appears after the next save |
 | 7 | Expenses → Add expense: amount in USD, converted EUR, work expense, return-by date, attach a PDF or photo | Saves; detail shows both amounts, the work status and the attachment |
 | 8 | Edit that expense: change the category and the amount | Changes show in the list and the Overview |
-| 9 | Scan a paper receipt (real). While the scanner is open, wait 40 s | Scan returns to the confirm form, not to the lock screen; suggested category is editable; Save works |
-| 10 | Settings → Export → Trip export: pick dates covering steps 7-9, template "Expense claim (USD and EUR)", keep the prefilled rate | CSV and receipts zip are made; the zip size shows; Share opens the share sheet. Open the CSV on the laptop: one row per work expense, $ and € columns, totals row |
+| 9 | Scan a paper receipt (real). While the scanner is open, wait 40 s. On the confirm form turn on "Work expense, to be paid back", note the receipt date, Save | Scan returns to the confirm form, not to the lock screen; suggested category is editable; Save works |
+| 10 | Settings → Export → Trip export: pick dates covering steps 7-9, including the scanned receipt's printed date, template "Expense claim (USD and EUR)", keep the prefilled rate | CSV and receipts zip are made; the zip size shows; Share opens the share sheet. Open the CSV on the laptop: one row per work expense, $ and € columns, totals row |
 | 11 | Settings → Backup: pick a folder, Export now | Export finishes; the folder has the export |
 | 12 | Settings → Backup: Erase and restore from that folder | Everything from steps 4-9 is back, each with its attachment rows |
 | 13 | Update safety: `scripts/install-release.sh vX.Y.Z` again (same APK, installed as an update) | App opens after unlock with every expense; no "data key lost" screen |
