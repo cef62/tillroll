@@ -22,8 +22,8 @@ must cover them like every other screen. The code freezes three days after this 
 Option 2, with no new dependency.
 
 - `AttachmentItem` (`:shared` `ui/components`) shows a 56 dp thumbnail and the file's name; a tap opens a full-screen
-  viewer: one page at a time, pinch or double tap to zoom, Previous and Next for a PDF. The expense detail and the
-  expense form use it, the form also for files picked but not saved yet.
+  viewer: one page at a time; pinch, double tap or a TalkBack action to zoom; Previous and Next for a PDF. The
+  expense detail and the expense form use it, the form also for files picked but not saved yet.
 - `PreviewRenderer` is the platform part; `:androidApp`'s `AttachmentRenderer` implements it. Photos go through
   `decodeUpright`, the decoder of the trip export (ADR 0170), so a preview is upright exactly when the export is.
 - Bytes are decrypted per drawing and dropped after it, one file at a time, so many large files cannot fill memory.

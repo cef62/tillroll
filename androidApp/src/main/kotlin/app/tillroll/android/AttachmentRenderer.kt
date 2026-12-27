@@ -77,10 +77,13 @@ class AttachmentRenderer(
         val descriptor =
             try {
                 ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE)
-            } finally {
+            } catch (e: Throwable) {
                 file.delete()
+                throw e
             }
         try {
+            // Still named: write nothing, rather than a readable copy that stays.
+            check(file.delete()) { "scratch file not deleted" }
             // Not closed: closing the stream would close the descriptor PdfRenderer is about to use.
             FileOutputStream(descriptor.fileDescriptor).write(bytes)
         } catch (e: Throwable) {

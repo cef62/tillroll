@@ -19,6 +19,8 @@ internal object Strings {
     const val CANNOT_SHOW_FILE = "This file cannot be shown. It may be damaged or protected by a password."
     const val PREVIOUS_PAGE = "Previous page"
     const val NEXT_PAGE = "Next page"
+    const val ZOOM_IN = "Zoom in"
+    const val ZOOM_OUT = "Zoom out"
 
     fun page(
         page: Int,

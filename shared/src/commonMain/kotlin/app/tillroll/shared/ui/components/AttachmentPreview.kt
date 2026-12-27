@@ -36,6 +36,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -180,37 +184,50 @@ private fun ZoomableImage(
     description: String,
 ) {
     var zoom by remember(image) { mutableStateOf(Zoom()) }
+    var view by remember { mutableStateOf(Size.Zero) }
     val imageSize = Size(image.width.toFloat(), image.height.toFloat())
+    val zoomed = zoom.scale > 1f
+
+    fun toggle(at: Offset) {
+        zoom = if (zoom.scale > 1f) Zoom() else zoom.by(DOUBLE_TAP_ZOOM, at, Offset.Zero, view, imageSize)
+    }
     Box(
         Modifier
             .fillMaxSize()
             .clipToBounds()
-            .pointerInput(image) {
+            .onSizeChanged {
+                // Turning the phone: the old position could lie outside the new view.
+                view = it.toSize()
+                zoom = Zoom()
+            }.pointerInput(image) {
                 detectTransformGestures { centroid, pan, factor, _ ->
-                    zoom = zoom.by(factor, centroid, pan, size.toSize(), imageSize)
+                    zoom = zoom.by(factor, centroid, pan, view, imageSize)
                 }
             }.pointerInput(image) {
-                detectTapGestures(
-                    onDoubleTap = {
-                        zoom =
-                            if (zoom.scale > 1f) {
-                                Zoom()
-                            } else {
-                                zoom.by(DOUBLE_TAP_ZOOM, it, Offset.Zero, size.toSize(), imageSize)
-                            }
-                    },
-                )
+                detectTapGestures(onDoubleTap = ::toggle)
             },
     ) {
         Image(
             image,
             description,
-            Modifier.fillMaxSize().graphicsLayer {
-                scaleX = zoom.scale
-                scaleY = zoom.scale
-                translationX = zoom.offset.x
-                translationY = zoom.offset.y
-            },
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = zoom.scale
+                    scaleY = zoom.scale
+                    translationX = zoom.offset.x
+                    translationY = zoom.offset.y
+                }.semantics {
+                    // The gestures do not reach TalkBack: the same zoom from its actions menu.
+                    val label = if (zoomed) Strings.ZOOM_OUT else Strings.ZOOM_IN
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(label) {
+                                toggle(Offset(view.width / 2, view.height / 2))
+                                true
+                            },
+                        )
+                },
         )
     }
 }

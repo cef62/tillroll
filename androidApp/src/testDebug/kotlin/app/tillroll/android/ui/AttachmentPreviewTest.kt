@@ -2,12 +2,19 @@ package app.tillroll.android.ui
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -16,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.unit.dp
 import app.tillroll.android.AttachmentRenderer
 import app.tillroll.android.scan.ToggleLock
 import app.tillroll.shared.App
@@ -95,6 +104,25 @@ class AttachmentPreviewTest {
         compose.onNodeWithText("Next page").performClick()
         compose.onNodeWithText("Page 3 of 3").assertExists()
         compose.onNode(hasText("This file cannot be shown", substring = true)).assertDoesNotExist()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun talkBackCanZoomAndTurningThePhoneResetsIt() {
+        var width by mutableStateOf(300.dp)
+        compose.setContent {
+            TillrollTheme {
+                Box(Modifier.size(width, 600.dp)) { AttachmentViewer("Receipt", { _, _ -> demoPreview() }) {} }
+            }
+        }
+        val image = compose.onNodeWithContentDescription("Receipt")
+        image.performCustomAccessibilityActionWithLabel("Zoom in")
+        image.performCustomAccessibilityActionWithLabel("Zoom out")
+        image.performCustomAccessibilityActionWithLabel("Zoom in")
+        width = 400.dp
+        compose.waitForIdle()
+        // Offered again only at full view.
+        image.performCustomAccessibilityActionWithLabel("Zoom in")
     }
 
     @Test
