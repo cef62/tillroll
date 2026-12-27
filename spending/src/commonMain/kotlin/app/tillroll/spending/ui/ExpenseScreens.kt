@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -206,11 +207,12 @@ fun ExpenseDetailScreen(
             if (attachments.isNotEmpty()) {
                 SectionHeader(SpendingStrings.ATTACHMENTS)
                 attachments.forEach { file ->
-                    AttachmentItem(
-                        title = ExpenseStrings.file(file.kind, file.mimeType, file.sizeBytes),
-                        contentKey = file.sha256,
-                        load = { page, maxPixels -> preview(file, page, maxPixels) },
-                    )
+                    key(file.sha256) {
+                        AttachmentItem(
+                            title = ExpenseStrings.file(file.kind, file.mimeType, file.sizeBytes),
+                            load = { page, maxPixels -> preview(file, page, maxPixels) },
+                        )
+                    }
                 }
             }
             OutlinedButton(

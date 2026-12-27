@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -374,21 +375,22 @@ fun ExpenseFormScreen(
             }
             proofs.forEach { proof ->
                 val file = ExpenseStrings.file(proof.kind, proof.mimeType, proof.sizeBytes)
-                AttachmentItem(
-                    title = file,
-                    contentKey = proof.sha256,
-                    load = { page, maxPixels -> preview(proof, page, maxPixels) },
-                    trailing = {
-                        // Each Remove names its file, so TalkBack (and ATF's duplicate check) can tell them apart.
-                        TextButton(
-                            onClick = { onRemoveProof(proof.key) },
-                            enabled = !saving,
-                            modifier = Modifier.semantics { contentDescription = "${ExpenseStrings.REMOVE} $file" },
-                        ) {
-                            Text(ExpenseStrings.REMOVE)
-                        }
-                    },
-                )
+                key(proof.sha256) {
+                    AttachmentItem(
+                        title = file,
+                        load = { page, maxPixels -> preview(proof, page, maxPixels) },
+                        trailing = {
+                            // Each Remove names its file, so TalkBack (and ATF's duplicate check) can tell them apart.
+                            TextButton(
+                                onClick = { onRemoveProof(proof.key) },
+                                enabled = !saving,
+                                modifier = Modifier.semantics { contentDescription = "${ExpenseStrings.REMOVE} $file" },
+                            ) {
+                                Text(ExpenseStrings.REMOVE)
+                            }
+                        },
+                    )
+                }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(AttachmentKind.RECEIPT, AttachmentKind.INVOICE, AttachmentKind.PROOF).forEach { kind ->

@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -43,6 +42,8 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.tillroll.shared.ui.Strings
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 
 /** One drawn page of an attachment. A photo has one page. */
@@ -66,16 +67,15 @@ fun interface PreviewRenderer {
 typealias LoadPreview = suspend (page: Int, maxPixels: Int) -> PreviewPage?
 
 /**
- * An attachment in a list: a thumbnail and [title]; a tap opens it full screen. [contentKey] identifies the bytes
- * (their SHA-256), so a list that shifts never shows one file's picture beside another's name.
+ * An attachment in a list: a thumbnail and [title]; a tap opens it full screen. In a loop, wrap it in `key` with the
+ * file's SHA-256: a list that shifts then never shows one file's picture beside another's name, nor draws it again.
  */
 @Composable
 fun AttachmentItem(
     title: String,
-    contentKey: String,
     load: LoadPreview,
     trailing: @Composable (() -> Unit)? = null,
-) = key(contentKey) {
+) {
     // Plain remember: the app lock closes the viewer and drops the pictures (ADR 0190).
     var open by remember { mutableStateOf(false) }
     ListItem(
@@ -135,8 +135,14 @@ fun AttachmentViewer(
     onClose: () -> Unit,
 ) {
     var index by remember { mutableIntStateOf(0) }
+    // Kept apart from the page, so one that cannot be drawn does not take the way to the others with it.
+    var pages by remember { mutableIntStateOf(1) }
     // Keeps the last page on screen while the next one loads.
-    val loaded by produceState<Loaded?>(null, index) { value = Loaded(load.orNull(index, VIEWER_PIXELS)) }
+    val loaded by produceState<Loaded?>(null, index) {
+        val page = load.orNull(index, VIEWER_PIXELS)
+        page?.let { pages = it.pageCount }
+        value = Loaded(page)
+    }
     ScreenScaffold(title, onBack = onClose) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -152,7 +158,6 @@ fun AttachmentViewer(
                     else -> ZoomableImage(page.image, title)
                 }
             }
-            val pages = loaded?.page?.pageCount ?: 1
             if (pages > 1) {
                 Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Absent rather than disabled at the ends: disabled text fails the contrast check.
@@ -225,13 +230,16 @@ internal data class Zoom(
     }
 }
 
+// One file in memory at a time: an expense can have many, each up to 20 MB before it is drawn.
+private val loading = Mutex()
+
 // A damaged or missing file must not crash the screen that lists it.
 private suspend fun LoadPreview.orNull(
     page: Int,
     maxPixels: Int,
 ): PreviewPage? =
     try {
-        this(page, maxPixels)
+        loading.withLock { this(page, maxPixels) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

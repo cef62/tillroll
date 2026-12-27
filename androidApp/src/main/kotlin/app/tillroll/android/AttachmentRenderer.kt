@@ -42,7 +42,7 @@ class AttachmentRenderer(
         index: Int,
         maxPixels: Int,
     ): PreviewPage =
-        PdfRenderer(unnamedFile(bytes)).use { pdf ->
+        openPdf(unnamedFile(bytes)).use { pdf ->
             pdf.openPage(index).use { page ->
                 // Page sizes are in points (1/72 inch): scaled up to the budget, or down for a poster.
                 val scale = sqrt(maxPixels.toDouble() / (page.width.toLong() * page.height))
@@ -57,6 +57,15 @@ class AttachmentRenderer(
                 page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 PreviewPage(bitmap.asImageBitmap(), pdf.pageCount)
             }
+        }
+
+    private fun openPdf(file: ParcelFileDescriptor) =
+        try {
+            PdfRenderer(file)
+        } catch (e: Throwable) {
+            // Before Android 15 a refused PDF stays open until garbage collection. Closing twice is harmless.
+            file.close()
+            throw e
         }
 
     /**

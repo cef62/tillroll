@@ -15,4 +15,9 @@
   - A smoke list line that explains a missing feature is a feature request: raise it with the owner before the release.
   - A decrypted file the platform insists on is unlinked before it is written, not cleaned up later.
   - Async content in a list is keyed by what it shows, never by position.
+- Review: round 1 failed on a missing dark screenshot reference. Its Minors were real and are fixed: a PDF page that
+  fails took the page buttons with it; a refused PDF kept its descriptor open before Android 15; the attachment's hash
+  ran on the main thread, harmless until a screen read one; removing a file redrew the ones after it. The last one had
+  failed our own exact test first, and the test was loosened instead. Rule: when an exact assertion fails, explain the
+  extra work before accepting it; `key` belongs around the loop's body, not inside the item.
 - Estimate vs actual: estimated half a day; about an hour of agent time to the first CI run.

@@ -26,9 +26,10 @@ Option 2, with no new dependency.
   expense form use it, the form also for files picked but not saved yet.
 - `PreviewRenderer` is the platform part; `:androidApp`'s `AttachmentRenderer` implements it. Photos go through
   `decodeUpright`, the decoder of the trip export (ADR 0170), so a preview is upright exactly when the export is.
-- Bytes are decrypted per drawing and dropped after it. `PdfRenderer` reads only from a file, so the PDF is written to
-  a cache file that is deleted **before** the first byte is written: only the open descriptor reaches it, and the
-  system frees it when that closes, also when the app is killed.
+- Bytes are decrypted per drawing and dropped after it, one file at a time, so many large files cannot fill memory.
+  `PdfRenderer` reads only from a file, so the PDF is written to a cache file that is deleted **before** the first
+  byte is written: only the open descriptor reaches it, and the system frees it when that closes, also when the app
+  is killed.
 - The viewer is a `Dialog` inside the app's composition, opened from plain `remember` state: Back closes it, the form
   below keeps its text, and the lock removes it with the screen. It does not reopen after unlocking.
 - A file that cannot be drawn (damaged, missing, password-protected PDF) keeps the placeholder icon, and the viewer

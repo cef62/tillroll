@@ -118,10 +118,12 @@ internal class RoomAttachmentRepository(
     override suspend fun read(id: AttachmentId): ByteArray? =
         files.withLock {
             val row = dao.get(id.value) ?: return@withLock null
-            val bytes =
-                withContext(Dispatchers.IO) { checkNotNull(vault.get(row.id)) { "file of attachment $id is missing" } }
-            check(sha256(bytes) == row.sha256) { "attachment $id does not match its SHA-256" }
-            bytes
+            // The hash too: screens read from the main thread, and a file can be 20 MB.
+            withContext(Dispatchers.IO) {
+                val bytes = checkNotNull(vault.get(row.id)) { "file of attachment $id is missing" }
+                check(sha256(bytes) == row.sha256) { "attachment $id does not match its SHA-256" }
+                bytes
+            }
         }
 
     override suspend fun delete(id: AttachmentId) =

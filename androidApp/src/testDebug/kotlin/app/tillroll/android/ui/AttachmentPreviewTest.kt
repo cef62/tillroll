@@ -65,7 +65,7 @@ class AttachmentPreviewTest {
     private val inViewer = hasAnyAncestor(isDialog())
 
     private fun show(load: LoadPreview) =
-        compose.setContent { TillrollTheme { Column { AttachmentItem("Invoice · PDF · 12 KB", "x", load) } } }
+        compose.setContent { TillrollTheme { Column { AttachmentItem("Invoice · PDF · 12 KB", load) } } }
 
     @Test
     fun aTapOpensTheFileAndPagesTurn() {
@@ -83,6 +83,18 @@ class AttachmentPreviewTest {
         assertEquals("the thumbnail, then each page", listOf(0, 0, 1), asked)
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    // Review round 1 (PR 39): the page buttons went away with the page that failed.
+    @Test
+    fun aPageThatCannotBeDrawnLeavesTheOthersReachable() {
+        show { page, _ -> demoPreview(pages = 3).takeIf { page != 1 } }
+        compose.onNodeWithText("Invoice · PDF · 12 KB").performClick()
+        compose.onNodeWithText("Next page").performClick()
+        compose.onNode(hasText("This file cannot be shown", substring = true)).assertExists()
+        compose.onNodeWithText("Next page").performClick()
+        compose.onNodeWithText("Page 3 of 3").assertExists()
+        compose.onNode(hasText("This file cannot be shown", substring = true)).assertDoesNotExist()
     }
 
     @Test
@@ -117,7 +129,7 @@ class AttachmentPreviewTest {
         compose.setContent {
             App(
                 appLock = lock,
-                slots = AppSlots(overview = { AttachmentItem("Receipt", "x", { _, _ -> demoPreview() }) }),
+                slots = AppSlots(overview = { AttachmentItem("Receipt", { _, _ -> demoPreview() }) }),
             )
         }
         compose.onNodeWithText("Receipt").performClick()
