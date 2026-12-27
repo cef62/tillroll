@@ -74,8 +74,8 @@ data class ProofItem(
 /**
  * Add, edit, or confirm a Google Pay draft (ADR 0160): [expenseId] null adds a new expense. Saving confirms. The
  * category follows [suggest] (the 2C learner, ADR 0100) until the user picks one; [pickProof] opens the platform's
- * file picker for a photo or PDF and returns null when cancelled; [previews] draws the attached files. Unsaved work survives the app lock (ADR 0161).
- * [onDone] leaves the screen after a save, or on Back.
+ * file picker for a photo or PDF and returns null when cancelled; [previews] draws the attached files. Unsaved work
+ * survives the app lock (ADR 0161). [onDone] leaves the screen after a save, or on Back.
  */
 @Composable
 fun ExpenseEditor(
