@@ -133,6 +133,11 @@ private suspend fun scanPage(
     val done = result.await()
     pending[0] = null
     Log.i(TAG, "document scanner: result code ${done.resultCode}")
+    // A failed launch comes back as RESULT_CANCELED with the SendIntentException in an extra, not as a throw.
+    @Suppress("DEPRECATION")
+    val launchError =
+        done.data?.getSerializableExtra(ActivityResultContracts.StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION)
+    if (launchError is Exception) Log.w(TAG, "document scanner did not launch", launchError)
     return done
         .takeIf { it.resultCode == Activity.RESULT_OK }
         ?.let { GmsDocumentScanningResult.fromActivityResultIntent(it.data) }
