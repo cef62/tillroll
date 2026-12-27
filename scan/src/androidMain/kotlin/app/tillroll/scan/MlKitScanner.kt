@@ -6,8 +6,10 @@ import android.content.ContextWrapper
 import android.graphics.Rect
 import android.net.Uri
 import android.os.SystemClock
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -23,6 +25,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -76,30 +79,47 @@ private fun rememberDocumentScanner(onLaunch: () -> Unit): suspend () -> Uri? {
         }
     return remember(context, launcher) {
         val scan: suspend () -> Uri? = {
-            val activity = context.findActivity()
-            val options =
-                GmsDocumentScannerOptions
-                    .Builder()
-                    .setGalleryImportAllowed(true)
-                    .setPageLimit(1)
-                    .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-                    .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-                    .build()
-            val intent = GmsDocumentScanning.getClient(options).getStartScanIntent(activity).await()
-            val result = CompletableDeferred<ActivityResult>().also { pending[0] = it }
-            onLaunch()
-            launcher.launch(IntentSenderRequest.Builder(intent).build())
-            val done = result.await()
-            pending[0] = null
-            done
-                .takeIf { it.resultCode == Activity.RESULT_OK }
-                ?.let { GmsDocumentScanningResult.fromActivityResultIntent(it.data) }
-                ?.pages
-                ?.firstOrNull()
-                ?.imageUri
+            try {
+                scanPage(context, launcher, pending, onLaunch)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The screens show only that the scan failed; the cause goes to logcat for `adb logcat -s Tillroll`.
+                Log.w("Tillroll", "document scanner failed", e)
+                throw e
+            }
         }
         scan
     }
+}
+
+private suspend fun scanPage(
+    context: Context,
+    launcher: ActivityResultLauncher<IntentSenderRequest>,
+    pending: Array<CompletableDeferred<ActivityResult>?>,
+    onLaunch: () -> Unit,
+): Uri? {
+    val activity = context.findActivity()
+    val options =
+        GmsDocumentScannerOptions
+            .Builder()
+            .setGalleryImportAllowed(true)
+            .setPageLimit(1)
+            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            .build()
+    val intent = GmsDocumentScanning.getClient(options).getStartScanIntent(activity).await()
+    val result = CompletableDeferred<ActivityResult>().also { pending[0] = it }
+    onLaunch()
+    launcher.launch(IntentSenderRequest.Builder(intent).build())
+    val done = result.await()
+    pending[0] = null
+    return done
+        .takeIf { it.resultCode == Activity.RESULT_OK }
+        ?.let { GmsDocumentScanningResult.fromActivityResultIntent(it.data) }
+        ?.pages
+        ?.firstOrNull()
+        ?.imageUri
 }
 
 private suspend fun read(
