@@ -180,18 +180,24 @@ private fun ZoomableImage(
     description: String,
 ) {
     var zoom by remember(image) { mutableStateOf(Zoom()) }
+    val imageSize = Size(image.width.toFloat(), image.height.toFloat())
     Box(
         Modifier
             .fillMaxSize()
             .clipToBounds()
             .pointerInput(image) {
                 detectTransformGestures { centroid, pan, factor, _ ->
-                    zoom = zoom.by(factor, centroid, pan, size.toSize())
+                    zoom = zoom.by(factor, centroid, pan, size.toSize(), imageSize)
                 }
             }.pointerInput(image) {
                 detectTapGestures(
                     onDoubleTap = {
-                        zoom = if (zoom.scale > 1f) Zoom() else zoom.by(DOUBLE_TAP_ZOOM, it, Offset.Zero, size.toSize())
+                        zoom =
+                            if (zoom.scale > 1f) {
+                                Zoom()
+                            } else {
+                                zoom.by(DOUBLE_TAP_ZOOM, it, Offset.Zero, size.toSize(), imageSize)
+                            }
                     },
                 )
             },
@@ -214,18 +220,23 @@ internal data class Zoom(
     val scale: Float = 1f,
     val offset: Offset = Offset.Zero,
 ) {
-    /** Zooms by [factor] keeping the point under [centroid] there, moves by [pan], and never leaves the [view]. */
+    /**
+     * Zooms by [factor] keeping the point under [centroid] there and moves by [pan]. The [image], fitted into the
+     * [view], moves only as far as it sticks out: a narrow receipt cannot be dragged off the screen.
+     */
     fun by(
         factor: Float,
         centroid: Offset,
         pan: Offset,
         view: Size,
+        image: Size,
     ): Zoom {
         val new = (scale * factor).coerceIn(1f, MAX_ZOOM)
         val c = centroid - Offset(view.width / 2, view.height / 2)
         val moved = c + pan - (c - offset) * (new / scale)
-        val maxX = view.width * (new - 1) / 2
-        val maxY = view.height * (new - 1) / 2
+        val drawn = image * (minOf(view.width / image.width, view.height / image.height) * new)
+        val maxX = ((drawn.width - view.width) / 2).coerceAtLeast(0f)
+        val maxY = ((drawn.height - view.height) / 2).coerceAtLeast(0f)
         return Zoom(new, Offset(moved.x.coerceIn(-maxX, maxX), moved.y.coerceIn(-maxY, maxY)))
     }
 }

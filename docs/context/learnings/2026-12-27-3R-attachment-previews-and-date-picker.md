@@ -20,4 +20,7 @@
   ran on the main thread, harmless until a screen read one; removing a file redrew the ones after it. The last one had
   failed our own exact test first, and the test was loosened instead. Rule: when an exact assertion fails, explain the
   extra work before accepting it; `key` belongs around the loop's body, not inside the item.
+- Copilot then found that a zoomed narrow receipt could be dragged off the screen: the pan limits used the view's size,
+  not the picture's. The zoom tests all used a picture shaped like the view. Rule: test geometry with a shape unlike
+  its container.
 - Estimate vs actual: estimated half a day; about an hour of agent time to the first CI run.
