@@ -43,7 +43,20 @@ import kotlin.coroutines.resumeWithException
 fun rememberMlKitScanner(onLaunch: () -> Unit = {}): ReceiptScanner {
     val context = LocalContext.current
     val scanPage = rememberDocumentScanner(onLaunch)
-    return remember(context, scanPage) { ReceiptScanner { scanPage()?.let { read(context, it) } } }
+    return remember(context, scanPage) {
+        ReceiptScanner {
+            scanPage()?.let { uri ->
+                try {
+                    read(context, uri)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "receipt text recognition failed", e)
+                    throw e
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -82,10 +95,12 @@ private fun rememberDocumentScanner(onLaunch: () -> Unit): suspend () -> Uri? {
             try {
                 scanPage(context, launcher, pending, onLaunch)
             } catch (e: CancellationException) {
+                // Also a cancelled Play services task (Task.await): the screen then keeps waiting.
+                Log.i(TAG, "document scanner: cancelled")
                 throw e
             } catch (e: Exception) {
                 // The screens show only that the scan failed; the cause goes to logcat for `adb logcat -s Tillroll`.
-                Log.w("Tillroll", "document scanner failed", e)
+                Log.w(TAG, "document scanner failed", e)
                 throw e
             }
         }
@@ -108,12 +123,16 @@ private suspend fun scanPage(
             .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
             .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
             .build()
+    // One line per step, so a scanner that never opens, hangs or returns at once can be told apart in logcat.
+    Log.i(TAG, "document scanner: requesting intent")
     val intent = GmsDocumentScanning.getClient(options).getStartScanIntent(activity).await()
     val result = CompletableDeferred<ActivityResult>().also { pending[0] = it }
     onLaunch()
+    Log.i(TAG, "document scanner: launching")
     launcher.launch(IntentSenderRequest.Builder(intent).build())
     val done = result.await()
     pending[0] = null
+    Log.i(TAG, "document scanner: result code ${done.resultCode}")
     return done
         .takeIf { it.resultCode == Activity.RESULT_OK }
         ?.let { GmsDocumentScanningResult.fromActivityResultIntent(it.data) }
@@ -171,3 +190,5 @@ private suspend fun <T> Task<T>.await(): T =
         addOnFailureListener { cont.resumeWithException(it) }
         addOnCanceledListener { cont.cancel() }
     }
+
+private const val TAG = "Tillroll"
