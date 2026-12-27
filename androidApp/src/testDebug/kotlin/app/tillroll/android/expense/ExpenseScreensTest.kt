@@ -6,6 +6,7 @@ import app.tillroll.android.scan.BAR
 import app.tillroll.android.scan.FOOD
 import app.tillroll.android.ui.PHONE
 import app.tillroll.android.ui.assertAccessible
+import app.tillroll.android.ui.demoPreview
 import app.tillroll.android.ui.screenshot
 import app.tillroll.shared.domain.AttachmentKind
 import app.tillroll.shared.domain.Currency
@@ -54,8 +55,8 @@ class ExpenseScreensTest(
         val proofs =
             if (filled) {
                 listOf(
-                    ProofItem("a1", AttachmentKind.RECEIPT, "image/jpeg", 240_000),
-                    ProofItem("new:0", AttachmentKind.INVOICE, "application/pdf", 1_200_000),
+                    ProofItem("a1", AttachmentKind.RECEIPT, "image/jpeg", 240_000, "a"),
+                    ProofItem("new:0", AttachmentKind.INVOICE, "application/pdf", 1_200_000, "b"),
                 )
             } else {
                 emptyList()
@@ -71,6 +72,8 @@ class ExpenseScreensTest(
                     proofs = proofs,
                     onAddProof = {},
                     onRemoveProof = {},
+                    // The photo shows; the PDF keeps the placeholder a file that cannot be drawn has.
+                    preview = { proof, _, _ -> demoPreview().takeIf { proof.mimeType == "image/jpeg" } },
                     saving = false,
                     saveFailed = false,
                     pickFailed = false,

@@ -82,16 +82,31 @@ private fun ByteArray.startsWith(prefix: ByteArray) =
  * original's EXIF (GPS location, device) must never reach the zip.
  */
 fun shrink(bytes: ByteArray): ByteArray? {
+    val image = decodeUpright(bytes, MAX_PIXELS) ?: return null
+    val out = ByteArrayOutputStream()
+    // A size JPEG cannot hold (over 65535 px a side) fails to encode: counted as unreadable, never an empty file.
+    if (!image.compress(Bitmap.CompressFormat.JPEG, QUALITY, out) || out.size() == 0) return null
+    return out.toByteArray()
+}
+
+/**
+ * The image in [bytes] in at most [maxPixels] pixels, upright per its EXIF orientation and on white where it was
+ * transparent. Null if it does not decode. Also draws the app's attachment previews (ADR 0190).
+ */
+fun decodeUpright(
+    bytes: ByteArray,
+    maxPixels: Int,
+): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     // Decode at a power-of-two reduction that stays at or above the budget, then scale the rest smoothly.
     var sample = 1
-    while (bounds.outWidth.toLong() / (sample * 2) * (bounds.outHeight / (sample * 2)) >= MAX_PIXELS) sample *= 2
+    while (bounds.outWidth.toLong() / (sample * 2) * (bounds.outHeight / (sample * 2)) >= maxPixels) sample *= 2
     val decoded =
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: return null
-    val scale = minOf(1.0, sqrt(MAX_PIXELS.toDouble() / (decoded.width.toLong() * decoded.height)))
+    val scale = minOf(1.0, sqrt(maxPixels.toDouble() / (decoded.width.toLong() * decoded.height)))
     // Whole-pixel target sizes, so a 4:3 photo lands on exactly 1600 x 1200.
     val scaled =
         if (scale < 1.0) {
@@ -108,21 +123,13 @@ fun shrink(bytes: ByteArray): ByteArray? {
         orientation(bytes)?.let {
             Bitmap.createBitmap(scaled, 0, 0, scaled.width, scaled.height, it, true)
         } ?: scaled
-    val opaque =
-        if (transformed.hasAlpha()) {
-            Bitmap.createBitmap(transformed.width, transformed.height, Bitmap.Config.ARGB_8888).also {
-                Canvas(it).apply {
-                    drawColor(Color.WHITE)
-                    drawBitmap(transformed, 0f, 0f, null)
-                }
-            }
-        } else {
-            transformed
+    if (!transformed.hasAlpha()) return transformed
+    return Bitmap.createBitmap(transformed.width, transformed.height, Bitmap.Config.ARGB_8888).also {
+        Canvas(it).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(transformed, 0f, 0f, null)
         }
-    val out = ByteArrayOutputStream()
-    // A size JPEG cannot hold (over 65535 px a side) fails to encode: counted as unreadable, never an empty file.
-    if (!opaque.compress(Bitmap.CompressFormat.JPEG, QUALITY, out) || out.size() == 0) return null
-    return out.toByteArray()
+    }
 }
 
 /** The EXIF orientation as a matrix: re-encoding drops the tag, so all eight cases are applied to the pixels. */

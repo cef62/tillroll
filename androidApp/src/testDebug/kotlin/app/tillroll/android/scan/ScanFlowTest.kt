@@ -231,6 +231,6 @@ class ScanFlowTest {
 }
 
 /** A lock the test opens and closes by setting [state]. */
-private class ToggleLock : AppLock by FixedAppLock() {
+class ToggleLock : AppLock by FixedAppLock() {
     override val state = MutableStateFlow(LockState(enabled = true))
 }

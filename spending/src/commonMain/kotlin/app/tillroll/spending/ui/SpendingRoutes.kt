@@ -20,6 +20,7 @@ import app.tillroll.shared.domain.ExpenseId
 import app.tillroll.shared.domain.ExpenseRepository
 import app.tillroll.shared.domain.ExpenseStatus
 import app.tillroll.shared.domain.newId
+import app.tillroll.shared.ui.components.PreviewRenderer
 import app.tillroll.spending.AlertingExpenses
 import app.tillroll.spending.CategoryLearner
 import app.tillroll.spending.MonthSummary
@@ -119,6 +120,7 @@ fun ExpenseDetailRoute(
     categories: CategoryRepository,
     accounts: AccountRepository,
     writes: CoroutineScope,
+    previews: PreviewRenderer,
     onEdit: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -153,6 +155,9 @@ fun ExpenseDetailRoute(
         onDelete = {
             writes.launch { expenses.delete(id) }
             onClose()
+        },
+        preview = { file, page, maxPixels ->
+            attachments.read(file.id)?.let { previews.render(it, file.mimeType, page, maxPixels) }
         },
     )
 }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -184,6 +185,7 @@ class MainActivity : ComponentActivity() {
                             s.categories,
                             s.accounts,
                             AppData.scope,
+                            AttachmentRenderer(LocalContext.current.cacheDir),
                             onEdit,
                             onClose,
                         )

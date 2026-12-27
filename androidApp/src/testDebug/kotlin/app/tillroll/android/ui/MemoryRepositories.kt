@@ -90,7 +90,7 @@ class MemoryRepositories(
                 attachmentRows.value += attachment.id to attachment
             }
 
-            override suspend fun read(id: AttachmentId): ByteArray? = null
+            override suspend fun read(id: AttachmentId) = attachmentRows.value[id]?.let { byteArrayOf(1) }
 
             override suspend fun delete(id: AttachmentId) {
                 attachmentRows.value -= id

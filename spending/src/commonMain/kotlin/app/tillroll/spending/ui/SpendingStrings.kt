@@ -1,7 +1,6 @@
 package app.tillroll.spending.ui
 
 import app.tillroll.shared.domain.AccountKind
-import app.tillroll.shared.domain.AttachmentKind
 import app.tillroll.shared.domain.Currency
 import app.tillroll.shared.domain.ReimbursementStatus
 import app.tillroll.shared.domain.Source
@@ -123,12 +122,4 @@ internal object SpendingStrings {
         AccountKind.BANK -> "$name (bank)"
         AccountKind.OTHER -> name
     }
-
-    fun attachment(kind: AttachmentKind) =
-        when (kind) {
-            AttachmentKind.RECEIPT -> "Receipt"
-            AttachmentKind.INVOICE -> "Invoice"
-            AttachmentKind.PROOF -> "Proof of payment"
-            AttachmentKind.OTHER -> "File"
-        }
 }

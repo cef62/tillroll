@@ -24,8 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.tillroll.shared.ui.components.DatePickerButton
 import app.tillroll.shared.ui.components.ScreenScaffold
 import app.tillroll.shared.ui.components.SectionHeader
+import app.tillroll.tripexport.parseDate
 
 /** One exchange-rate field: e.g. "1 EUR in USD", the typed text, where the value came from, and an error. */
 data class RateField(
@@ -83,8 +85,8 @@ fun TripExportScreen(
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             SectionHeader(TripStrings.DATES)
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field(TripStrings.FROM, state.from, onFrom, state.fromError, TripStrings.DATE_HINT, KeyboardType.Number)
-                Field(TripStrings.TO, state.to, onTo, state.toError, TripStrings.DATE_HINT, KeyboardType.Number)
+                DateField(TripStrings.FROM, state.from, onFrom, state.fromError)
+                DateField(TripStrings.TO, state.to, onTo, state.toError)
                 Text(state.summary, style = MaterialTheme.typography.bodyMedium)
             }
 
@@ -148,6 +150,16 @@ private fun DoneCard(
 }
 
 @Composable
+private fun DateField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    error: String?,
+) = Field(label, value, onChange, error, TripStrings.DATE_HINT, KeyboardType.Number) {
+    DatePickerButton(label, parseDate(value), onChange)
+}
+
+@Composable
 private fun Field(
     label: String,
     value: String,
@@ -155,12 +167,14 @@ private fun Field(
     error: String?,
     hint: String,
     keyboard: KeyboardType,
+    trailing: @Composable (() -> Unit)? = null,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(label) },
+        trailingIcon = trailing,
         isError = error != null,
         // Same contrast fix as the scan form (learning 2026-12-16-2B): the default outline and label fail ATF.
         colors =

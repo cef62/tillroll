@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -43,7 +43,10 @@ import app.tillroll.shared.domain.newId
 import app.tillroll.shared.expense.ExpenseForm
 import app.tillroll.shared.expense.ExpenseSaver
 import app.tillroll.shared.expense.NewAttachment
+import app.tillroll.shared.ui.components.AttachmentItem
 import app.tillroll.shared.ui.components.EmptyState
+import app.tillroll.shared.ui.components.PreviewPage
+import app.tillroll.shared.ui.components.PreviewRenderer
 import app.tillroll.shared.ui.components.ScreenScaffold
 import app.tillroll.shared.ui.components.TillrollIcons
 import app.tillroll.shared.ui.rememberClosing
@@ -65,13 +68,15 @@ data class ProofItem(
     val kind: AttachmentKind,
     val mimeType: String,
     val sizeBytes: Long,
+    /** Identifies the content, for its preview. */
+    val sha256: String,
 )
 
 /**
  * Add, edit, or confirm a Google Pay draft (ADR 0160): [expenseId] null adds a new expense. Saving confirms. The
  * category follows [suggest] (the 2C learner, ADR 0100) until the user picks one; [pickProof] opens the platform's
- * file picker for a photo or PDF and returns null when cancelled. Unsaved work survives the app lock (ADR 0161).
- * [onDone] leaves the screen after a save, or on Back.
+ * file picker for a photo or PDF and returns null when cancelled; [previews] draws the attached files. Unsaved work
+ * survives the app lock (ADR 0161). [onDone] leaves the screen after a save, or on Back.
  */
 @Composable
 fun ExpenseEditor(
@@ -82,6 +87,7 @@ fun ExpenseEditor(
     accounts: AccountRepository,
     suggest: suspend (merchant: String) -> CategoryId?,
     pickProof: suspend (AttachmentKind) -> NewAttachment?,
+    previews: PreviewRenderer,
     onDone: () -> Unit,
     now: () -> Instant = { Clock.System.now() },
     zone: TimeZone = TimeZone.currentSystemDefault(),
@@ -153,6 +159,15 @@ fun ExpenseEditor(
                 proofs = state.proofs(),
                 onAddProof = { kind -> if (!state.busy) scope.pick(state, kind, pickProof) },
                 onRemoveProof = state::remove,
+                preview = { proof, page, maxPixels ->
+                    // By content, not by key: a new file's key is its place in the list, which shifts on a removal.
+                    val bytes =
+                        state.added.firstOrNull { it.sha256 == proof.sha256 }?.bytes
+                            ?: state.existing
+                                .firstOrNull { it.sha256 == proof.sha256 }
+                                ?.let { attachments.read(it.id) }
+                    bytes?.let { previews.render(it, proof.mimeType, page, maxPixels) }
+                },
                 saving = state.saving,
                 saveFailed = state.saveFailed,
                 pickFailed = state.pickFailed,
@@ -285,8 +300,16 @@ private class EditorState {
     var busy by mutableStateOf(false)
 
     fun proofs(): List<ProofItem> =
-        existing.filter { it.id !in removed }.map { ProofItem(it.id.value, it.kind, it.mimeType, it.sizeBytes) } +
-            added.mapIndexed { i, a -> ProofItem("$NEW$i", a.kind, a.mimeType, a.bytes.size.toLong()) }
+        existing.filter { it.id !in removed }.map {
+            ProofItem(
+                it.id.value,
+                it.kind,
+                it.mimeType,
+                it.sizeBytes,
+                it.sha256,
+            )
+        } +
+            added.mapIndexed { i, a -> ProofItem("$NEW$i", a.kind, a.mimeType, a.bytes.size.toLong(), a.sha256) }
 
     fun remove(key: String) {
         val index = key.removePrefix(NEW).toIntOrNull()
@@ -329,6 +352,7 @@ fun ExpenseFormScreen(
     proofs: List<ProofItem>,
     onAddProof: (AttachmentKind) -> Unit,
     onRemoveProof: (String) -> Unit,
+    preview: suspend (ProofItem, page: Int, maxPixels: Int) -> PreviewPage?,
     saving: Boolean,
     saveFailed: Boolean,
     pickFailed: Boolean,
@@ -350,20 +374,23 @@ fun ExpenseFormScreen(
                 Text(ExpenseStrings.NO_PROOFS, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             proofs.forEach { proof ->
-                ListItem(
-                    headlineContent = { Text(ExpenseStrings.file(proof.kind, proof.mimeType, proof.sizeBytes)) },
-                    trailingContent = {
-                        val file = ExpenseStrings.file(proof.kind, proof.mimeType, proof.sizeBytes)
-                        // Each Remove names its file, so TalkBack (and ATF's duplicate check) can tell them apart.
-                        TextButton(
-                            onClick = { onRemoveProof(proof.key) },
-                            enabled = !saving,
-                            modifier = Modifier.semantics { contentDescription = "${ExpenseStrings.REMOVE} $file" },
-                        ) {
-                            Text(ExpenseStrings.REMOVE)
-                        }
-                    },
-                )
+                val file = ExpenseStrings.file(proof.kind, proof.mimeType, proof.sizeBytes)
+                key(proof.sha256) {
+                    AttachmentItem(
+                        title = file,
+                        load = { page, maxPixels -> preview(proof, page, maxPixels) },
+                        trailing = {
+                            // Each Remove names its file, so TalkBack (and ATF's duplicate check) can tell them apart.
+                            TextButton(
+                                onClick = { onRemoveProof(proof.key) },
+                                enabled = !saving,
+                                modifier = Modifier.semantics { contentDescription = "${ExpenseStrings.REMOVE} $file" },
+                            ) {
+                                Text(ExpenseStrings.REMOVE)
+                            }
+                        },
+                    )
+                }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(AttachmentKind.RECEIPT, AttachmentKind.INVOICE, AttachmentKind.PROOF).forEach { kind ->

@@ -52,6 +52,7 @@ fun ExpenseFormEntry(
                     file()?.let { read(context, it, kind) }
                 }
             },
+            previews = remember { AttachmentRenderer(context.cacheDir) },
             onDone = onClose,
         )
     }
