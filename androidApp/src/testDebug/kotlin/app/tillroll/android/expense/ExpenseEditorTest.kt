@@ -6,8 +6,11 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -22,6 +25,7 @@ import app.tillroll.android.scan.FakeExpenses
 import app.tillroll.android.scan.NOW
 import app.tillroll.android.scan.ROME
 import app.tillroll.android.ui.PHONE
+import app.tillroll.android.ui.demoPreview
 import app.tillroll.shared.domain.AccountKind
 import app.tillroll.shared.domain.AttachmentKind
 import app.tillroll.shared.domain.CategoryId
@@ -57,11 +61,15 @@ class ExpenseEditorTest {
     private val accounts = FakeAccounts()
     private var done = 0
 
+    /** First byte of each file asked to be drawn, in order. */
+    private val drawn = mutableListOf<Byte>()
+
     private fun open(
         id: ExpenseId? = null,
         suggestion: CategoryId? = null,
-        picked: NewAttachment? = null,
+        vararg picked: NewAttachment,
     ) {
+        val files = picked.iterator()
         compose.setContent {
             TillrollTheme {
                 ExpenseEditor(
@@ -71,7 +79,11 @@ class ExpenseEditorTest {
                     categories = categories,
                     accounts = accounts,
                     suggest = { suggestion },
-                    pickProof = { picked },
+                    pickProof = { if (files.hasNext()) files.next() else null },
+                    previews = { bytes, _, _, _ ->
+                        drawn += bytes.first()
+                        demoPreview()
+                    },
                     onDone = { done++ },
                     now = { NOW },
                     zone = ROME,
@@ -98,7 +110,7 @@ class ExpenseEditorTest {
     fun aNewExpenseSavesEveryFieldWithTheSuggestedCategory() {
         open(
             suggestion = BAR.id,
-            picked = NewAttachment(byteArrayOf(1, 2), "image/jpeg", "b".repeat(64), AttachmentKind.RECEIPT),
+            picked = arrayOf(NewAttachment(byteArrayOf(1, 2), "image/jpeg", "b".repeat(64), AttachmentKind.RECEIPT)),
         )
         compose.onNodeWithText("Add expense").assertExists()
         field("Amount").performTextReplacement("23.45")
@@ -203,6 +215,44 @@ class ExpenseEditorTest {
         tap("Add")
         compose.onNodeWithText("Taxi").assertIsSelected()
         compose.runOnIdle { assertEquals(1, categories.all.value.count { it.name == "Taxi" }) }
+    }
+
+    @Test
+    fun removingAFileKeepsTheOthersPreview() {
+        open(
+            picked =
+                arrayOf(
+                    NewAttachment(ByteArray(1_000) { 1 }, "image/jpeg", "a".repeat(64), AttachmentKind.RECEIPT),
+                    NewAttachment(ByteArray(5_000) { 2 }, "image/jpeg", "b".repeat(64), AttachmentKind.RECEIPT),
+                ),
+        )
+        tap("Add receipt")
+        waitFor("1 KB")
+        tap("Add receipt")
+        waitFor("5 KB")
+        compose.onNodeWithContentDescription("Remove Receipt · JPEG · 1 KB").performScrollTo().performClick()
+        drawn.clear()
+        tap("Receipt · JPEG · 5 KB")
+        compose.onNode(isDialog()).assertExists()
+        compose.runOnIdle { assertEquals("only the viewer draws, and the file tapped", listOf<Byte>(2), drawn) }
+    }
+
+    @Test
+    fun theDatePickerFillsTheFieldItWasOpenedFrom() {
+        open()
+        field("Date").performTextReplacement("2026-03-05")
+        compose.onNodeWithContentDescription("Pick a date: Date").performScrollTo().performClick()
+        // Opens on the typed date.
+        compose.onNode(hasText("March 5, 2026", substring = true) and isSelected()).assertExists()
+        compose.onNode(hasText("March 14, 2026", substring = true) and hasClickAction()).performClick()
+        compose.onNodeWithText("OK").performClick()
+        field("Date").assert(hasText("2026-03-14"))
+
+        // A year the picker does not have must not crash it, and Cancel changes nothing.
+        field("Return by").performScrollTo().performTextReplacement("9999-01-01")
+        compose.onNodeWithContentDescription("Pick a date: Return by (optional)").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        field("Return by").assert(hasText("9999-01-01"))
     }
 
     @Test

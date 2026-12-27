@@ -35,6 +35,7 @@ import app.tillroll.shared.domain.Category
 import app.tillroll.shared.domain.Currency
 import app.tillroll.shared.domain.ReimbursementStatus
 import app.tillroll.shared.expense.ExpenseForm
+import app.tillroll.shared.ui.components.DatePickerButton
 
 /**
  * The expense fields, shared by the add/edit form and the scan confirm screen (ADR 0160). Stateless; errors show
@@ -76,6 +77,9 @@ fun ExpenseFields(
             { onFormChange(form.copy(date = it)) },
             hint = ExpenseStrings.DATE_HINT,
             error = ExpenseStrings.DATE_ERROR.takeIf { form.localDate() == null },
+            trailing = {
+                DatePickerButton(ExpenseStrings.DATE, form.localDate()) { onFormChange(form.copy(date = it)) }
+            },
         )
         FormField(
             ExpenseStrings.TIME,
@@ -128,6 +132,11 @@ fun ExpenseFields(
             { onFormChange(form.copy(returnBy = it)) },
             hint = ExpenseStrings.DATE_HINT,
             error = ExpenseStrings.OPTIONAL_DATE_ERROR.takeIf { !form.returnByValid },
+            trailing = {
+                DatePickerButton(ExpenseStrings.RETURN_BY, form.returnByDate()) {
+                    onFormChange(form.copy(returnBy = it))
+                }
+            },
         )
         FormField(
             ExpenseStrings.WARRANTY,
@@ -135,6 +144,11 @@ fun ExpenseFields(
             { onFormChange(form.copy(warrantyUntil = it)) },
             hint = ExpenseStrings.DATE_HINT,
             error = ExpenseStrings.OPTIONAL_DATE_ERROR.takeIf { !form.warrantyValid },
+            trailing = {
+                DatePickerButton(ExpenseStrings.WARRANTY, form.warrantyDate()) {
+                    onFormChange(form.copy(warrantyUntil = it))
+                }
+            },
         )
     }
 }
@@ -234,6 +248,7 @@ fun FormField(
     keyboard: KeyboardType = KeyboardType.Number,
     suffix: String? = null,
     singleLine: Boolean = true,
+    trailing: @Composable (() -> Unit)? = null,
 ) {
     OutlinedTextField(
         value = value,
@@ -242,6 +257,7 @@ fun FormField(
         label = { Text(label) },
         placeholder = hint?.let { { Text(it) } },
         suffix = suffix?.let { { Text(it) } },
+        trailingIcon = trailing,
         isError = error != null,
         // ATF reads the default outline colour around a filled field's label as text: 4.29:1 on the light surface,
         // under the 4.5:1 minimum. A darker border and label pass in both themes.

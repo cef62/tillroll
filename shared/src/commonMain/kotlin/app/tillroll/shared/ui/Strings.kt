@@ -10,6 +10,20 @@ internal object Strings {
     const val BUDGETS = "Budgets"
     const val SETTINGS = "Settings"
     const val BACK = "Back"
+    const val OK = "OK"
+
+    fun pickDate(field: String) = "Pick a date: $field"
+
+    // Attachment previews (ADR 0190).
+    const val OPEN_FILE = "Open"
+    const val CANNOT_SHOW_FILE = "This file cannot be shown. It may be damaged or protected by a password."
+    const val PREVIOUS_PAGE = "Previous page"
+    const val NEXT_PAGE = "Next page"
+
+    fun page(
+        page: Int,
+        count: Int,
+    ) = "Page $page of $count"
 
     const val OVERVIEW_EMPTY_TITLE = "No spending yet this month"
     const val OVERVIEW_EMPTY_BODY = "Google Pay payments and the receipts you scan show up here."

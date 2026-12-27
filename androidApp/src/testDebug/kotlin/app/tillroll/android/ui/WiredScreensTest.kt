@@ -309,6 +309,7 @@ class WiredDemo {
         store.categories,
         store.accounts,
         writes,
+        { _, _, _, _ -> demoPreview() },
         onEdit,
         onClose,
     )

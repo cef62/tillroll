@@ -40,11 +40,14 @@ import app.tillroll.shared.domain.CategoryId
 import app.tillroll.shared.domain.Expense
 import app.tillroll.shared.domain.ExpenseStatus
 import app.tillroll.shared.ui.components.AmountText
+import app.tillroll.shared.ui.components.AttachmentItem
 import app.tillroll.shared.ui.components.EmptyState
 import app.tillroll.shared.ui.components.ExpenseRow
+import app.tillroll.shared.ui.components.PreviewPage
 import app.tillroll.shared.ui.components.ScreenScaffold
 import app.tillroll.shared.ui.components.SectionHeader
 import app.tillroll.shared.ui.components.TillrollIcons
+import app.tillroll.shared.ui.expense.ExpenseStrings
 import app.tillroll.spending.display
 import app.tillroll.spending.displayShort
 import kotlinx.datetime.YearMonth
@@ -144,7 +147,7 @@ private fun ExpenseListRow(
  * One expense. A draft shows a confirm card with the category choice, preselected with [suggested] when the draft
  * has none, so confirming is one tap and the category is always one the user saw. [suggestionReady] false: the
  * suggestion is still loading, so Confirm waits rather than save "no category" by accident. [expense] null: it was
- * deleted.
+ * deleted. [preview] draws a page of an attachment.
  */
 @Composable
 fun ExpenseDetailScreen(
@@ -159,6 +162,7 @@ fun ExpenseDetailScreen(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     suggestionReady: Boolean = true,
+    preview: suspend (Attachment, page: Int, maxPixels: Int) -> PreviewPage? = { _, _, _ -> null },
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     ScreenScaffold(
@@ -200,9 +204,14 @@ fun ExpenseDetailScreen(
             expense.warrantyUntil?.let { Field(SpendingStrings.WARRANTY_UNTIL, it.display()) }
             if (expense.note.isNotBlank()) Field(SpendingStrings.NOTE, expense.note)
             if (attachments.isNotEmpty()) {
-                val files =
-                    attachments.joinToString { "${SpendingStrings.attachment(it.kind)} (${it.extension.uppercase()})" }
-                Field(SpendingStrings.ATTACHMENTS, files)
+                SectionHeader(SpendingStrings.ATTACHMENTS)
+                attachments.forEach { file ->
+                    AttachmentItem(
+                        title = ExpenseStrings.file(file.kind, file.mimeType, file.sizeBytes),
+                        contentKey = file.sha256,
+                        load = { page, maxPixels -> preview(file, page, maxPixels) },
+                    )
+                }
             }
             OutlinedButton(
                 onClick = { confirmDelete = true },
