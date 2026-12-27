@@ -3,6 +3,11 @@
 One section per released version, newest first. A tag `vX.Y.Z` publishes only if this file has a `## [X.Y.Z]`
 section; that section becomes the GitHub Release notes (ADR 0070). Add the section in the PR that prepares the release.
 
+## [0.2.1]
+
+- When the receipt scanner fails to open, the reason is written to the phone's log (`adb logcat -s Tillroll`), so
+  the v0.2.0 scanner failure can be diagnosed.
+
 ## [0.2.0]
 
 First release for daily use, ready for trip expenses.
