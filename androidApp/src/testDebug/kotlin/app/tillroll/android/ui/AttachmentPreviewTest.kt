@@ -14,12 +14,14 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import app.tillroll.android.AttachmentRenderer
 import app.tillroll.android.scan.ToggleLock
 import app.tillroll.shared.App
 import app.tillroll.shared.ui.AppSlots
 import app.tillroll.shared.ui.components.AttachmentItem
+import app.tillroll.shared.ui.components.AttachmentViewer
 import app.tillroll.shared.ui.components.LoadPreview
 import app.tillroll.shared.ui.components.PreviewPage
 import app.tillroll.shared.ui.lock.LockState
@@ -75,13 +77,31 @@ class AttachmentPreviewTest {
         compose.onNodeWithText("Invoice · PDF · 12 KB").performClick()
         compose.onNodeWithText("Page 1 of 2").assertExists()
         compose.onNodeWithText("Previous page").assertDoesNotExist()
-        compose.onNode(isDialog()).captureRoboImage(screenshot("attachment_viewer_light"))
         compose.onNodeWithText("Next page").performClick()
         compose.onNodeWithText("Page 2 of 2").assertExists()
         compose.onNodeWithText("Next page").assertDoesNotExist()
         assertEquals("the thumbnail, then each page", listOf(0, 0, 1), asked)
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun viewerLight() = viewer("attachment_viewer_light", dark = false)
+
+    @Test
+    fun viewerDark() = viewer("attachment_viewer_dark", dark = true)
+
+    private fun viewer(
+        name: String,
+        dark: Boolean,
+    ) {
+        compose.setContent {
+            TillrollTheme(darkTheme = dark) {
+                AttachmentViewer("Invoice · PDF · 12 KB", { _, _ -> demoPreview(pages = 2) }) {}
+            }
+        }
+        compose.onRoot().captureRoboImage(screenshot(name))
+        compose.assertAccessible(minClickables = 2)
     }
 
     @Test

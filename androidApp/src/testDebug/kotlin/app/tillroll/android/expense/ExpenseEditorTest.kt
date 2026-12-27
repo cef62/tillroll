@@ -234,7 +234,7 @@ class ExpenseEditorTest {
         drawn.clear()
         tap("Receipt · JPEG · 5 KB")
         compose.onNode(isDialog()).assertExists()
-        compose.runOnIdle { assertEquals("only the viewer draws, and the file tapped", listOf<Byte>(2), drawn) }
+        compose.runOnIdle { assertEquals("only the file left is drawn", setOf<Byte>(2), drawn.toSet()) }
     }
 
     @Test

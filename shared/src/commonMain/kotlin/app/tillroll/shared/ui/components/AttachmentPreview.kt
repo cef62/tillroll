@@ -84,7 +84,12 @@ fun AttachmentItem(
         trailingContent = trailing,
         modifier = Modifier.clickable(onClickLabel = Strings.OPEN_FILE) { open = true },
     )
-    if (open) AttachmentViewer(title, load) { open = false }
+    if (open) {
+        // A dialog, so Back closes it and the screen below keeps its state.
+        Dialog(onDismissRequest = { open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            AttachmentViewer(title, load) { open = false }
+        }
+    }
 }
 
 @Composable
@@ -122,16 +127,13 @@ private class Loaded(
     val page: PreviewPage?,
 )
 
-/**
- * A photo or PDF, full screen, one page at a time; pinch or double tap to zoom. A dialog, so Back closes it and the
- * screen below keeps its state.
- */
+/** A photo or PDF, full screen, one page at a time; pinch or double tap to zoom. */
 @Composable
-private fun AttachmentViewer(
+fun AttachmentViewer(
     title: String,
     load: LoadPreview,
     onClose: () -> Unit,
-) = Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+) {
     var index by remember { mutableIntStateOf(0) }
     // Keeps the last page on screen while the next one loads.
     val loaded by produceState<Loaded?>(null, index) { value = Loaded(load.orNull(index, VIEWER_PIXELS)) }
